@@ -123,13 +123,59 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (Populated during roadmap creation) | | |
+| SIM-01 | Phase 1 | Pending |
+| SIM-02 | Phase 1 | Pending |
+| SIM-03 | Phase 1 | Pending |
+| SIM-04 | Phase 1 | Pending |
+| SIM-05 | Phase 1 | Pending |
+| SIM-06 | Phase 1 | Pending |
+| SIM-07 | Phase 1 | Pending |
+| SIM-08 | Phase 1 | Pending |
+| SIM-09 | Phase 1 | Pending |
+| SIM-10 | Phase 1 | Pending |
+| SIM-11 | Phase 1 | Pending |
+| SIM-12 | Phase 1 | Pending |
+| AGENT-01 | Phase 2 | Pending |
+| AGENT-02 | Phase 2 | Pending |
+| AGENT-03 | Phase 2 | Pending |
+| AGENT-04 | Phase 2 | Pending |
+| AGENT-05 | Phase 2 | Pending |
+| AGENT-06 | Phase 2 | Pending |
+| AGENT-07 | Phase 2 | Pending |
+| REPLAY-01 | Phase 3 | Pending |
+| REPLAY-02 | Phase 3 | Pending |
+| REPLAY-03 | Phase 3 | Pending |
+| REPLAY-04 | Phase 3 | Pending |
+| REPLAY-05 | Phase 3 | Pending |
+| VIEW-01 | Phase 4 | Pending |
+| VIEW-02 | Phase 4 | Pending |
+| VIEW-03 | Phase 4 | Pending |
+| VIEW-04 | Phase 4 | Pending |
+| VIEW-05 | Phase 4 | Pending |
+| VIEW-06 | Phase 4 | Pending |
+| PORTAL-01 | Phase 5 | Pending |
+| PORTAL-02 | Phase 5 | Pending |
+| PORTAL-03 | Phase 5 | Pending |
+| PORTAL-04 | Phase 5 | Pending |
+| PORTAL-05 | Phase 5 | Pending |
+| COMP-01 | Phase 6 | Pending |
+| COMP-02 | Phase 6 | Pending |
+| COMP-03 | Phase 6 | Pending |
+| COMP-04 | Phase 6 | Pending |
+| COMP-05 | Phase 6 | Pending |
+| COMP-06 | Phase 6 | Pending |
+| DX-01 | Phase 7 | Pending |
+| DX-02 | Phase 7 | Pending |
+| DX-03 | Phase 7 | Pending |
+| DX-04 | Phase 2 | Pending |
 
 **Coverage:**
 - v1 requirements: 39 total
-- Mapped to phases: 0
-- Unmapped: 39
+- Mapped to phases: 39
+- Unmapped: 0
+
+**Coverage validation:** ✓ 100% of v1 requirements mapped to phases
 
 ---
 *Requirements defined: 2026-02-13*
-*Last updated: 2026-02-13 after initial definition*
+*Last updated: 2026-02-13 after roadmap creation*
