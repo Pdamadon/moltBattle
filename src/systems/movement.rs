@@ -1,0 +1,291 @@
+use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
+use crate::components::unit::{Alive, MovementTarget, Unit};
+use crate::math::position::{FixedPos, FixedVel, Pos};
+use crate::resources::events::EventLog;
+use crate::resources::map::GameMap;
+use crate::types::event::GameEvent;
+
+/// Movement system - moves units along their A* paths each tick
+pub fn movement_system(
+    mut query: Query<(&Unit, &mut FixedPos, &mut FixedVel, &mut MovementTarget), With<Alive>>,
+    _map: Res<GameMap>,
+    mut events: ResMut<EventLog>,
+) {
+    for (unit, mut pos, mut vel, mut target) in query.iter_mut() {
+        // Check if we've finished the path
+        if target.path.is_empty() || target.path_index >= target.path.len() {
+            // Arrived at destination, clear velocity
+            *vel = FixedVel::zero();
+            continue;
+        }
+
+        // Get next waypoint from path
+        let waypoint = target.path[target.path_index];
+        let waypoint_pos = FixedPos::new(waypoint.0 as i32, waypoint.1 as i32);
+
+        // Calculate direction vector to waypoint
+        let dx = waypoint_pos.x - pos.x;
+        let dy = waypoint_pos.y - pos.y;
+
+        // Calculate distance to waypoint (squared to avoid sqrt)
+        let distance_squared = dx * dx + dy * dy;
+
+        // Get unit's speed from stats
+        let stats = unit.unit_type.stats();
+        let speed = stats.move_speed;
+        let speed_squared = speed * speed;
+
+        // Check if we can reach the waypoint this tick
+        if distance_squared <= speed_squared {
+            // Snap to waypoint
+            let old_pos = (pos.x.to_num::<u16>(), pos.y.to_num::<u16>());
+            *pos = waypoint_pos;
+            target.path_index += 1;
+
+            // Update velocity to reflect movement direction
+            vel.dx = dx;
+            vel.dy = dy;
+
+            // Emit UnitMoved event (LOD0)
+            events.emit(GameEvent::UnitMoved {
+                unit_id: unit.id,
+                from: old_pos,
+                to: (waypoint.0 as u16, waypoint.1 as u16),
+            });
+        } else {
+            // Move toward waypoint by speed distance
+            // Normalize direction vector and scale by speed
+            let distance = (distance_squared).sqrt();
+            let normalized_dx = dx / distance;
+            let normalized_dy = dy / distance;
+
+            let old_pos = (pos.x.to_num::<u16>(), pos.y.to_num::<u16>());
+
+            pos.x += normalized_dx * speed;
+            pos.y += normalized_dy * speed;
+
+            // Update velocity to reflect movement direction
+            vel.dx = normalized_dx * speed;
+            vel.dy = normalized_dy * speed;
+
+            // Emit UnitMoved event (LOD0)
+            let new_pos = (pos.x.to_num::<u16>(), pos.y.to_num::<u16>());
+            events.emit(GameEvent::UnitMoved {
+                unit_id: unit.id,
+                from: old_pos,
+                to: new_pos,
+            });
+        }
+    }
+}
+
+/// Helper function to assign movement target with A* pathfinding
+/// This is called by command-processing, NOT by movement_system
+pub fn assign_movement_target(
+    commands: &mut Commands,
+    entity: Entity,
+    map: &GameMap,
+    from: (usize, usize),
+    to: (usize, usize),
+) {
+    // Calculate A* path
+    if let Some((path, _cost)) = map.find_path(from, to) {
+        // Add MovementTarget component with the path
+        commands.entity(entity).insert(MovementTarget {
+            path,
+            path_index: 0,
+        });
+    }
+    // If no path found, do nothing (unit stays put)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy_ecs::prelude::*;
+    use bevy_ecs::system::RunSystemOnce;
+    use crate::components::unit::{spawn_unit, UnitType};
+    use crate::types::ids::{TeamId, UnitId};
+
+    /// Helper function to create a test world with required resources
+    fn create_test_world() -> World {
+        let mut world = World::new();
+        world.insert_resource(GameMap::new(64, 64));
+        world.insert_resource(EventLog::new());
+        world
+    }
+
+    #[test]
+    fn test_unit_moves_along_path() {
+        let mut world = create_test_world();
+
+        // Spawn unit at (0, 0)
+        let unit_id = UnitId::new(0, 0);
+        let team_id = TeamId::new(0);
+        let start_pos = FixedPos::new(0, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Scout, unit_id, team_id, start_pos);
+        world.flush();
+
+        // Assign movement target to (3, 0)
+        let mut query = world.query::<Entity>();
+        let entity_id = query.iter(&world).next().unwrap();
+        drop(query);
+
+        // Compute path first (immutable borrow)
+        let path = {
+            let map = world.resource::<GameMap>();
+            map.find_path((0, 0), (3, 0)).map(|(p, _)| p)
+        };
+
+        // Then insert component (mutable borrow)
+        if let Some(path) = path {
+            world.commands().entity(entity_id).insert(MovementTarget {
+                path,
+                path_index: 0,
+            });
+        }
+        world.flush();
+
+        // Run movement system for 20+ ticks
+        for _ in 0..30 {
+            world.run_system_once(movement_system);
+        }
+
+        // Verify unit reached destination
+        let (_, final_pos, _, target) = world
+            .query::<(&Unit, &FixedPos, &FixedVel, &MovementTarget)>()
+            .iter(&world)
+            .next()
+            .unwrap();
+
+        // Should be at or near (3, 0)
+        let target_x = Pos::from_num(3);
+        let target_y = Pos::from_num(0);
+
+        assert!(
+            (final_pos.x - target_x).abs() < Pos::from_num(0.1),
+            "X position should be near 3, got {}",
+            final_pos.x
+        );
+        assert!(
+            (final_pos.y - target_y).abs() < Pos::from_num(0.1),
+            "Y position should be near 0, got {}",
+            final_pos.y
+        );
+
+        // Path should be complete or nearly complete
+        assert!(
+            target.path_index >= target.path.len() - 1,
+            "Path should be mostly complete"
+        );
+    }
+
+    #[test]
+    fn test_unit_speed_varies_by_type() {
+        let mut world = create_test_world();
+
+        // Spawn a Scout and a Tank at the same position
+        let scout_id = UnitId::new(0, 0);
+        let tank_id = UnitId::new(0, 1);
+        let team_id = TeamId::new(0);
+        let start_pos = FixedPos::new(10, 10);
+
+        spawn_unit(&mut world.commands(), UnitType::Scout, scout_id, team_id, start_pos);
+        spawn_unit(&mut world.commands(), UnitType::Tank, tank_id, team_id, start_pos);
+        world.flush();
+
+        // Get entity IDs
+        let mut query = world.query::<Entity>();
+        let entities: Vec<_> = query.iter(&world).collect();
+        let scout_entity = entities[0];
+        let tank_entity = entities[1];
+        drop(query);
+
+        // Assign same destination to both
+        let path = {
+            let map = world.resource::<GameMap>();
+            map.find_path((10, 10), (20, 10)).map(|(p, _)| p)
+        };
+
+        if let Some(path) = path {
+            world.commands().entity(scout_entity).insert(MovementTarget {
+                path: path.clone(),
+                path_index: 0,
+            });
+            world.commands().entity(tank_entity).insert(MovementTarget {
+                path,
+                path_index: 0,
+            });
+        }
+        world.flush();
+
+        // Run movement system for 1 tick
+        world.run_system_once(movement_system);
+
+        // Get positions
+        let mut query = world.query::<(&Unit, &FixedPos)>();
+        let units: Vec<_> = query.iter(&world).collect();
+
+        let scout_pos = units.iter().find(|(u, _)| u.id == scout_id).unwrap().1;
+        let tank_pos = units.iter().find(|(u, _)| u.id == tank_id).unwrap().1;
+
+        // Scout should have moved farther than Tank
+        let scout_distance = scout_pos.x - start_pos.x;
+        let tank_distance = tank_pos.x - start_pos.x;
+
+        assert!(
+            scout_distance > tank_distance,
+            "Scout (speed {}) should move faster than Tank (speed {}). Scout moved {}, Tank moved {}",
+            UnitType::Scout.stats().move_speed,
+            UnitType::Tank.stats().move_speed,
+            scout_distance,
+            tank_distance
+        );
+    }
+
+    #[test]
+    fn test_dead_units_dont_move() {
+        let mut world = create_test_world();
+
+        // Spawn unit
+        let unit_id = UnitId::new(0, 0);
+        let team_id = TeamId::new(0);
+        let start_pos = FixedPos::new(5, 5);
+
+        spawn_unit(&mut world.commands(), UnitType::Scout, unit_id, team_id, start_pos);
+        world.flush();
+
+        // Get entity and remove Alive component (simulate death)
+        let mut query = world.query::<Entity>();
+        let entity_id = query.iter(&world).next().unwrap();
+        drop(query);
+
+        world.commands().entity(entity_id).remove::<Alive>();
+        world.flush();
+
+        // Assign movement target
+        let path = {
+            let map = world.resource::<GameMap>();
+            map.find_path((5, 5), (10, 10)).map(|(p, _)| p)
+        };
+
+        if let Some(path) = path {
+            world.commands().entity(entity_id).insert(MovementTarget {
+                path,
+                path_index: 0,
+            });
+        }
+        world.flush();
+
+        // Run movement system
+        world.run_system_once(movement_system);
+
+        // Verify position unchanged (query without Alive filter to see dead unit)
+        let mut query = world.query::<(&Unit, &FixedPos)>();
+        let (_, pos) = query.iter(&world).next().unwrap();
+
+        assert_eq!(pos.x, start_pos.x, "Dead unit X should not change");
+        assert_eq!(pos.y, start_pos.y, "Dead unit Y should not change");
+    }
+}
