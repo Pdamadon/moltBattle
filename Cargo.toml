@@ -5,7 +5,7 @@ edition = "2021"
 
 [dependencies]
 bevy_ecs = "=0.18.0"
-fixed = "=1.30.0"
+fixed = { version = "=1.30.0", features = ["serde"] }
 rand = { version = "0.8", default-features = false }
 rand_chacha = "=0.10.0"
 pathfinding = "=4.14.0"
