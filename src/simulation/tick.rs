@@ -1,0 +1,173 @@
+use bevy_ecs::prelude::*;
+use super::rng::SimRng;
+
+/// Logical time counter - increments each tick
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct TickCounter {
+    pub current: u64,
+}
+
+impl TickCounter {
+    pub fn new() -> Self {
+        Self { current: 0 }
+    }
+
+    pub fn increment(&mut self) {
+        self.current += 1;
+    }
+}
+
+impl Default for TickCounter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Match configuration (tick rate and duration limits)
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct MatchConfig {
+    pub max_ticks: u64,
+    pub ticks_per_second: u64,
+}
+
+impl MatchConfig {
+    pub fn new(max_ticks: u64, ticks_per_second: u64) -> Self {
+        Self {
+            max_ticks,
+            ticks_per_second,
+        }
+    }
+}
+
+impl Default for MatchConfig {
+    fn default() -> Self {
+        // 10Hz tick rate, 12 minutes max (7200 ticks)
+        Self::new(7200, 10)
+    }
+}
+
+/// Main simulation struct that owns the ECS world and system schedule
+pub struct Simulation {
+    world: World,
+    schedule: Schedule,
+}
+
+impl Simulation {
+    /// Create a new simulation with a seeded RNG
+    pub fn new(seed: u64) -> Self {
+        let mut world = World::new();
+
+        // Insert core resources
+        world.insert_resource(TickCounter::new());
+        world.insert_resource(SimRng::new(seed));
+        world.insert_resource(MatchConfig::default());
+
+        // Create empty schedule (systems will be added in later plans)
+        // CRITICAL: Must use single-threaded execution for deterministic system ordering
+        let schedule = Schedule::default();
+
+        Self { world, schedule }
+    }
+
+    /// Run one simulation tick
+    pub fn tick(&mut self) {
+        // Increment tick counter
+        if let Some(mut counter) = self.world.get_resource_mut::<TickCounter>() {
+            counter.increment();
+        }
+
+        // Run all scheduled systems
+        self.schedule.run(&mut self.world);
+    }
+
+    /// Get read access to the world for inspection/testing
+    pub fn world(&self) -> &World {
+        &self.world
+    }
+
+    /// Get write access to the world for spawning entities
+    pub fn world_mut(&mut self) -> &mut World {
+        &mut self.world
+    }
+
+    /// Get mutable access to the schedule for adding systems
+    pub fn schedule_mut(&mut self) -> &mut Schedule {
+        &mut self.schedule
+    }
+
+    /// Get current tick count (convenience accessor)
+    pub fn current_tick(&self) -> u64 {
+        self.world
+            .get_resource::<TickCounter>()
+            .map(|c| c.current)
+            .unwrap_or(0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rand_chacha::rand_core::Rng;
+
+    #[test]
+    fn test_tick_increments() {
+        let mut sim = Simulation::new(42);
+
+        // Initial tick should be 0
+        assert_eq!(sim.current_tick(), 0);
+
+        // Tick 10 times
+        for i in 1..=10 {
+            sim.tick();
+            assert_eq!(sim.current_tick(), i);
+        }
+    }
+
+    #[test]
+    fn test_deterministic_rng() {
+        // Create two simulations with the same seed
+        let mut sim1 = Simulation::new(42);
+        let mut sim2 = Simulation::new(42);
+
+        // Generate 100 random values from each
+        let mut values1 = Vec::new();
+        let mut values2 = Vec::new();
+
+        {
+            let mut rng1 = sim1.world_mut().get_resource_mut::<SimRng>().unwrap();
+            let mut rng2 = sim2.world_mut().get_resource_mut::<SimRng>().unwrap();
+
+            for _ in 0..100 {
+                values1.push(rng1.rng.next_u64());
+                values2.push(rng2.rng.next_u64());
+            }
+        }
+
+        // Same seed MUST produce identical sequences
+        assert_eq!(values1, values2, "Same seed must produce identical RNG sequences");
+    }
+
+    #[test]
+    fn test_different_seeds_differ() {
+        // Create two simulations with different seeds
+        let mut sim1 = Simulation::new(42);
+        let mut sim2 = Simulation::new(123);
+
+        // Generate 100 random values from each
+        let mut values1 = Vec::new();
+        let mut values2 = Vec::new();
+
+        {
+            let mut rng1 = sim1.world_mut().get_resource_mut::<SimRng>().unwrap();
+            let mut rng2 = sim2.world_mut().get_resource_mut::<SimRng>().unwrap();
+
+            for _ in 0..100 {
+                values1.push(rng1.rng.next_u64());
+                values2.push(rng2.rng.next_u64());
+            }
+        }
+
+        // Different seeds MUST produce different sequences
+        assert_ne!(values1, values2, "Different seeds must produce different RNG sequences");
+    }
+}
