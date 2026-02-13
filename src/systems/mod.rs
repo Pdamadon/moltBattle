@@ -2,3 +2,4 @@ pub mod movement;
 pub mod combat;
 pub mod objectives;
 pub mod resources;
+pub mod fog;

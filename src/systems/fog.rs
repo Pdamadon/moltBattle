@@ -1,0 +1,292 @@
+use bevy_ecs::prelude::{Commands, Entity, Query, ResMut, With};
+use crate::components::fog::{SmokeCloud, VisionRadius};
+use crate::components::unit::{Alive, Unit};
+use crate::math::position::FixedPos;
+use crate::resources::visibility::TeamVisibility;
+
+/// Fog-of-war system - updates per-team visibility grids each tick
+///
+/// Logic:
+/// 1. Clear both team visibility grids
+/// 2. For each alive unit, reveal cells within vision radius
+/// 3. Apply smoke clouds (hide cells for both teams)
+/// 4. Decrement smoke cloud timers and despawn expired clouds
+pub fn fog_system(
+    mut commands: Commands,
+    alive_units: Query<(&FixedPos, &VisionRadius, &Unit), With<Alive>>,
+    mut smoke_clouds: Query<(Entity, &mut SmokeCloud)>,
+    mut team_visibility: ResMut<TeamVisibility>,
+) {
+    // Step 1: Clear both team visibility grids
+    team_visibility.grids[0].clear();
+    team_visibility.grids[1].clear();
+
+    // Step 2: Reveal cells around each alive unit
+    for (pos, vision, unit) in alive_units.iter() {
+        // Convert FixedPos to grid coords (integer truncation)
+        let grid_x = pos.x.to_num::<i32>().max(0) as usize;
+        let grid_y = pos.y.to_num::<i32>().max(0) as usize;
+
+        // Reveal circular area for this unit's team
+        let team_index = unit.team.0 as usize;
+        team_visibility.grids[team_index].reveal_circle(grid_x, grid_y, vision.radius);
+    }
+
+    // Step 3: Apply smoke clouds - hide cells for BOTH teams
+    for (_entity, smoke) in smoke_clouds.iter() {
+        team_visibility.grids[0].hide_circle(smoke.position.0, smoke.position.1, smoke.radius);
+        team_visibility.grids[1].hide_circle(smoke.position.0, smoke.position.1, smoke.radius);
+    }
+
+    // Step 4: Decrement smoke timers and despawn expired clouds
+    for (entity, mut smoke) in smoke_clouds.iter_mut() {
+        smoke.ticks_remaining -= 1;
+
+        if smoke.ticks_remaining == 0 {
+            commands.entity(entity).despawn();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy_ecs::prelude::*;
+    use bevy_ecs::system::RunSystemOnce;
+    use crate::components::unit::{spawn_unit, UnitType};
+    use crate::types::ids::{TeamId, UnitId};
+
+    #[test]
+    fn test_unit_reveals_area() {
+        let mut world = World::new();
+        world.insert_resource(TeamVisibility::new(64, 64));
+
+        // Spawn unit at (32, 32) with vision radius 5
+        spawn_unit(
+            &mut world.commands(),
+            UnitType::Tank,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(32, 32),
+        );
+        world.flush();
+
+        // Add VisionRadius component
+        let mut query = world.query::<Entity>();
+        let entity = query.iter(&world).next().unwrap();
+        world.commands().entity(entity).insert(VisionRadius { radius: 5 });
+        world.flush();
+
+        // Run fog system
+        world.run_system_once(fog_system);
+
+        // Verify cells within radius are visible
+        let team_vis = world.resource::<TeamVisibility>();
+        assert!(team_vis.grids[0].is_visible(32, 32), "Center should be visible");
+        assert!(team_vis.grids[0].is_visible(32, 27), "5 cells away should be visible");
+        assert!(team_vis.grids[0].is_visible(37, 32), "5 cells away should be visible");
+
+        // Verify cells outside radius are hidden
+        assert!(!team_vis.grids[0].is_visible(32, 26), "6 cells away should be hidden");
+        assert!(!team_vis.grids[0].is_visible(38, 32), "6 cells away should be hidden");
+    }
+
+    #[test]
+    fn test_scout_sees_further() {
+        let mut world = World::new();
+        world.insert_resource(TeamVisibility::new(64, 64));
+
+        // Spawn Tank with vision 5 at (20, 20)
+        spawn_unit(
+            &mut world.commands(),
+            UnitType::Tank,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(20, 20),
+        );
+
+        // Spawn Scout with vision 8 at (40, 40)
+        spawn_unit(
+            &mut world.commands(),
+            UnitType::Scout,
+            UnitId::new(0, 1),
+            TeamId::new(0),
+            FixedPos::new(40, 40),
+        );
+        world.flush();
+
+        // Add VisionRadius components
+        let mut query = world.query::<(Entity, &Unit)>();
+        let entities: Vec<_> = query.iter(&world).map(|(e, u)| (e, u.unit_type)).collect();
+        drop(query);
+
+        for (entity, unit_type) in entities {
+            if unit_type == UnitType::Tank {
+                world.commands().entity(entity).insert(VisionRadius { radius: 5 });
+            } else if unit_type == UnitType::Scout {
+                world.commands().entity(entity).insert(VisionRadius { radius: 8 });
+            }
+        }
+        world.flush();
+
+        // Run fog system
+        world.run_system_once(fog_system);
+
+        // Check cell at distance 7 from Scout (40, 40) -> (40, 47)
+        let team_vis = world.resource::<TeamVisibility>();
+        assert!(
+            team_vis.grids[0].is_visible(40, 47),
+            "Scout with vision 8 should see cell at distance 7"
+        );
+
+        // Check cell at distance 6 from Tank (20, 20) -> (20, 26)
+        assert!(
+            !team_vis.grids[0].is_visible(20, 26),
+            "Tank with vision 5 should NOT see cell at distance 6"
+        );
+    }
+
+    #[test]
+    fn test_dead_unit_no_vision() {
+        let mut world = World::new();
+        world.insert_resource(TeamVisibility::new(64, 64));
+
+        // Spawn unit
+        spawn_unit(
+            &mut world.commands(),
+            UnitType::Tank,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(32, 32),
+        );
+        world.flush();
+
+        // Add VisionRadius and remove Alive marker (unit is dead)
+        let mut query = world.query::<Entity>();
+        let entity = query.iter(&world).next().unwrap();
+        world.commands().entity(entity).insert(VisionRadius { radius: 5 });
+        world.commands().entity(entity).remove::<Alive>();
+        world.flush();
+
+        // Run fog system
+        world.run_system_once(fog_system);
+
+        // Verify no cells revealed (dead unit provides no vision)
+        let team_vis = world.resource::<TeamVisibility>();
+        assert!(
+            !team_vis.grids[0].is_visible(32, 32),
+            "Dead unit should not reveal cells"
+        );
+    }
+
+    #[test]
+    fn test_smoke_blocks_vision() {
+        let mut world = World::new();
+        world.insert_resource(TeamVisibility::new(64, 64));
+
+        // Spawn unit at (32, 32) with vision 10
+        spawn_unit(
+            &mut world.commands(),
+            UnitType::Tank,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(32, 32),
+        );
+        world.flush();
+
+        // Add VisionRadius
+        let mut query = world.query::<Entity>();
+        let entity = query.iter(&world).next().unwrap();
+        world.commands().entity(entity).insert(VisionRadius { radius: 10 });
+        world.flush();
+
+        // Spawn smoke at (35, 32) with radius 2
+        world.spawn(SmokeCloud {
+            position: (35, 32),
+            radius: 2,
+            ticks_remaining: 50,
+        });
+        world.flush();
+
+        // Run fog system
+        world.run_system_once(fog_system);
+
+        // Verify cells within smoke are hidden (even though unit has vision 10)
+        let team_vis = world.resource::<TeamVisibility>();
+        assert!(
+            !team_vis.grids[0].is_visible(35, 32),
+            "Smoke should hide cells"
+        );
+        assert!(
+            !team_vis.grids[0].is_visible(36, 32),
+            "Cells within smoke radius should be hidden"
+        );
+
+        // Verify cells outside smoke but within vision are still visible
+        assert!(
+            team_vis.grids[0].is_visible(32, 32),
+            "Cells outside smoke should be visible"
+        );
+        assert!(
+            team_vis.grids[0].is_visible(30, 32),
+            "Cells outside smoke should be visible"
+        );
+    }
+
+    #[test]
+    fn test_per_team_visibility() {
+        let mut world = World::new();
+        world.insert_resource(TeamVisibility::new(64, 64));
+
+        // Team 0 unit at (10, 10)
+        spawn_unit(
+            &mut world.commands(),
+            UnitType::Tank,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+
+        // Team 1 unit at (50, 50)
+        spawn_unit(
+            &mut world.commands(),
+            UnitType::Tank,
+            UnitId::new(1, 0),
+            TeamId::new(1),
+            FixedPos::new(50, 50),
+        );
+        world.flush();
+
+        // Add VisionRadius to both units
+        let mut query = world.query::<Entity>();
+        let entities: Vec<_> = query.iter(&world).collect();
+        for entity in entities {
+            world.commands().entity(entity).insert(VisionRadius { radius: 5 });
+        }
+        world.flush();
+
+        // Run fog system
+        world.run_system_once(fog_system);
+
+        // Verify team 0 sees cells near (10, 10) but not (50, 50)
+        let team_vis = world.resource::<TeamVisibility>();
+        assert!(
+            team_vis.grids[0].is_visible(10, 10),
+            "Team 0 should see its own unit area"
+        );
+        assert!(
+            !team_vis.grids[0].is_visible(50, 50),
+            "Team 0 should NOT see team 1's area"
+        );
+
+        // Verify team 1 sees cells near (50, 50) but not (10, 10)
+        assert!(
+            team_vis.grids[1].is_visible(50, 50),
+            "Team 1 should see its own unit area"
+        );
+        assert!(
+            !team_vis.grids[1].is_visible(10, 10),
+            "Team 1 should NOT see team 0's area"
+        );
+    }
+}
