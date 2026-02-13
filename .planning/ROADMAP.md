@@ -54,10 +54,14 @@ Plans:
   4. Agent that times out (>50ms) receives NOOP insertion and match continues
   5. Agent that sends invalid action receives descriptive error message
   6. CLI runner can execute two local agents in a match and output winner
-**Plans**: TBD
+**Plans**: 5 plans
 
 Plans:
-- [ ] (Plans will be created via /gsd:plan-phase 2)
+- [ ] 02-01-PLAN.md — Async dependencies + JSON message protocol types
+- [ ] 02-02-PLAN.md — WebSocket server + per-connection session state machine
+- [ ] 02-03-PLAN.md — Match orchestrator + tick loop + fog-of-war observations
+- [ ] 02-04-PLAN.md — Command validation + descriptive error messages
+- [ ] 02-05-PLAN.md — CLI match runner + integration tests
 
 ### Phase 3: Replay System
 **Goal**: Matches are recorded as event logs with metadata, and replays can be verified as deterministically identical
@@ -143,7 +147,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Deterministic Simulation Core | 7/7 | Complete | 2026-02-13 |
-| 2. Agent API + Orchestration | 0/TBD | Not started | - |
+| 2. Agent API + Orchestration | 0/5 | Planned | - |
 | 3. Replay System | 0/TBD | Not started | - |
 | 4. 3D Viewer + Event Streaming | 0/TBD | Not started | - |
 | 5. Web Portal | 0/TBD | Not started | - |
