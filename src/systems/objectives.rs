@@ -19,12 +19,13 @@ pub fn capture_system(
         let mut team1_count = 0;
 
         for (unit, pos, _alive) in units.iter() {
-            // Check if unit is within capture radius
+            // Check if unit is within capture radius (using distance squared to avoid floats)
             let dx = (pos.x.to_num::<i32>() - point.position.0 as i32).abs();
             let dy = (pos.y.to_num::<i32>() - point.position.1 as i32).abs();
-            let dist = ((dx * dx + dy * dy) as f64).sqrt();
+            let dist_squared = dx * dx + dy * dy;
+            let radius_squared = (point.capture_radius * point.capture_radius) as i32;
 
-            if dist <= point.capture_radius as f64 {
+            if dist_squared <= radius_squared {
                 match unit.team.0 {
                     0 => team0_count += 1,
                     1 => team1_count += 1,
