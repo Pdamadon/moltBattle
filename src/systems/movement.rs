@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
 use crate::components::unit::{Alive, MovementTarget, Unit};
-use crate::math::position::{FixedPos, FixedVel, Pos};
+use crate::math::position::{FixedPos, FixedVel};
 use crate::resources::events::EventLog;
 use crate::resources::map::GameMap;
 use crate::types::event::GameEvent;
@@ -90,10 +90,13 @@ pub fn assign_movement_target(
 ) {
     // Calculate A* path
     if let Some((path, _cost)) = map.find_path(from, to) {
+        // A* includes start position in path, so start at index 1 if path begins at 'from'
+        let start_index = if !path.is_empty() && path[0] == from { 1 } else { 0 };
+
         // Add MovementTarget component with the path
         commands.entity(entity).insert(MovementTarget {
             path,
-            path_index: 0,
+            path_index: start_index,
         });
     }
     // If no path found, do nothing (unit stays put)
@@ -105,6 +108,7 @@ mod tests {
     use bevy_ecs::prelude::*;
     use bevy_ecs::system::RunSystemOnce;
     use crate::components::unit::{spawn_unit, UnitType};
+    use crate::math::position::Pos;
     use crate::types::ids::{TeamId, UnitId};
 
     /// Helper function to create a test world with required resources
@@ -140,16 +144,18 @@ mod tests {
 
         // Then insert component (mutable borrow)
         if let Some(path) = path {
+            // A* includes start position, so start at index 1
+            let start_index = if !path.is_empty() && path[0] == (0, 0) { 1 } else { 0 };
             world.commands().entity(entity_id).insert(MovementTarget {
                 path,
-                path_index: 0,
+                path_index: start_index,
             });
         }
         world.flush();
 
         // Run movement system for 20+ ticks
         for _ in 0..30 {
-            world.run_system_once(movement_system);
+            world.run_system_once(movement_system).unwrap();
         }
 
         // Verify unit reached destination
@@ -209,19 +215,21 @@ mod tests {
         };
 
         if let Some(path) = path {
+            // A* includes start position, so start at index 1
+            let start_index = if !path.is_empty() && path[0] == (10, 10) { 1 } else { 0 };
             world.commands().entity(scout_entity).insert(MovementTarget {
                 path: path.clone(),
-                path_index: 0,
+                path_index: start_index,
             });
             world.commands().entity(tank_entity).insert(MovementTarget {
                 path,
-                path_index: 0,
+                path_index: start_index,
             });
         }
         world.flush();
 
         // Run movement system for 1 tick
-        world.run_system_once(movement_system);
+        world.run_system_once(movement_system).unwrap();
 
         // Get positions
         let mut query = world.query::<(&Unit, &FixedPos)>();
@@ -271,15 +279,17 @@ mod tests {
         };
 
         if let Some(path) = path {
+            // A* includes start position, so start at index 1
+            let start_index = if !path.is_empty() && path[0] == (5, 5) { 1 } else { 0 };
             world.commands().entity(entity_id).insert(MovementTarget {
                 path,
-                path_index: 0,
+                path_index: start_index,
             });
         }
         world.flush();
 
         // Run movement system
-        world.run_system_once(movement_system);
+        world.run_system_once(movement_system).unwrap();
 
         // Verify position unchanged (query without Alive filter to see dead unit)
         let mut query = world.query::<(&Unit, &FixedPos)>();
