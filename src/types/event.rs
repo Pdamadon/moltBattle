@@ -8,7 +8,7 @@ pub enum LodLevel {
     Lod2 = 2,  // Summary: match start/end, VP milestones (API/summary)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum GameEvent {
     // LOD0 events (fine-grained, for replay)
     UnitMoved {
@@ -118,7 +118,7 @@ impl GameEvent {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TimestampedEvent {
     pub tick: u64,
     pub event: GameEvent,
