@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 1 of 7 (Deterministic Simulation Core)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-02-13 — Roadmap created with 7 phases covering all 39 v1 requirements
+Plan: 1 of 7 in current phase
+Status: In progress
+Last activity: 2026-02-13 — Completed 01-01-PLAN.md (Rust Project Foundations)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 14%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: - min
-- Total execution time: 0.0 hours
+- Total plans completed: 1
+- Average duration: 3.5 min
+- Total execution time: 0.06 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01    | 1     | 3.5m  | 3.5m     |
 
 **Recent Trend:**
-- Last 5 plans: None yet
-- Trend: Not established
+- Last 5 plans: 01-01 (3.5m)
+- Trend: Establishing baseline
 
 *Updated after each plan completion*
 
@@ -42,10 +42,16 @@ Progress: [░░░░░░░░░░] 0%
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
-- Deterministic simulation core must come first (retrofit cost is critical per research)
-- Rust chosen for simulation engine (determinism, performance, safety)
-- 10Hz fixed tick rate for all game logic
-- Seeded RNG with ChaCha8 for replay verification
+| Phase | Decision | Rationale |
+|-------|----------|-----------|
+| 01-01 | Use I20F12 for positions (±524k range, 1/4096 precision) | Sufficient for 512x512 map with sub-pixel precision |
+| 01-01 | Use I16F16 for combat values (±32k range, 1/65536 precision) | Handles health pools up to 32k with fine-grained damage |
+| 01-01 | Pin all simulation-critical dependencies with = prefix | Guarantees determinism across builds and environments |
+| 01-01 | Wrap RNG in SimRng resource instead of direct ChaCha8Rng | Enforces single source of randomness, prevents accidental ThreadRng |
+| - | Deterministic simulation core must come first | Retrofit cost is critical per research |
+| - | Rust chosen for simulation engine | Determinism, performance, safety |
+| - | 10Hz fixed tick rate for all game logic | Replay verification |
+| - | Seeded RNG with ChaCha8 for replay verification | Determinism guarantee |
 
 ### Pending Todos
 
@@ -54,9 +60,9 @@ None yet.
 ### Blockers/Concerns
 
 **Phase 1 Critical Concerns:**
-- HashMap non-determinism: Must use BTreeMap/IndexMap exclusively in simulation
-- Floating-point non-determinism: Must use fixed-point math for all gameplay calculations
-- ECS borrow checker: Must validate command buffer pattern early
+- ✅ HashMap non-determinism: RESOLVED - IndexMap added to dependencies, zero HashMaps in codebase verified
+- ✅ Floating-point non-determinism: RESOLVED - Fixed-point types (I20F12, I16F16) implemented, zero floats verified
+- ECS borrow checker: Must validate command buffer pattern early (will test in Plan 01-05)
 
 **Phase 4 Research Needs:**
 - Three.js event processing and interpolation strategies require deeper research
@@ -64,9 +70,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-13 (roadmap creation)
-Stopped at: Roadmap complete, ready to plan Phase 1
+Last session: 2026-02-13 20:30 UTC
+Stopped at: Completed 01-01-PLAN.md (Rust Project Foundations)
 Resume file: None
+Next up: Plan 01-02 (Movement Systems)
 
 ---
 *State initialized: 2026-02-13*
