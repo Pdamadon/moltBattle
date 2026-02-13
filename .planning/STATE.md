@@ -5,33 +5,34 @@
 See: .planning/PROJECT.md (updated 2026-02-13)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 1: Deterministic Simulation Core
+**Current focus:** Phase 2: Agent API & Orchestration
 
 ## Current Position
 
-Phase: 1 of 7 (Deterministic Simulation Core)
-Plan: 7 of 7 in current phase
-Status: Phase complete
-Last activity: 2026-02-13 — Completed 01-07-PLAN.md (Integration & Testing)
+Phase: 2 of 7 (Agent API & Orchestration)
+Plan: 1 of 7 in current phase
+Status: In progress
+Last activity: 2026-02-13 — Completed 02-01-PLAN.md (Dependencies & Protocol)
 
-Progress: [███████░░░] 100% (Phase 1 complete)
+Progress: [████████░░] 80% (8 of 10 plans complete across all phases)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 7
-- Average duration: 7.7 min
-- Total execution time: 0.90 hours
+- Total plans completed: 8
+- Average duration: 6.9 min
+- Total execution time: 0.92 hours
 
 **By Phase:**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
 | 01    | 7     | 54m    | 7.7m     |
+| 02    | 1     | 3m     | 3.0m     |
 
 **Recent Trend:**
-- Last 5 plans: 01-03 (3.2m), 01-04 (12.4m), 01-05 (9m), 01-06 (7m), 01-07 (15m)
-- Trend: Integration task took longer (15m) - expected for final phase plan with testing
+- Last 5 plans: 01-04 (12.4m), 01-05 (9m), 01-06 (7m), 01-07 (15m), 02-01 (3m)
+- Trend: Protocol definition was fast - no complex logic, just type definitions
 
 *Updated after each plan completion*
 
@@ -44,6 +45,9 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 02-01 | Use internally tagged serde enums for JSON protocol | Provides clean JSON with {"type": "action_name", ...fields} format that's easy for agents to parse |
+| 02-01 | Snake_case JSON field names | Common in Python/JavaScript agent implementations, more ergonomic |
+| 02-01 | UnitAction as separate enum nested in ClientMessage::Action | Actions deserve their own type for clarity, covers all Gold-tier commands |
 | 01-07 | All 12 systems ordered via .before()/.after() for deterministic execution | Eliminates all scheduling ambiguities, ensures deterministic replay |
 | 01-07 | Buff effects applied via integer percentage calculation (no floats) | Maintains determinism while allowing percentage-based modifiers |
 | 01-07 | 100-run determinism test is the critical Phase 1 gate | Verifies core value proposition: same seed = same game |
@@ -96,10 +100,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-13 21:31 UTC
-Stopped at: Completed 01-07-PLAN.md (Integration & Testing) — **Phase 1 complete**
+Last session: 2026-02-13 23:53 UTC
+Stopped at: Completed 02-01-PLAN.md (Dependencies & Protocol)
 Resume file: None
-Next up: Phase 2: Agent API Layer
+Next up: 02-02-PLAN.md (WebSocket Handler)
 
 ---
 *State initialized: 2026-02-13*
