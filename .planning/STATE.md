@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 1 of 7 (Deterministic Simulation Core)
-Plan: 6 of 7 in current phase
-Status: In progress
-Last activity: 2026-02-13 — Completed 01-06-PLAN.md (Fog-of-War & Tactics)
+Plan: 7 of 7 in current phase
+Status: Phase complete
+Last activity: 2026-02-13 — Completed 01-07-PLAN.md (Integration & Testing)
 
-Progress: [██████░░░░] 86%
+Progress: [███████░░░] 100% (Phase 1 complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6
-- Average duration: 5.7 min
-- Total execution time: 0.57 hours
+- Total plans completed: 7
+- Average duration: 7.7 min
+- Total execution time: 0.90 hours
 
 **By Phase:**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
-| 01    | 6     | 39.2m  | 6.5m     |
+| 01    | 7     | 54m    | 7.7m     |
 
 **Recent Trend:**
-- Last 5 plans: 01-02 (3.1m), 01-03 (3.2m), 01-04 (12.4m), 01-05 (9m), 01-06 (7m)
-- Trend: Stable execution velocity, borrow checker patterns established
+- Last 5 plans: 01-03 (3.2m), 01-04 (12.4m), 01-05 (9m), 01-06 (7m), 01-07 (15m)
+- Trend: Integration task took longer (15m) - expected for final phase plan with testing
 
 *Updated after each plan completion*
 
@@ -44,6 +44,9 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 01-07 | All 12 systems ordered via .before()/.after() for deterministic execution | Eliminates all scheduling ambiguities, ensures deterministic replay |
+| 01-07 | Buff effects applied via integer percentage calculation (no floats) | Maintains determinism while allowing percentage-based modifiers |
+| 01-07 | 100-run determinism test is the critical Phase 1 gate | Verifies core value proposition: same seed = same game |
 | 01-06 | Fog recalculated from scratch each tick (clear + reveal) | Simpler than incremental updates, more deterministic, avoids edge cases |
 | 01-06 | Smoke blocks vision for both teams | Prevents smoke from being purely advantageous, creates tactical risk/reward |
 | 01-06 | Buff integration deferred to 01-07 | Cleaner separation of component lifecycle testing vs gameplay integration |
@@ -74,10 +77,18 @@ None yet.
 
 ### Blockers/Concerns
 
-**Phase 1 Critical Concerns:**
-- ✅ HashMap non-determinism: RESOLVED - IndexMap added to dependencies, zero HashMaps in codebase verified
-- ✅ Floating-point non-determinism: RESOLVED - Fixed-point types (I20F12, I16F16) implemented, zero floats verified
-- ✅ ECS borrow checker: VALIDATED - Command buffer pattern works correctly, run_system_once tested in 01-05
+**Phase 1 Status: COMPLETE ✅**
+- ✅ HashMap non-determinism: RESOLVED - Zero HashMaps in codebase
+- ✅ Floating-point non-determinism: RESOLVED - Zero floats in codebase
+- ✅ ECS borrow checker: VALIDATED - Command buffer pattern works
+- ✅ Determinism verification: PASSED - 100 identical runs from same seed
+- ✅ Full match execution: VERIFIED - Matches run to completion with winner
+- ✅ All Phase 1 success criteria: MET
+
+**Phase 2 Ready:**
+- Simulation API complete (new_with_setup, tick, run_match)
+- EventLog provides filtered events by LOD level
+- MatchState tracks VP, winner, match phase
 
 **Phase 4 Research Needs:**
 - Three.js event processing and interpolation strategies require deeper research
@@ -85,10 +96,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-13 21:16 UTC
-Stopped at: Completed 01-06-PLAN.md (Fog-of-War & Tactics)
+Last session: 2026-02-13 21:31 UTC
+Stopped at: Completed 01-07-PLAN.md (Integration & Testing) — **Phase 1 complete**
 Resume file: None
-Next up: Plan 01-07 (Integration & Testing) — final plan in Phase 1
+Next up: Phase 2: Agent API Layer
 
 ---
 *State initialized: 2026-02-13*
