@@ -46,4 +46,12 @@ impl FixedVel {
             dy: Vel::from_num(dy),
         }
     }
+
+    /// Create a zero velocity
+    pub fn zero() -> Self {
+        Self {
+            dx: Vel::from_num(0),
+            dy: Vel::from_num(0),
+        }
+    }
 }
