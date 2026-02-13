@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 1 of 7 (Deterministic Simulation Core)
-Plan: 1 of 7 in current phase
+Plan: 2 of 7 in current phase
 Status: In progress
-Last activity: 2026-02-13 — Completed 01-01-PLAN.md (Rust Project Foundations)
+Last activity: 2026-02-13 — Completed 01-02-PLAN.md (Game World and Unit Definitions)
 
-Progress: [█░░░░░░░░░] 14%
+Progress: [██░░░░░░░░] 29%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1
-- Average duration: 3.5 min
-- Total execution time: 0.06 hours
+- Total plans completed: 2
+- Average duration: 3.3 min
+- Total execution time: 0.11 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01    | 1     | 3.5m  | 3.5m     |
+| 01    | 2     | 6.6m  | 3.3m     |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (3.5m)
-- Trend: Establishing baseline
+- Last 5 plans: 01-01 (3.5m), 01-02 (3.1m)
+- Trend: Stable execution velocity
 
 *Updated after each plan completion*
 
@@ -44,6 +44,8 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 01-02 | 64x64 default grid, 4-directional movement | Integer grid separate from fixed-point world positions; 4-directional simplifies pathfinding |
+| 01-02 | Unit stats in lookup table, not ECS components | Stats are immutable per type; reduces entity memory and query overhead |
 | 01-01 | Use I20F12 for positions (±524k range, 1/4096 precision) | Sufficient for 512x512 map with sub-pixel precision |
 | 01-01 | Use I16F16 for combat values (±32k range, 1/65536 precision) | Handles health pools up to 32k with fine-grained damage |
 | 01-01 | Pin all simulation-critical dependencies with = prefix | Guarantees determinism across builds and environments |
@@ -70,10 +72,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-13 20:30 UTC
-Stopped at: Completed 01-01-PLAN.md (Rust Project Foundations)
+Last session: 2026-02-13 20:36 UTC
+Stopped at: Completed 01-02-PLAN.md (Game World and Unit Definitions)
 Resume file: None
-Next up: Plan 01-02 (Movement Systems)
+Next up: Plan 01-03 (Movement Systems)
 
 ---
 *State initialized: 2026-02-13*
