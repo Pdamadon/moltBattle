@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 1 of 7 (Deterministic Simulation Core)
-Plan: 4 of 7 in current phase
+Plan: 6 of 7 in current phase
 Status: In progress
-Last activity: 2026-02-13 — Completed 01-04-PLAN.md (Movement & Combat)
+Last activity: 2026-02-13 — Completed 01-06-PLAN.md (Fog-of-War & Tactics)
 
-Progress: [████░░░░░░] 57%
+Progress: [██████░░░░] 86%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 5
-- Average duration: 5.3 min
-- Total execution time: 0.44 hours
+- Total plans completed: 6
+- Average duration: 5.7 min
+- Total execution time: 0.57 hours
 
 **By Phase:**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
-| 01    | 5     | 32.2m  | 6.4m     |
+| 01    | 6     | 39.2m  | 6.5m     |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (3.5m), 01-02 (3.1m), 01-03 (3.2m), 01-04 (12.4m), 01-05 (9m)
-- Trend: Plans 01-04 and 01-05 took longer due to parallel execution, test debugging, and borrow checker issues
+- Last 5 plans: 01-02 (3.1m), 01-03 (3.2m), 01-04 (12.4m), 01-05 (9m), 01-06 (7m)
+- Trend: Stable execution velocity, borrow checker patterns established
 
 *Updated after each plan completion*
 
@@ -44,6 +44,9 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 01-06 | Fog recalculated from scratch each tick (clear + reveal) | Simpler than incremental updates, more deterministic, avoids edge cases |
+| 01-06 | Smoke blocks vision for both teams | Prevents smoke from being purely advantageous, creates tactical risk/reward |
+| 01-06 | Buff integration deferred to 01-07 | Cleaner separation of component lifecycle testing vs gameplay integration |
 | 01-04 | A* paths include start position, skip with path_index=1 | pathfinding library returns path including start cell, prevents snap-to-current-position |
 | 01-04 | Targeting uses UnitId-sorted iteration for determinism | Ensures same combat outcomes across replays regardless of entity iteration order |
 | 01-04 | Respawn positions use RNG offset (0-2) from base spawn points | Prevents unit stacking, maintains determinism via ChaCha8 |
@@ -82,10 +85,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-13 20:53 UTC
-Stopped at: Completed 01-04-PLAN.md (Movement & Combat)
+Last session: 2026-02-13 21:16 UTC
+Stopped at: Completed 01-06-PLAN.md (Fog-of-War & Tactics)
 Resume file: None
-Next up: Plan 01-06 (Tick Integration) or 01-07 (Testing & Verification)
+Next up: Plan 01-07 (Integration & Testing) — final plan in Phase 1
 
 ---
 *State initialized: 2026-02-13*
