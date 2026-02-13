@@ -32,10 +32,16 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Matches complete with victory conditions (500 VP or 12-minute limit)
   4. Fog-of-war correctly hides enemy units outside vision radius
   5. Events are emitted with LOD levels (LOD0 for replay, LOD1 for viewer, LOD2 for summary)
-**Plans**: TBD
+**Plans**: 7 plans
 
 Plans:
-- [ ] (Plans will be created via /gsd:plan-phase 1)
+- [ ] 01-01-PLAN.md — Project setup + foundation types (fixed-point math, tick runner, seeded RNG)
+- [ ] 01-02-PLAN.md — Grid map with A* pathfinding + 4 unit types with stats
+- [ ] 01-03-PLAN.md — Event system with LOD filtering + match state with win conditions
+- [ ] 01-04-PLAN.md — Movement system + combat (damage, death, respawn)
+- [ ] 01-05-PLAN.md — Control points (capture + VP) + resource nodes (channeling + energy)
+- [ ] 01-06-PLAN.md — Fog-of-war visibility + 4 tactical abilities
+- [ ] 01-07-PLAN.md — System integration + determinism verification (100-run test)
 
 ### Phase 2: Agent API + Orchestration
 **Goal**: External agents can connect via WebSocket, receive per-tick observations, send commands, and play complete matches
@@ -136,7 +142,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Deterministic Simulation Core | 0/TBD | Not started | - |
+| 1. Deterministic Simulation Core | 0/7 | Planned | - |
 | 2. Agent API + Orchestration | 0/TBD | Not started | - |
 | 3. Replay System | 0/TBD | Not started | - |
 | 4. 3D Viewer + Event Streaming | 0/TBD | Not started | - |
