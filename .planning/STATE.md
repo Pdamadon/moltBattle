@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 1 of 7 (Deterministic Simulation Core)
-Plan: 3 of 7 in current phase
+Plan: 4 of 7 in current phase
 Status: In progress
-Last activity: 2026-02-13 — Completed 01-03-PLAN.md (Event Emission & Match State)
+Last activity: 2026-02-13 — Completed 01-05-PLAN.md (Objectives System)
 
-Progress: [███░░░░░░░] 43%
+Progress: [███░░░░░░░] 57%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 3
-- Average duration: 3.3 min
-- Total execution time: 0.16 hours
+- Total plans completed: 4
+- Average duration: 4.95 min
+- Total execution time: 0.33 hours
 
 **By Phase:**
 
-| Phase | Plans | Total | Avg/Plan |
-|-------|-------|-------|----------|
-| 01    | 3     | 9.8m  | 3.3m     |
+| Phase | Plans | Total  | Avg/Plan |
+|-------|-------|--------|----------|
+| 01    | 4     | 19.8m  | 4.95m    |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (3.5m), 01-02 (3.1m), 01-03 (3.2m)
-- Trend: Consistent execution velocity (~3.3m avg)
+- Last 5 plans: 01-01 (3.5m), 01-02 (3.1m), 01-03 (3.2m), 01-05 (9m)
+- Trend: Plan 01-05 took longer due to test debugging and blocking fixes
 
 *Updated after each plan completion*
 
@@ -44,6 +44,9 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 01-05 | Distance calculations use distance_squared (no sqrt) | Avoids floating-point operations, maintains determinism |
+| 01-05 | Resource node IDs start at 10 (control points 0-2) | Leaves room for additional control points if needed |
+| 01-05 | VP accumulator tracked per control point | Allows for different VP generation rates in future |
 | 01-03 | Events use plain i32 (not fixed-point) for serialization | External consumers (replay files, API, viewer) need standard integer types |
 | 01-03 | LOD filtering is inclusive (LOD0=all, LOD2=summary only) | Higher LOD levels filter out detail; consumers request their max detail level |
 | 01-03 | Match time limit: 7200 ticks (12 min) with team 0 tiebreaker | Deterministic tiebreaker ensures replay verification |
@@ -68,7 +71,7 @@ None yet.
 **Phase 1 Critical Concerns:**
 - ✅ HashMap non-determinism: RESOLVED - IndexMap added to dependencies, zero HashMaps in codebase verified
 - ✅ Floating-point non-determinism: RESOLVED - Fixed-point types (I20F12, I16F16) implemented, zero floats verified
-- ECS borrow checker: Must validate command buffer pattern early (will test in Plan 01-05)
+- ✅ ECS borrow checker: VALIDATED - Command buffer pattern works correctly, run_system_once tested in 01-05
 
 **Phase 4 Research Needs:**
 - Three.js event processing and interpolation strategies require deeper research
@@ -76,10 +79,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-13 20:37 UTC
-Stopped at: Completed 01-03-PLAN.md (Event Emission & Match State)
+Last session: 2026-02-13 20:50 UTC
+Stopped at: Completed 01-05-PLAN.md (Objectives System)
 Resume file: None
-Next up: Plan 01-04 or 01-05 (Combat or Objectives)
+Next up: Plan 01-04 (Combat System - may already be complete) or 01-06 (Tactics System)
 
 ---
 *State initialized: 2026-02-13*
