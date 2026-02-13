@@ -1,0 +1,231 @@
+use crate::types::ids::UnitId;
+use serde::{Deserialize, Serialize};
+
+/// Messages sent from agent to server
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMessage {
+    /// Agent identifies itself
+    Register {
+        agent_name: String,
+        version: String,
+    },
+    /// Agent requests matchmaking
+    Queue {},
+    /// Per-tick unit commands
+    Action {
+        tick: u64,
+        actions: Vec<UnitAction>,
+    },
+    /// Graceful disconnect
+    Disconnect { reason: String },
+}
+
+/// Messages sent from server to agent
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    /// Confirms registration with assigned UUID
+    Registered { agent_id: String },
+    /// Confirms queue entry
+    Queued { position: u32 },
+    /// Match begins, includes team assignment and initial unit info
+    MatchStart {
+        match_id: String,
+        team: u8,
+        map_width: u16,
+        map_height: u16,
+        units: Vec<UnitInfo>,
+    },
+    /// Per-tick fog-of-war filtered game state
+    Observe {
+        tick: u64,
+        units: Vec<UnitSnapshot>,
+        control_points: Vec<ControlPointSnapshot>,
+        vp: [u32; 2],
+        energy: u32,
+        events: Vec<EventSnapshot>,
+    },
+    /// Confirms actions received for tick
+    ActionAck { tick: u64 },
+    /// Descriptive error
+    Error {
+        code: String,
+        message: String,
+        tick: Option<u64>,
+    },
+    /// Match result
+    MatchEnd {
+        winner: u8,
+        reason: String,
+        final_vp: [u32; 2],
+    },
+}
+
+/// Per-unit command within Action message
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum UnitAction {
+    /// Move unit to grid position
+    Move {
+        unit_id: UnitId,
+        target_x: u16,
+        target_y: u16,
+    },
+    /// Attack specific enemy unit
+    Attack {
+        unit_id: UnitId,
+        target_id: UnitId,
+    },
+    /// Use tactical ability
+    UseTactic {
+        unit_id: UnitId,
+        tactic: String,
+        target_x: u16,
+        target_y: u16,
+    },
+    /// Unit holds position (explicit NOOP)
+    Hold { unit_id: UnitId },
+}
+
+/// Initial unit data sent at match start
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UnitInfo {
+    pub unit_id: UnitId,
+    pub unit_type: String,
+    pub team: u8,
+    pub x: u16,
+    pub y: u16,
+}
+
+/// Per-tick visible unit state (only fog-visible units included)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UnitSnapshot {
+    pub unit_id: UnitId,
+    pub unit_type: String,
+    pub x: u16,
+    pub y: u16,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub alive: bool,
+}
+
+/// Control point state
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ControlPointSnapshot {
+    pub id: u8,
+    pub x: u16,
+    pub y: u16,
+    pub owner: Option<u8>,
+    pub capture_progress: [i32; 2],
+}
+
+/// Simplified event for agents (LOD1 filtered)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EventSnapshot {
+    pub tick: u64,
+    pub event_type: String,
+    pub data: serde_json::Value,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_client_message_json_roundtrip() {
+        let msg = ClientMessage::Register {
+            agent_name: "bot".to_string(),
+            version: "1.0".to_string(),
+        };
+
+        let json = serde_json::to_string(&msg).unwrap();
+        assert_eq!(
+            json,
+            r#"{"type":"register","agent_name":"bot","version":"1.0"}"#
+        );
+
+        let deserialized: ClientMessage = serde_json::from_str(&json).unwrap();
+        match deserialized {
+            ClientMessage::Register { agent_name, version } => {
+                assert_eq!(agent_name, "bot");
+                assert_eq!(version, "1.0");
+            }
+            _ => panic!("Wrong variant deserialized"),
+        }
+    }
+
+    #[test]
+    fn test_server_message_json_roundtrip() {
+        let msg = ServerMessage::Error {
+            code: "invalid_action".to_string(),
+            message: "Unit not found".to_string(),
+            tick: Some(42),
+        };
+
+        let json = serde_json::to_string(&msg).unwrap();
+        assert!(json.contains(r#""type":"error""#));
+        assert!(json.contains(r#""code":"invalid_action""#));
+        assert!(json.contains(r#""message":"Unit not found""#));
+        assert!(json.contains(r#""tick":42"#));
+
+        let deserialized: ServerMessage = serde_json::from_str(&json).unwrap();
+        match deserialized {
+            ServerMessage::Error { code, message, tick } => {
+                assert_eq!(code, "invalid_action");
+                assert_eq!(message, "Unit not found");
+                assert_eq!(tick, Some(42));
+            }
+            _ => panic!("Wrong variant deserialized"),
+        }
+    }
+
+    #[test]
+    fn test_unit_action_json() {
+        let action = UnitAction::Move {
+            unit_id: UnitId::new(0, 5),
+            target_x: 10,
+            target_y: 15,
+        };
+
+        let json = serde_json::to_string(&action).unwrap();
+        assert!(json.contains(r#""type":"move""#));
+        assert!(json.contains(r#""target_x":10"#));
+        assert!(json.contains(r#""target_y":15"#));
+
+        let deserialized: UnitAction = serde_json::from_str(&json).unwrap();
+        assert_eq!(deserialized, action);
+    }
+
+    #[test]
+    fn test_all_client_message_variants() {
+        let messages = vec![
+            ClientMessage::Register {
+                agent_name: "test".to_string(),
+                version: "0.1".to_string(),
+            },
+            ClientMessage::Queue {},
+            ClientMessage::Action {
+                tick: 100,
+                actions: vec![UnitAction::Hold {
+                    unit_id: UnitId::new(1, 2),
+                }],
+            },
+            ClientMessage::Disconnect {
+                reason: "timeout".to_string(),
+            },
+        ];
+
+        for msg in messages {
+            let json = serde_json::to_string(&msg).unwrap();
+            let deserialized: ClientMessage = serde_json::from_str(&json).unwrap();
+
+            // Verify type tag is present
+            assert!(json.contains(r#""type":"#));
+
+            // Basic roundtrip check - serialize again and compare
+            let json2 = serde_json::to_string(&deserialized).unwrap();
+            assert_eq!(json, json2);
+        }
+    }
+}
