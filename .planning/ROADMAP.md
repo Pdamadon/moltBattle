@@ -12,7 +12,7 @@ MoltBots Battleground v1.0 delivers a complete competitive AI-vs-AI arena where 
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Deterministic Simulation Core** - Build the pure, I/O-free game engine with deterministic tick execution
+- [x] **Phase 1: Deterministic Simulation Core** - Build the pure, I/O-free game engine with deterministic tick execution
 - [ ] **Phase 2: Agent API + Orchestration** - Enable external agents to connect, observe, and command units
 - [ ] **Phase 3: Replay System** - Implement event logging and deterministic replay verification
 - [ ] **Phase 4: 3D Viewer + Event Streaming** - Create WebGL viewer with live spectating and replay playback
@@ -35,13 +35,13 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 7 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Project setup + foundation types (fixed-point math, tick runner, seeded RNG)
-- [ ] 01-02-PLAN.md — Grid map with A* pathfinding + 4 unit types with stats
-- [ ] 01-03-PLAN.md — Event system with LOD filtering + match state with win conditions
-- [ ] 01-04-PLAN.md — Movement system + combat (damage, death, respawn)
-- [ ] 01-05-PLAN.md — Control points (capture + VP) + resource nodes (channeling + energy)
-- [ ] 01-06-PLAN.md — Fog-of-war visibility + 4 tactical abilities
-- [ ] 01-07-PLAN.md — System integration + determinism verification (100-run test)
+- [x] 01-01-PLAN.md — Project setup + foundation types (fixed-point math, tick runner, seeded RNG)
+- [x] 01-02-PLAN.md — Grid map with A* pathfinding + 4 unit types with stats
+- [x] 01-03-PLAN.md — Event system with LOD filtering + match state with win conditions
+- [x] 01-04-PLAN.md — Movement system + combat (damage, death, respawn)
+- [x] 01-05-PLAN.md — Control points (capture + VP) + resource nodes (channeling + energy)
+- [x] 01-06-PLAN.md — Fog-of-war visibility + 4 tactical abilities
+- [x] 01-07-PLAN.md — System integration + determinism verification (100-run test)
 
 ### Phase 2: Agent API + Orchestration
 **Goal**: External agents can connect via WebSocket, receive per-tick observations, send commands, and play complete matches
@@ -142,7 +142,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Deterministic Simulation Core | 0/7 | Planned | - |
+| 1. Deterministic Simulation Core | 7/7 | Complete | 2026-02-13 |
 | 2. Agent API + Orchestration | 0/TBD | Not started | - |
 | 3. Replay System | 0/TBD | Not started | - |
 | 4. 3D Viewer + Event Streaming | 0/TBD | Not started | - |
@@ -152,4 +152,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 ---
 *Roadmap created: 2026-02-13*
-*Last updated: 2026-02-13*
+*Last updated: 2026-02-13 — Phase 1 complete*

@@ -9,18 +9,18 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Simulation Engine
 
-- [ ] **SIM-01**: Deterministic tick-based simulation at 10Hz with seeded RNG (ChaCha8)
-- [ ] **SIM-02**: Grid-based world map with pathfinding (A*)
-- [ ] **SIM-03**: 4 unit types with distinct stats: Tank, Skirmisher, Disruptor, Scout
-- [ ] **SIM-04**: Combat system with projectiles, damage calculation, and unit death/respawn
-- [ ] **SIM-05**: 3 control points (A/B/C) with capture progress and VP generation (+1/sec per owned)
-- [ ] **SIM-06**: Resource system with 4 nodes, 1.5s channeling, +25 energy, 12s respawn
-- [ ] **SIM-07**: Fog-of-war with per-unit vision radius and visibility map
-- [ ] **SIM-08**: 4 tactics: Scan, Overcharge, Reinforce, Smoke (energy-powered abilities)
-- [ ] **SIM-09**: Match win conditions: first to 500 VP or highest VP at 12-minute limit
-- [ ] **SIM-10**: Fixed-point math for all gameplay calculations (no floats in simulation)
-- [ ] **SIM-11**: Deterministic collections (BTreeMap/IndexMap, no HashMap in simulation)
-- [ ] **SIM-12**: Event emission system with LOD levels (LOD0/LOD1/LOD2)
+- [x] **SIM-01**: Deterministic tick-based simulation at 10Hz with seeded RNG (ChaCha8)
+- [x] **SIM-02**: Grid-based world map with pathfinding (A*)
+- [x] **SIM-03**: 4 unit types with distinct stats: Tank, Skirmisher, Disruptor, Scout
+- [x] **SIM-04**: Combat system with projectiles, damage calculation, and unit death/respawn
+- [x] **SIM-05**: 3 control points (A/B/C) with capture progress and VP generation (+1/sec per owned)
+- [x] **SIM-06**: Resource system with 4 nodes, 1.5s channeling, +25 energy, 12s respawn
+- [x] **SIM-07**: Fog-of-war with per-unit vision radius and visibility map
+- [x] **SIM-08**: 4 tactics: Scan, Overcharge, Reinforce, Smoke (energy-powered abilities)
+- [x] **SIM-09**: Match win conditions: first to 500 VP or highest VP at 12-minute limit
+- [x] **SIM-10**: Fixed-point math for all gameplay calculations (no floats in simulation)
+- [x] **SIM-11**: Deterministic collections (BTreeMap/IndexMap, no HashMap in simulation)
+- [x] **SIM-12**: Event emission system with LOD levels (LOD0/LOD1/LOD2)
 
 ### Agent API
 
@@ -123,18 +123,18 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SIM-01 | Phase 1 | Pending |
-| SIM-02 | Phase 1 | Pending |
-| SIM-03 | Phase 1 | Pending |
-| SIM-04 | Phase 1 | Pending |
-| SIM-05 | Phase 1 | Pending |
-| SIM-06 | Phase 1 | Pending |
-| SIM-07 | Phase 1 | Pending |
-| SIM-08 | Phase 1 | Pending |
-| SIM-09 | Phase 1 | Pending |
-| SIM-10 | Phase 1 | Pending |
-| SIM-11 | Phase 1 | Pending |
-| SIM-12 | Phase 1 | Pending |
+| SIM-01 | Phase 1 | Complete |
+| SIM-02 | Phase 1 | Complete |
+| SIM-03 | Phase 1 | Complete |
+| SIM-04 | Phase 1 | Complete |
+| SIM-05 | Phase 1 | Complete |
+| SIM-06 | Phase 1 | Complete |
+| SIM-07 | Phase 1 | Complete |
+| SIM-08 | Phase 1 | Complete |
+| SIM-09 | Phase 1 | Complete |
+| SIM-10 | Phase 1 | Complete |
+| SIM-11 | Phase 1 | Complete |
+| SIM-12 | Phase 1 | Complete |
 | AGENT-01 | Phase 2 | Pending |
 | AGENT-02 | Phase 2 | Pending |
 | AGENT-03 | Phase 2 | Pending |
