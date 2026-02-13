@@ -1,5 +1,14 @@
 use bevy_ecs::prelude::*;
 use super::rng::SimRng;
+use super::setup::setup_match;
+use crate::resources::events::EventLog;
+use crate::resources::game_state::MatchState;
+use crate::systems::fog::fog_system;
+use crate::systems::movement::movement_system;
+use crate::systems::combat::{combat_system, death_system, respawn_system};
+use crate::systems::objectives::{capture_system, vp_generation_system};
+use crate::systems::resources::{channeling_system, resource_respawn_system};
+use crate::systems::tactics::{buff_tick_system, cooldown_tick_system};
 
 /// Logical time counter - increments each tick
 #[derive(Resource, Debug, Clone, Copy)]
@@ -46,6 +55,32 @@ impl Default for MatchConfig {
     }
 }
 
+/// Win check system - checks for match end conditions
+pub fn win_check_system(
+    mut match_state: ResMut<MatchState>,
+    tick: Res<TickCounter>,
+    config: Res<MatchConfig>,
+    mut events: ResMut<EventLog>,
+) {
+    // Early return if match already ended
+    if match_state.is_ended() {
+        return;
+    }
+
+    // Check time limit
+    if match_state.check_time_limit(tick.current, config.max_ticks) {
+        // Match ended - emit MatchEnded event (LOD2)
+        let winner = match_state.winner;
+        events.emit(crate::types::event::GameEvent::MatchEnded {
+            winner,
+            final_vp: match_state.vp,
+            reason: 1, // 1 = time limit
+        });
+    }
+    // Note: VP threshold check is already handled by MatchState::add_vp()
+    // called from vp_generation_system, which should also emit MatchEnded event
+}
+
 /// Main simulation struct that owns the ECS world and system schedule
 pub struct Simulation {
     world: World,
@@ -53,7 +88,7 @@ pub struct Simulation {
 }
 
 impl Simulation {
-    /// Create a new simulation with a seeded RNG
+    /// Create a new simulation with a seeded RNG (no match setup)
     pub fn new(seed: u64) -> Self {
         let mut world = World::new();
 
@@ -69,6 +104,38 @@ impl Simulation {
         Self { world, schedule }
     }
 
+    /// Create a new simulation with complete match setup
+    pub fn new_with_setup(seed: u64) -> Self {
+        let mut world = World::new();
+
+        // Setup complete match (resources, entities, etc.)
+        setup_match(&mut world, seed);
+
+        // Build deterministic system schedule
+        // CRITICAL: Every system has explicit ordering via .before()/.after()
+        // to eliminate all scheduling ambiguities
+        let mut schedule = Schedule::default();
+
+        schedule.add_systems(
+            (
+                fog_system,
+                movement_system.after(fog_system),
+                combat_system.after(movement_system),
+                death_system.after(combat_system),
+                respawn_system.after(death_system),
+                capture_system.after(respawn_system),
+                vp_generation_system.after(capture_system),
+                channeling_system.after(vp_generation_system),
+                resource_respawn_system.after(channeling_system),
+                buff_tick_system.after(resource_respawn_system),
+                cooldown_tick_system.after(buff_tick_system),
+                win_check_system.after(cooldown_tick_system),
+            )
+        );
+
+        Self { world, schedule }
+    }
+
     /// Run one simulation tick
     pub fn tick(&mut self) {
         // Increment tick counter
@@ -76,8 +143,54 @@ impl Simulation {
             counter.increment();
         }
 
+        // Get current tick before borrowing events
+        let current_tick = self.current_tick();
+
+        // Update event log tick
+        if let Some(mut events) = self.world.get_resource_mut::<EventLog>() {
+            events.set_tick(current_tick);
+        }
+
         // Run all scheduled systems
         self.schedule.run(&mut self.world);
+    }
+
+    /// Run match until completion or max_ticks reached
+    pub fn run_match(&mut self) -> MatchState {
+        loop {
+            self.tick();
+
+            if self.is_match_ended() {
+                break;
+            }
+
+            // Safety check: stop at max_ticks even if win_check_system failed
+            let config = self.world.get_resource::<MatchConfig>().unwrap();
+            if self.current_tick() >= config.max_ticks {
+                break;
+            }
+        }
+
+        // Return final match state
+        self.get_match_state().clone()
+    }
+
+    /// Check if match has ended
+    pub fn is_match_ended(&self) -> bool {
+        self.world
+            .get_resource::<MatchState>()
+            .map(|ms| ms.is_ended())
+            .unwrap_or(false)
+    }
+
+    /// Get reference to event log
+    pub fn get_events(&self) -> &EventLog {
+        self.world.get_resource::<EventLog>().expect("EventLog should exist")
+    }
+
+    /// Get reference to match state
+    pub fn get_match_state(&self) -> &MatchState {
+        self.world.get_resource::<MatchState>().expect("MatchState should exist")
     }
 
     /// Get read access to the world for inspection/testing

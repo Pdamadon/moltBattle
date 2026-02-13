@@ -15,7 +15,7 @@ pub enum WinReason {
     Forfeit,     // One team disconnected/forfeited
 }
 
-#[derive(Resource, Debug)]
+#[derive(Resource, Debug, Clone)]
 pub struct MatchState {
     pub phase: MatchPhase,
     pub vp: [u32; 2],                    // Victory points per team (index = team_id)

@@ -3,17 +3,18 @@ use crate::components::fog::{SmokeCloud, VisionRadius};
 use crate::components::unit::{Alive, Unit};
 use crate::math::position::FixedPos;
 use crate::resources::visibility::TeamVisibility;
+use crate::systems::tactics::ScanBuff;
 
 /// Fog-of-war system - updates per-team visibility grids each tick
 ///
 /// Logic:
 /// 1. Clear both team visibility grids
-/// 2. For each alive unit, reveal cells within vision radius
+/// 2. For each alive unit, reveal cells within vision radius (plus ScanBuff bonus)
 /// 3. Apply smoke clouds (hide cells for both teams)
 /// 4. Decrement smoke cloud timers and despawn expired clouds
 pub fn fog_system(
     mut commands: Commands,
-    alive_units: Query<(&FixedPos, &VisionRadius, &Unit), With<Alive>>,
+    alive_units: Query<(&FixedPos, &VisionRadius, &Unit, Option<&ScanBuff>), With<Alive>>,
     mut smoke_clouds: Query<(Entity, &mut SmokeCloud)>,
     mut team_visibility: ResMut<TeamVisibility>,
 ) {
@@ -22,14 +23,17 @@ pub fn fog_system(
     team_visibility.grids[1].clear();
 
     // Step 2: Reveal cells around each alive unit
-    for (pos, vision, unit) in alive_units.iter() {
+    for (pos, vision, unit, scan_buff) in alive_units.iter() {
         // Convert FixedPos to grid coords (integer truncation)
         let grid_x = pos.x.to_num::<i32>().max(0) as usize;
         let grid_y = pos.y.to_num::<i32>().max(0) as usize;
 
+        // Calculate effective vision radius (base + scan buff bonus)
+        let effective_radius = vision.radius + scan_buff.map_or(0, |b| b.extra_vision);
+
         // Reveal circular area for this unit's team
         let team_index = unit.team.0 as usize;
-        team_visibility.grids[team_index].reveal_circle(grid_x, grid_y, vision.radius);
+        team_visibility.grids[team_index].reveal_circle(grid_x, grid_y, effective_radius);
     }
 
     // Step 3: Apply smoke clouds - hide cells for BOTH teams
@@ -287,6 +291,50 @@ mod tests {
         assert!(
             !team_vis.grids[1].is_visible(10, 10),
             "Team 1 should NOT see team 0's area"
+        );
+    }
+
+    #[test]
+    fn test_scan_increases_vision_radius() {
+        let mut world = World::new();
+        world.insert_resource(TeamVisibility::new(64, 64));
+
+        // Spawn unit with base vision radius 5
+        spawn_unit(
+            &mut world.commands(),
+            UnitType::Tank,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(32, 32),
+        );
+        world.flush();
+
+        // Add VisionRadius and ScanBuff (+5 extra vision)
+        let mut query = world.query::<Entity>();
+        let entity = query.iter(&world).next().unwrap();
+        world.commands().entity(entity).insert(VisionRadius { radius: 5 });
+        world.commands().entity(entity).insert(ScanBuff {
+            extra_vision: 5,
+            ticks_remaining: 10,
+        });
+        world.flush();
+
+        // Run fog system
+        world.run_system_once(fog_system);
+
+        // Verify effective vision is 10 (base 5 + scan 5)
+        let team_vis = world.resource::<TeamVisibility>();
+
+        // Cell at distance 8 should be visible (within 10 radius)
+        assert!(
+            team_vis.grids[0].is_visible(32, 24),
+            "Cell at distance 8 should be visible with scan buff"
+        );
+
+        // Cell at distance 11 should NOT be visible (beyond 10 radius)
+        assert!(
+            !team_vis.grids[0].is_visible(32, 21),
+            "Cell at distance 11 should NOT be visible"
         );
     }
 }

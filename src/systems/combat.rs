@@ -1,23 +1,24 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, ResMut, With, Without};
 use crate::components::unit::{Alive, AttackState, Dead, Health, MovementTarget, Unit};
-use crate::math::combat::Hp;
+use crate::math::combat::{Dmg, Hp};
 use crate::math::position::FixedPos;
 use crate::resources::events::EventLog;
 use crate::simulation::rng::SimRng;
+use crate::systems::tactics::{OverchargeBuff, ReinforceBuff};
 use crate::types::event::GameEvent;
 use rand_chacha::rand_core::Rng;
 
 /// Combat system - handles targeting, damage, and cooldowns
 pub fn combat_system(
-    mut attackers: Query<(Entity, &Unit, &FixedPos, &mut AttackState), With<Alive>>,
-    mut targets: Query<(Entity, &Unit, &FixedPos, &mut Health), With<Alive>>,
+    mut attackers: Query<(Entity, &Unit, &FixedPos, &mut AttackState, Option<&OverchargeBuff>), With<Alive>>,
+    mut targets: Query<(Entity, &Unit, &FixedPos, &mut Health, Option<&ReinforceBuff>), With<Alive>>,
     mut events: ResMut<EventLog>,
 ) {
     // Collect all attackers and sort by UnitId for determinism
     let mut attacker_list: Vec<_> = attackers.iter_mut().collect();
-    attacker_list.sort_by_key(|(_, unit, _, _)| unit.id);
+    attacker_list.sort_by_key(|(_, unit, _, _, _)| unit.id);
 
-    for (_attacker_entity, attacker_unit, attacker_pos, mut attack_state) in attacker_list {
+    for (_attacker_entity, attacker_unit, attacker_pos, mut attack_state, overcharge_buff) in attacker_list {
         // Handle cooldown
         if attack_state.cooldown_remaining > 0 {
             attack_state.cooldown_remaining -= 1;
@@ -30,12 +31,12 @@ pub fn combat_system(
 
         // Collect valid targets (enemy team, within range)
         let mut valid_targets: Vec<_> = targets.iter_mut()
-            .filter(|(_, target_unit, _, _)| target_unit.team != attacker_unit.team)
-            .map(|(entity, unit, pos, health)| {
+            .filter(|(_, target_unit, _, _, _)| target_unit.team != attacker_unit.team)
+            .map(|(entity, unit, pos, health, reinforce_buff)| {
                 let dist_sq = attacker_pos.distance_squared(pos);
-                (entity, unit, pos, health, dist_sq)
+                (entity, unit, pos, health, reinforce_buff, dist_sq)
             })
-            .filter(|(_, _, _, _, dist_sq)| *dist_sq <= attack_range_sq)
+            .filter(|(_, _, _, _, _, dist_sq)| *dist_sq <= attack_range_sq)
             .collect();
 
         if valid_targets.is_empty() {
@@ -44,15 +45,30 @@ pub fn combat_system(
 
         // Sort by distance (closest first), then by UnitId (deterministic tiebreaker)
         valid_targets.sort_by(|a, b| {
-            a.4.cmp(&b.4) // Compare distance_squared
+            a.5.cmp(&b.5) // Compare distance_squared
                 .then_with(|| a.1.id.cmp(&b.1.id)) // Tiebreak by UnitId
         });
 
         // Attack the first (closest) target
-        let (_target_entity, target_unit, _target_pos, mut target_health, _) = valid_targets.remove(0);
+        let (_target_entity, target_unit, _target_pos, mut target_health, target_reinforce_buff, _) = valid_targets.remove(0);
 
-        // Deal damage
-        target_health.current -= attacker_stats.attack_damage;
+        // Calculate damage with buff modifiers
+        let base_damage = attacker_stats.attack_damage;
+
+        // Apply Overcharge buff to attacker's damage
+        let effective_damage = match overcharge_buff {
+            Some(buff) => (base_damage * Dmg::from_num(buff.damage_multiplier_pct)) / Dmg::from_num(100),
+            None => base_damage,
+        };
+
+        // Apply Reinforce buff to target's damage reduction
+        let mitigated_damage = match target_reinforce_buff {
+            Some(buff) => (effective_damage * Dmg::from_num(buff.damage_reduction_pct)) / Dmg::from_num(100),
+            None => effective_damage,
+        };
+
+        // Deal final damage
+        target_health.current -= mitigated_damage;
 
         // Set cooldown
         attack_state.cooldown_remaining = attacker_stats.attack_cooldown;
@@ -67,7 +83,7 @@ pub fn combat_system(
         events.emit(GameEvent::DamageDealt {
             attacker_id: attacker_unit.id,
             target_id: target_unit.id,
-            damage: attacker_stats.attack_damage.to_num::<i32>(),
+            damage: mitigated_damage.to_num::<i32>(),
             remaining_hp: target_health.current.to_num::<i32>(),
         });
     }
@@ -410,6 +426,100 @@ mod tests {
                 "Health should be restored to max"
             );
         }
+    }
+
+    #[test]
+    fn test_overcharge_increases_damage() {
+        let mut world = create_test_world();
+
+        // Spawn attacker with OverchargeBuff and target
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Add OverchargeBuff to attacker (150% damage)
+        let attacker_entity = {
+            let mut query = world.query::<(Entity, &Unit)>();
+            query.iter(&world).find(|(_, u)| u.id == attacker_id).unwrap().0
+        };
+        world.commands().entity(attacker_entity).insert(OverchargeBuff {
+            damage_multiplier_pct: 150,
+            ticks_remaining: 10,
+        });
+        world.flush();
+
+        // Get initial target health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+            health.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify damage dealt is increased by 50% (150% of base)
+        let base_damage = UnitType::Tank.stats().attack_damage;
+        let expected_damage = (base_damage * Dmg::from_num(150)) / Dmg::from_num(100);
+
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+
+        assert_eq!(
+            health.current,
+            initial_health - expected_damage,
+            "Overcharge should increase damage to 150%"
+        );
+    }
+
+    #[test]
+    fn test_reinforce_reduces_damage() {
+        let mut world = create_test_world();
+
+        // Spawn attacker and target with ReinforceBuff
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Add ReinforceBuff to target (70% damage taken = 30% reduction)
+        let target_entity = {
+            let mut query = world.query::<(Entity, &Unit)>();
+            query.iter(&world).find(|(_, u)| u.id == target_id).unwrap().0
+        };
+        world.commands().entity(target_entity).insert(ReinforceBuff {
+            damage_reduction_pct: 70,
+            ticks_remaining: 10,
+        });
+        world.flush();
+
+        // Get initial target health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+            health.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify damage dealt is reduced to 70% of base
+        let base_damage = UnitType::Tank.stats().attack_damage;
+        let expected_damage = (base_damage * Dmg::from_num(70)) / Dmg::from_num(100);
+
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+
+        assert_eq!(
+            health.current,
+            initial_health - expected_damage,
+            "Reinforce should reduce damage to 70%"
+        );
     }
 }
 
