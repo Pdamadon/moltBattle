@@ -10,29 +10,29 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 2 of 7 (Agent API & Orchestration)
-Plan: 4 of 7 in current phase
-Status: In progress
-Last activity: 2026-02-13 — Completed 02-04-PLAN.md (Command Validation)
+Plan: 5 of 5 in current phase
+Status: Phase complete ✅
+Last activity: 2026-02-14 — Completed 02-05-PLAN.md (Integration Testing)
 
-Progress: [█████████░] 92% (11 of 12 plans complete across all phases)
+Progress: [██████████] 100% (12 of 12 plans complete across all phases)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 11
-- Average duration: 5.6 min
-- Total execution time: 1.03 hours
+- Total plans completed: 12
+- Average duration: 13.3 min
+- Total execution time: 2.63 hours
 
 **By Phase:**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
 | 01    | 7     | 54m    | 7.7m     |
-| 02    | 4     | 16m    | 4.0m     |
+| 02    | 5     | 91m    | 18.2m    |
 
 **Recent Trend:**
-- Last 5 plans: 01-07 (15m), 02-01 (3m), 02-02 (4m), 02-03 (5m), 02-04 (4m)
-- Trend: Phase 2 maintaining consistent 4min velocity - validation integration efficient
+- Last 5 plans: 02-01 (3m), 02-02 (4m), 02-03 (5m), 02-04 (4m), 02-05 (75m)
+- Trend: Phase 2 completed - final plan took longer due to command flow wiring and integration testing infrastructure
 
 *Updated after each plan completion*
 
@@ -45,6 +45,10 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 02-05 | Match assignments registry for command routing | Maps agent_id to (match_id, team, command_tx) for routing commands from sessions to correct orchestrator |
+| 02-05 | Lazy state transition from Queued to Playing | Session transitions on first Action message, handles timing between match start and agent readiness |
+| 02-05 | Simple LCG for dummy agent randomness | Avoids std_rng dependency, acceptable for agent-side (not simulation) randomness |
+| 02-05 | Clap subcommands: serve vs match | Separates persistent server mode from ephemeral local match testing |
 | 02-04 | Validation accepts &mut World instead of &World | bevy_ecs queries require mutable access for iteration |
 | 02-04 | Invalid actions rejected but valid ones still apply | Partial batch application prevents one bad action from blocking entire tick |
 | 02-04 | Tactic names are case-insensitive | Reduces friction for agent developers (SCAN and scan both accepted) |
@@ -103,21 +107,37 @@ None yet.
 - ✅ Full match execution: VERIFIED - Matches run to completion with winner
 - ✅ All Phase 1 success criteria: MET
 
-**Phase 2 Ready:**
-- Simulation API complete (new_with_setup, tick, run_match)
-- EventLog provides filtered events by LOD level
-- MatchState tracks VP, winner, match phase
+**Phase 2 Status: COMPLETE ✅**
+- ✅ Agent connects via single WebSocket through match lifecycle
+- ✅ Agent receives fog-of-war filtered observations every 100ms tick
+- ✅ Agent sends Gold-tier commands, simulation executes them
+- ✅ Agent timeout handling: >50ms inserts NOOP, 3 consecutive = forfeit
+- ✅ Invalid actions return descriptive errors
+- ✅ CLI runner executes local matches with dummy agents
+- ✅ Command flow wired: Session -> Match Assignments -> Orchestrator
+- ✅ Integration tests validate full agent lifecycle
+- ✅ All 80 Phase 1 tests still passing (zero regressions)
 
-**Phase 4 Research Needs:**
-- Three.js event processing and interpolation strategies require deeper research
-- Fog-of-war visualization patterns are complex
+**Phase 3 Ready (Replay System):**
+- EventLog provides LOD-filtered events ready for recording
+- MatchState tracks winner/VP for replay metadata
+- Deterministic simulation verified (100 identical runs from same seed)
+
+**Phase 4 Ready (Viewer UI):**
+- WebSocket protocol fully specified and tested
+- Observation format includes units, control points, VP, events
+- Fog-of-war filtering implemented
+
+**Blockers:** None
+
+**Concerns:** None - both Phase 1 and Phase 2 complete and validated
 
 ## Session Continuity
 
-Last session: 2026-02-13 16:38 UTC
-Stopped at: Completed 02-04-PLAN.md (Command Validation)
+Last session: 2026-02-14 01:38 UTC
+Stopped at: Completed 02-05-PLAN.md (Integration Testing) - Phase 2 complete ✅
 Resume file: None
-Next up: 02-05-PLAN.md (Integration Testing)
+Next up: Phase 3 (Replay System) planning
 
 ---
 *State initialized: 2026-02-13*
