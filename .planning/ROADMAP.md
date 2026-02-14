@@ -35,7 +35,7 @@ The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full r
 **Milestone Goal:** Full real-time strategy game with economy, base building, production, combat depth, and upgrades
 
 - [x] **Phase 8: Economy Foundation** - Workers harvest minerals and gas to fund RTS gameplay
-- [ ] **Phase 9: Buildings & Construction** - Agents construct buildings to unlock production and tech
+- [x] **Phase 9: Buildings & Construction** - Agents construct buildings to unlock production and tech
 - [ ] **Phase 10: Production & Unit Types** - Buildings produce 9 distinct unit types with supply system
 - [ ] **Phase 11: Combat System** - Damage types and armor classes create counter-play
 - [ ] **Phase 12: Upgrades & Tech** - Research unlocks weapons, armor, and advanced abilities
@@ -83,10 +83,10 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 09-01-PLAN.md -- BuildingType enum, balance.ron expansion, building components
-- [ ] 09-02-PLAN.md -- Build/Produce/CancelBuild protocol, placement validation, map obstacles
-- [ ] 09-03-PLAN.md -- Construction system, building destruction, turret auto-attack, building vision
-- [ ] 09-04-PLAN.md -- Production queue system, cancel construction, tick schedule integration
+- [x] 09-01-PLAN.md — BuildingType enum, balance.ron expansion, building components
+- [x] 09-02-PLAN.md — Build/Produce/CancelBuild protocol, placement validation, map obstacles
+- [x] 09-03-PLAN.md — Construction system, building destruction, turret auto-attack, building vision
+- [x] 09-04-PLAN.md — Production queue system, cancel construction, tick schedule integration
 
 ### Phase 10: Production & Unit Types
 **Goal**: Buildings produce 9 distinct unit types gated by supply system
@@ -241,7 +241,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 8. Economy Foundation | v2.0 | 4/4 | Complete | 2026-02-14 |
-| 9. Buildings & Construction | v2.0 | 0/4 | Planned | - |
+| 9. Buildings & Construction | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 10. Production & Unit Types | v2.0 | 0/TBD | Not started | - |
 | 11. Combat System | v2.0 | 0/TBD | Not started | - |
 | 12. Upgrades & Tech | v2.0 | 0/TBD | Not started | - |
@@ -253,4 +253,4 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
 
 ---
-*Last updated: 2026-02-14 — Phase 8 complete*
+*Last updated: 2026-02-14 — Phase 9 complete*

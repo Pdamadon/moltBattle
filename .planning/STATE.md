@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-02-14)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 9 - Buildings & Construction (v2.0 RTS Expansion)
+**Current focus:** Phase 10 - Production & Unit Types (v2.0 RTS Expansion)
 
 ## Current Position
 
-Phase: 9 of 18 (Buildings & Construction)
-Plan: 4 of 4 complete
-Status: Phase complete
-Last activity: 2026-02-14 — Completed 09-04-PLAN.md
+Phase: 10 of 18 (Production & Unit Types)
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-02-14 — Completed Phase 9 (Buildings & Construction)
 
 Progress: [██░░░░░░░░] 18% (of v2.0 milestone — 2/11 phases)
 
@@ -137,10 +137,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Completed 09-04-PLAN.md
+Stopped at: Completed Phase 9
 Resume file: None
-Next up: Phase 10 (Unit Roles & Abilities) - ready to begin
+Next up: Plan Phase 10 (Production & Unit Types)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Completed 09-03-PLAN.md (Construction & Building Systems)*
+*Last updated: 2026-02-14 — Completed Phase 9 (Buildings & Construction)*

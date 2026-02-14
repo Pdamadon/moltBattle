@@ -19,21 +19,21 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Buildings
 
-- [ ] **BLDG-01**: Agent can command a worker to construct a building at a specified grid position
-- [ ] **BLDG-02**: Building placement is validated server-side (footprint fits, terrain is passable, no overlap with existing buildings)
-- [ ] **BLDG-03**: Buildings under construction start at 10% HP and scale to full HP as construction completes
-- [ ] **BLDG-04**: Buildings can be attacked and destroyed (0 HP = permanently removed)
-- [ ] **BLDG-05**: 8 building types exist: Town Hall, Barracks, Armory, Tech Lab, Refinery, Turret, Supply Depot, Watchtower
-- [ ] **BLDG-06**: Tech prerequisites enforced: Barracks requires Town Hall, Armory requires Barracks, Tech Lab requires Armory
-- [ ] **BLDG-07**: Turret provides static defense (attacks enemies in range automatically)
-- [ ] **BLDG-08**: Watchtower provides vision radius 10 with no attack
-- [ ] **BLDG-09**: Buildings provide fog-of-war vision (Town Hall radius 8, others radius 5)
-- [ ] **BLDG-10**: Agent can cancel construction (worker freed, 75% mineral refund, building destroyed)
+- [x] **BLDG-01**: Agent can command a worker to construct a building at a specified grid position
+- [x] **BLDG-02**: Building placement is validated server-side (footprint fits, terrain is passable, no overlap with existing buildings)
+- [x] **BLDG-03**: Buildings under construction start at 10% HP and scale to full HP as construction completes
+- [x] **BLDG-04**: Buildings can be attacked and destroyed (0 HP = permanently removed)
+- [x] **BLDG-05**: 8 building types exist: Town Hall, Barracks, Armory, Tech Lab, Refinery, Turret, Supply Depot, Watchtower
+- [x] **BLDG-06**: Tech prerequisites enforced: Barracks requires Town Hall, Armory requires Barracks, Tech Lab requires Armory
+- [x] **BLDG-07**: Turret provides static defense (attacks enemies in range automatically)
+- [x] **BLDG-08**: Watchtower provides vision radius 10 with no attack
+- [x] **BLDG-09**: Buildings provide fog-of-war vision (Town Hall radius 8, others radius 5)
+- [x] **BLDG-10**: Agent can cancel construction (worker freed, 75% mineral refund, building destroyed)
 
 ### Production
 
-- [ ] **PROD-01**: Agent can queue unit production at a building (up to 5 units in queue)
-- [ ] **PROD-02**: Buildings auto-produce queued units sequentially (timer counts down, unit spawns adjacent when complete)
+- [x] **PROD-01**: Agent can queue unit production at a building (up to 5 units in queue)
+- [x] **PROD-02**: Buildings auto-produce queued units sequentially (timer counts down, unit spawns adjacent when complete)
 - [ ] **PROD-03**: Supply system tracks used/cap per team (starting supply 10 from Town Hall)
 - [ ] **PROD-04**: Town Hall and Supply Depot each provide +10 supply (max cap 100)
 - [ ] **PROD-05**: Production is blocked when supply cap is reached (building idles until supply frees)
@@ -210,18 +210,18 @@ Updated during roadmap creation.
 | ECON-07 | Phase 8 | Complete |
 | BAL-01 | Phase 8 | Complete |
 | BAL-02 | Phase 8 | Complete |
-| BLDG-01 | Phase 9 | Pending |
-| BLDG-02 | Phase 9 | Pending |
-| BLDG-03 | Phase 9 | Pending |
-| BLDG-04 | Phase 9 | Pending |
-| BLDG-05 | Phase 9 | Pending |
-| BLDG-06 | Phase 9 | Pending |
-| BLDG-07 | Phase 9 | Pending |
-| BLDG-08 | Phase 9 | Pending |
-| BLDG-09 | Phase 9 | Pending |
-| BLDG-10 | Phase 9 | Pending |
-| PROD-01 | Phase 9 | Pending |
-| PROD-02 | Phase 9 | Pending |
+| BLDG-01 | Phase 9 | Complete |
+| BLDG-02 | Phase 9 | Complete |
+| BLDG-03 | Phase 9 | Complete |
+| BLDG-04 | Phase 9 | Complete |
+| BLDG-05 | Phase 9 | Complete |
+| BLDG-06 | Phase 9 | Complete |
+| BLDG-07 | Phase 9 | Complete |
+| BLDG-08 | Phase 9 | Complete |
+| BLDG-09 | Phase 9 | Complete |
+| BLDG-10 | Phase 9 | Complete |
+| PROD-01 | Phase 9 | Complete |
+| PROD-02 | Phase 9 | Complete |
 | PROD-03 | Phase 10 | Pending |
 | PROD-04 | Phase 10 | Pending |
 | PROD-05 | Phase 10 | Pending |
