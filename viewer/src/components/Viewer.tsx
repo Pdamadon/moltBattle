@@ -1,5 +1,6 @@
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Grid } from '@react-three/drei'
+import Battlefield from './Battlefield'
 
 export default function Viewer() {
   return (
@@ -9,6 +10,7 @@ export default function Viewer() {
         fov: 50,
       }}
       shadows
+      flat
       style={{ width: '100vw', height: '100vh' }}
     >
       {/* Lighting */}
@@ -44,6 +46,9 @@ export default function Viewer() {
         fadeDistance={100}
         fadeStrength={1}
       />
+
+      {/* Game entities */}
+      <Battlefield />
 
       {/* Camera controls */}
       <OrbitControls
