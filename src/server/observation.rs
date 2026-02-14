@@ -49,6 +49,7 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
                 crate::components::unit::UnitType::Skirmisher => "skirmisher",
                 crate::components::unit::UnitType::Disruptor => "disruptor",
                 crate::components::unit::UnitType::Scout => "scout",
+                crate::components::unit::UnitType::Worker => "worker",
             };
 
             units.push(UnitSnapshot {

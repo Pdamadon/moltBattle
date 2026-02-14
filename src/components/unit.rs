@@ -12,6 +12,7 @@ pub enum UnitType {
     Skirmisher,
     Disruptor,
     Scout,
+    Worker,
 }
 
 /// Unit stat table (not a component - data lookup only)
@@ -64,6 +65,15 @@ impl UnitType {
                 attack_cooldown: 5,  // 0.5 seconds
                 vision_radius: 8,
                 respawn_ticks: 30,  // 3 seconds
+            },
+            UnitType::Worker => UnitStats {
+                max_health: Hp::from_num(40),
+                move_speed: Vel::from_num(0.5),
+                attack_damage: Dmg::from_num(0),
+                attack_range: Pos::from_num(0),
+                attack_cooldown: 0,
+                vision_radius: 4,
+                respawn_ticks: 0,  // Workers don't respawn (v2.0: no free respawns)
             },
         }
     }

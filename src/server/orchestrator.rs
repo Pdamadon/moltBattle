@@ -23,6 +23,8 @@ pub struct MatchOrchestrator {
     match_id: String,
     timeout_counts: [u32; 2], // Track consecutive timeouts per team
     tick_delay: Option<Duration>, // None = run as fast as possible (for testing)
+    action_timeout_ms: u64, // How long to wait for agent actions each tick
+    forfeit_threshold: u32, // Consecutive timeouts before forfeit
     recorder: Option<ReplayRecorder>, // Optional replay recorder
     seed: u64, // Keep seed for recorder
 }
@@ -34,7 +36,7 @@ impl MatchOrchestrator {
         agents: [(String, mpsc::Sender<ServerMessage>); 2],
         command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
     ) -> Self {
-        Self::with_tick_delay(seed, agents, command_rx, Some(Duration::from_millis(100)), None)
+        Self::with_tick_delay(seed, agents, command_rx, Some(Duration::from_millis(100)), None, 5000, 10)
     }
 
     /// Create orchestrator with custom tick delay (None = no delay, for testing)
@@ -44,6 +46,8 @@ impl MatchOrchestrator {
         command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
         tick_delay: Option<Duration>,
         replay_path: Option<PathBuf>,
+        action_timeout_ms: u64,
+        forfeit_threshold: u32,
     ) -> Self {
         let match_id = uuid::Uuid::new_v4().to_string();
         let sim = Simulation::new_with_setup(seed);
@@ -59,6 +63,8 @@ impl MatchOrchestrator {
             match_id,
             timeout_counts: [0, 0],
             tick_delay,
+            action_timeout_ms,
+            forfeit_threshold,
             recorder,
             seed,
         }
@@ -195,6 +201,7 @@ impl MatchOrchestrator {
                     crate::components::unit::UnitType::Skirmisher => "skirmisher",
                     crate::components::unit::UnitType::Disruptor => "disruptor",
                     crate::components::unit::UnitType::Scout => "scout",
+                    crate::components::unit::UnitType::Worker => "worker",
                 };
 
                 units.push(UnitInfo {
@@ -215,8 +222,7 @@ impl MatchOrchestrator {
         let mut commands = Vec::new();
         let mut received_teams = [false, false];
 
-        // Use shorter timeout in fast mode (agents should respond quickly)
-        let timeout_ms = if self.tick_delay.is_some() { 50 } else { 10 };
+        let timeout_ms = self.action_timeout_ms;
 
         // Try to collect commands from both teams within timeout
         let result = timeout(Duration::from_millis(timeout_ms), async {
@@ -254,9 +260,9 @@ impl MatchOrchestrator {
 
     /// Check if any team has 3 consecutive timeouts
     fn check_timeout_forfeits(&self) -> Option<u8> {
-        if self.timeout_counts[0] >= 3 {
+        if self.timeout_counts[0] >= self.forfeit_threshold {
             Some(0)
-        } else if self.timeout_counts[1] >= 3 {
+        } else if self.timeout_counts[1] >= self.forfeit_threshold {
             Some(1)
         } else {
             None
@@ -439,7 +445,7 @@ pub async fn run_orchestrator_loop(
     match_rx: mpsc::Receiver<MatchRequest>,
     app_state: Arc<AppState>,
 ) {
-    run_orchestrator_loop_with_delay(match_rx, app_state, Some(Duration::from_millis(100)), None).await;
+    run_orchestrator_loop_with_delay(match_rx, app_state, Some(Duration::from_millis(100)), None, 5000, 10).await;
 }
 
 /// Orchestrator loop with configurable tick delay (None = fast mode for testing)
@@ -448,6 +454,8 @@ pub async fn run_orchestrator_loop_with_delay(
     app_state: Arc<AppState>,
     tick_delay: Option<Duration>,
     replay_dir: Option<PathBuf>,
+    action_timeout_ms: u64,
+    forfeit_threshold: u32,
 ) {
     tracing::info!("Match orchestrator loop started");
 
@@ -518,7 +526,7 @@ pub async fn run_orchestrator_loop_with_delay(
             dir.join(format!("{}.mbreplay", match_id))
         });
 
-        let orchestrator = MatchOrchestrator::with_tick_delay(seed, agents, command_rx, tick_delay, replay_path);
+        let orchestrator = MatchOrchestrator::with_tick_delay(seed, agents, command_rx, tick_delay, replay_path, action_timeout_ms, forfeit_threshold);
 
         // Spawn match in background
         let cleanup_state = app_state.clone();

@@ -34,3 +34,13 @@ impl ObjectiveId {
         Self(id)
     }
 }
+
+/// Building identifier
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct BuildingId(pub u16);
+
+impl BuildingId {
+    pub fn new(id: u16) -> Self {
+        Self(id)
+    }
+}

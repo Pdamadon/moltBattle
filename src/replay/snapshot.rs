@@ -134,6 +134,7 @@ pub fn serialize_world_state(world: &mut World) -> WorldStateData {
             crate::components::unit::UnitType::Skirmisher => 1,
             crate::components::unit::UnitType::Disruptor => 2,
             crate::components::unit::UnitType::Scout => 3,
+            crate::components::unit::UnitType::Worker => 4,
         };
 
         let unit_data = UnitStateData {
