@@ -687,21 +687,21 @@ mod tests {
         let mut commands = world.commands();
 
         // Spawn units for both teams
-        spawn_unit(
+        let _e1 = spawn_unit(
             &mut commands,
             UnitType::Tank,
             UnitId::new(0, 0),
             TeamId::new(0),
             FixedPos::new(10, 10),
         );
-        spawn_unit(
+        let _e2 = spawn_unit(
             &mut commands,
             UnitType::Marine,
             UnitId::new(0, 1),
             TeamId::new(0),
             FixedPos::new(15, 15),
         );
-        spawn_unit(
+        let _e3 = spawn_unit(
             &mut commands,
             UnitType::Scout,
             UnitId::new(1, 0),
@@ -986,7 +986,7 @@ mod tests {
 
         // Spawn a worker for team 0
         let mut commands = world.commands();
-        spawn_unit(
+        let _e = spawn_unit(
             &mut commands,
             UnitType::Worker,
             UnitId::new(0, 0),
@@ -1038,7 +1038,7 @@ mod tests {
         resources.add_minerals(0, 50);
 
         let mut commands = world.commands();
-        spawn_unit(
+        let _e = spawn_unit(
             &mut commands,
             UnitType::Worker,
             UnitId::new(0, 0),
@@ -1095,7 +1095,7 @@ mod tests {
         let resources = TeamResources::default(); // Start with only 100 minerals
 
         let mut commands = world.commands();
-        spawn_unit(
+        let _e = spawn_unit(
             &mut commands,
             UnitType::Worker,
             UnitId::new(0, 0),
@@ -1153,7 +1153,7 @@ mod tests {
         resources.add_minerals(0, 50); // Enough minerals
 
         let mut commands = world.commands();
-        spawn_unit(
+        let _e = spawn_unit(
             &mut commands,
             UnitType::Worker,
             UnitId::new(0, 0),
@@ -1201,7 +1201,7 @@ mod tests {
 
         let mut commands = world.commands();
         // Spawn a Tank, not a Worker
-        spawn_unit(
+        let _e = spawn_unit(
             &mut commands,
             UnitType::Tank,
             UnitId::new(0, 0),
@@ -1251,7 +1251,7 @@ mod tests {
         map.set_obstacle(21, 21);
 
         let mut commands = world.commands();
-        spawn_unit(
+        let _e = spawn_unit(
             &mut commands,
             UnitType::Worker,
             UnitId::new(0, 0),

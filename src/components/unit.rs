@@ -189,13 +189,14 @@ pub struct Dead {
 }
 
 /// Spawn a unit entity with all required components
+/// Returns the entity ID for adding additional components
 pub fn spawn_unit(
     commands: &mut Commands,
     unit_type: UnitType,
     id: UnitId,
     team: TeamId,
     pos: FixedPos,
-) {
+) -> bevy_ecs::prelude::Entity {
     let stats = unit_type.stats();
 
     commands.spawn((
@@ -214,7 +215,7 @@ pub fn spawn_unit(
             cooldown_remaining: 0,
         },
         Alive,
-    ));
+    )).id()
 }
 
 #[cfg(test)]

@@ -194,7 +194,7 @@ fn spawn_team_units(
         let unit_id = UnitId::new(team.0, index as u16);
         let pos = FixedPos::new(x, y);
 
-        spawn_unit(&mut world.commands(), unit_type, unit_id, team, pos);
+        let _entity = spawn_unit(&mut world.commands(), unit_type, unit_id, team, pos);
 
         // Flush to get the entity
         world.flush();
@@ -232,7 +232,7 @@ fn spawn_workers(
         let pos = FixedPos::new(x, y);
 
         // Spawn the worker unit using spawn_unit
-        spawn_unit(&mut world.commands(), UnitType::Worker, unit_id, team, pos);
+        let _entity = spawn_unit(&mut world.commands(), UnitType::Worker, unit_id, team, pos);
 
         // Flush to get the entity
         world.flush();
