@@ -33,9 +33,9 @@ Progress: [██░░░░░░░░] 20% (of v2.0 milestone — 2.5/11 pha
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 9
-- Average duration: 5.3 min
-- Total execution time: 0.80 hours
+- Total plans completed: 10
+- Average duration: 5.5 min
+- Total execution time: 0.92 hours
 
 **By Phase (v2.0):**
 
@@ -43,13 +43,13 @@ Progress: [██░░░░░░░░] 20% (of v2.0 milestone — 2.5/11 pha
 |-------|-------|--------|----------|
 | 08    | 4     | 16m    | 4.0m     |
 | 09    | 4     | 26m    | 6.5m     |
-| 10    | 1     | 6m     | 6.0m     |
+| 10    | 2     | 14m    | 7.0m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 10-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min
-- Trend: Consistently fast execution (2-6min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 in progress
+- Plans 08-01 to 10-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min
+- Trend: Consistently fast execution (2-7.5min), occasional longer plans (13min for integration-heavy tasks)
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 in progress (2/4 plans done)
 
 *Will update after each plan completion*
 
@@ -104,6 +104,13 @@ Key architectural decisions from v1.0 that carry forward:
 | 09-04 | NextUnitId counters start at 11 per team | Avoids collision with initial units (5 combat + 6 workers) |
 | 09-04 | Build handler extracts config before spawning | Avoids borrow checker issues by dropping references before mutation |
 | 09-03 | Building vision from CENTER position | (position + footprint/2) for symmetric vision around buildings |
+| 10-01 | Replaced Skirmisher with Marine | v1.0 -> v2.0 PRD unit type transition |
+| 10-01 | Worker has attack stats (Atk=5, Range=1) | Weak melee fighter, combat_system already handles any unit with Health+AttackState |
+| 10-01 | ArmorClass: Light vs Armored | Light (Worker/Marine/Scout/Disruptor/Sniper), Armored (Marauder/Tank/Firebat) |
+| 10-01 | DamageType classification | Normal (Worker/Marine/Scout), Concussive (Marauder), Explosive (Tank/Disruptor), Fire (Firebat), Piercing (Sniper) |
+| 10-01 | Removed respawn_ticks and respawn_system | v2.0: no free respawns, units despawn on death |
+| 10-01 | Unit-specific build times in balance.ron | 80-300 ticks depending on unit type |
+| 10-01 | Building produces field | Maps buildings to unit types they can produce for validation |
 | 10-02 | MAX_SUPPLY_CAP set to 100 | Hard limit prevents unbounded army growth, standard RTS resource management |
 | 10-02 | supply_used clamped when supply_cap decreases | Prevents deadlock scenario where supply_used > supply_cap blocks production forever |
 | 10-02 | Permanent death (no respawns) | v2.0: units despawned on death, forces economy/production to matter |
@@ -143,11 +150,11 @@ Key architectural decisions from v1.0 that carry forward:
 
 ## Session Continuity
 
-Last session: 2026-02-14T23:14:44Z
-Stopped at: Completed 10-02-PLAN.md
+Last session: 2026-02-14T23:15:00Z
+Stopped at: Completed 10-01-PLAN.md and 10-02-PLAN.md
 Resume file: None
 Next up: Continue Phase 10 (Plans 10-03 and 10-04 remaining)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Completed 10-02 (Supply System & Permanent Death)*
+*Last updated: 2026-02-14 — Completed 10-01 (Unit Types) and 10-02 (Supply & Permanent Death)*
