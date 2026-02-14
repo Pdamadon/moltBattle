@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, ResMut, Resource, Without};
-use crate::components::building::{Building, ConstructionState, ProductionQueue};
-use crate::components::unit::{spawn_unit, UnitType};
+use crate::components::building::{Building, ConstructionState, ProductionQueue, RallyPoint};
+use crate::components::unit::{spawn_unit, UnitType, MovementTarget};
 use crate::math::position::FixedPos;
 use crate::components::unit::Health;
 use crate::resources::balance::BalanceConfig;
@@ -37,7 +37,7 @@ impl NextUnitId {
 /// 4. If no adjacent walkable cell or supply blocked, keep timer at 0 and retry next tick
 pub fn production_system(
     mut commands: Commands,
-    mut buildings: Query<(Entity, &Building, &mut ProductionQueue, &FixedPos, &Health), Without<ConstructionState>>,
+    mut buildings: Query<(Entity, &Building, &mut ProductionQueue, &FixedPos, &Health, Option<&RallyPoint>), Without<ConstructionState>>,
     mut next_unit_id: ResMut<NextUnitId>,
     map: ResMut<GameMap>,
     balance: ResMut<BalanceConfig>,
@@ -47,14 +47,14 @@ pub fn production_system(
     // Collect buildings into sorted vec for deterministic processing
     let mut sorted_buildings: Vec<(u16, Entity)> = buildings
         .iter()
-        .map(|(entity, building, _, _, _)| (building.id.0, entity))
+        .map(|(entity, building, _, _, _, _)| (building.id.0, entity))
         .collect();
     sorted_buildings.sort_by_key(|(id, _)| *id);
 
     // Process each building in deterministic order
     for (_building_id, entity) in sorted_buildings {
         // Get components for this building
-        let Ok((_, building, mut queue, pos, _health)) = buildings.get_mut(entity) else {
+        let Ok((_, building, mut queue, pos, _health, rally_point_opt)) = buildings.get_mut(entity) else {
             continue;
         };
         // Skip if queue is empty
@@ -157,6 +157,16 @@ pub fn production_system(
                             crate::components::economy::HarvestState::Idle,
                             crate::components::economy::CarriedCargo::default(),
                         ));
+                    }
+
+                    // Apply rally point if set
+                    if let Some(rally_point) = rally_point_opt {
+                        // Create path from spawn position to rally point
+                        let path = vec![rally_point.position];
+                        commands.entity(entity_id).insert(MovementTarget {
+                            path,
+                            path_index: 0,
+                        });
                     }
 
                     // Increment supply used
@@ -644,5 +654,100 @@ mod tests {
             resources.supply_used[0]
         };
         assert_eq!(supply_used, 48, "Supply used should be 48 (47 + 1 from Marine)");
+    }
+
+    #[test]
+    fn test_spawned_unit_moves_to_rally_point() {
+        let mut world = create_test_world();
+
+        // Create a completed Barracks with RallyPoint
+        let _building = world.spawn((
+            Building {
+                id: BuildingId(0),
+                building_type: BuildingType::Barracks,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (3, 2),
+                vision_radius: 5,
+            },
+            ProductionQueue {
+                queue: vec!["Marine".to_string()],
+                current_timer: Some(1),
+            },
+            FixedPos::new(10, 10),
+            Health {
+                current: crate::math::combat::Hp::from_num(1000),
+                max: crate::math::combat::Hp::from_num(1000),
+            },
+            RallyPoint {
+                position: (30, 30),
+            },
+        )).id();
+        world.flush();
+
+        // Run production system twice (first tick: 1 -> 0, second tick: spawn)
+        world.run_system_once(production_system).unwrap();
+        world.flush();
+        world.run_system_once(production_system).unwrap();
+        world.flush();
+
+        // Verify unit was spawned with MovementTarget
+        let has_movement_target = {
+            let mut query = world.query::<(&crate::components::unit::Unit, &MovementTarget)>();
+            query.iter(&world).next().is_some()
+        };
+        assert!(has_movement_target, "Spawned unit should have MovementTarget when rally point is set");
+
+        // Verify the target is the rally point
+        let target = {
+            let mut query = world.query::<&MovementTarget>();
+            let mt = query.iter(&world).next().unwrap();
+            mt.path[0]
+        };
+        assert_eq!(target, (30, 30), "MovementTarget should point to rally point");
+    }
+
+    #[test]
+    fn test_spawned_unit_no_rally_stays() {
+        let mut world = create_test_world();
+
+        // Create a completed Barracks WITHOUT RallyPoint
+        let _building = world.spawn((
+            Building {
+                id: BuildingId(0),
+                building_type: BuildingType::Barracks,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (3, 2),
+                vision_radius: 5,
+            },
+            ProductionQueue {
+                queue: vec!["Marine".to_string()],
+                current_timer: Some(1),
+            },
+            FixedPos::new(10, 10),
+            Health {
+                current: crate::math::combat::Hp::from_num(1000),
+                max: crate::math::combat::Hp::from_num(1000),
+            },
+        )).id();
+        world.flush();
+
+        // Run production system twice (first tick: 1 -> 0, second tick: spawn)
+        world.run_system_once(production_system).unwrap();
+        world.flush();
+        world.run_system_once(production_system).unwrap();
+        world.flush();
+
+        // Verify unit was spawned
+        let units_count = world.query::<&crate::components::unit::Unit>().iter(&world).count();
+        assert_eq!(units_count, 1, "A unit should be spawned");
+
+        // Verify no MovementTarget was added
+        let has_movement_target = {
+            let mut query = world.query::<(&crate::components::unit::Unit, &MovementTarget)>();
+            query.iter(&world).next().is_some()
+        };
+        assert!(!has_movement_target, "Spawned unit should NOT have MovementTarget when no rally point is set");
     }
 }
