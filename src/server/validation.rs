@@ -811,6 +811,7 @@ mod tests {
             team: TeamId::new(0),
             position: (5, 5),
             footprint: (3, 3),
+            vision_radius: 8,
         }).id();
         world.flush();
 
@@ -862,6 +863,7 @@ mod tests {
             team: TeamId::new(0),
             position: (5, 5),
             footprint: (3, 3),
+            vision_radius: 8,
         });
         world.flush();
 
@@ -918,6 +920,7 @@ mod tests {
             team: TeamId::new(0),
             position: (5, 5),
             footprint: (3, 3),
+            vision_radius: 8,
         });
         world.flush();
 
@@ -1073,6 +1076,7 @@ mod tests {
             team: TeamId::new(0),
             position: (5, 5),
             footprint: (3, 3),
+            vision_radius: 8,
         });
         world.flush();
 

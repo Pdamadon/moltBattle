@@ -6,3 +6,4 @@ pub mod fog;
 pub mod tactics;
 pub mod worker_ai;
 pub mod economy;
+pub mod construction;

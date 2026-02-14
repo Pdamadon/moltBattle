@@ -292,6 +292,11 @@ pub fn worker_ai_system(
                     *state = HarvestState::Idle;
                 }
             }
+            HarvestState::Building { .. } => {
+                // Worker is constructing a building
+                // Construction progress is handled by the construction_system
+                // Worker will be returned to Idle when construction completes
+            }
         }
     }
 }

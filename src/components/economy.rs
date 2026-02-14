@@ -19,6 +19,8 @@ pub enum HarvestState {
     MoveToTownHall { target: Entity },
     /// Worker is depositing cargo. Decrements ticks_remaining each tick.
     Depositing { ticks_remaining: u32 },
+    /// Worker is actively constructing a building.
+    Building { target: Entity },
 }
 
 /// Cargo carried by a worker — deposited at Town Hall

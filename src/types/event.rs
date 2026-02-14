@@ -73,6 +73,17 @@ pub enum GameEvent {
         target_pos: (u16, u16),
         is_gas: bool,
     },
+    BuildingStarted {
+        building_id: u16,
+        building_type: String,
+        team: u8,
+        position: (u16, u16),
+    },
+    ConstructionProgress {
+        building_id: u16,
+        progress: u32,
+        current_hp: i32,
+    },
 
     // LOD1 events (medium, for viewer)
     UnitDied {
@@ -96,6 +107,17 @@ pub enum GameEvent {
     WorkerReassigned {
         unit_id: UnitId,
         new_target_pos: (u16, u16),
+    },
+    BuildingComplete {
+        building_id: u16,
+        building_type: String,
+        team: u8,
+    },
+    BuildingDestroyed {
+        building_id: u16,
+        building_type: String,
+        team: u8,
+        position: (u16, u16),
     },
 
     // LOD2 events (summary)
@@ -129,7 +151,9 @@ impl GameEvent {
             | GameEvent::TacticUsed { .. }
             | GameEvent::MineralsDeposited { .. }
             | GameEvent::GasDeposited { .. }
-            | GameEvent::HarvestStarted { .. } => LodLevel::Lod0,
+            | GameEvent::HarvestStarted { .. }
+            | GameEvent::BuildingStarted { .. }
+            | GameEvent::ConstructionProgress { .. } => LodLevel::Lod0,
 
             // LOD1 events
             GameEvent::UnitDied { .. }
@@ -137,7 +161,9 @@ impl GameEvent {
             | GameEvent::ObjectiveCaptured { .. }
             | GameEvent::ObjectiveNeutralized { .. }
             | GameEvent::MineralPatchDepleted { .. }
-            | GameEvent::WorkerReassigned { .. } => LodLevel::Lod1,
+            | GameEvent::WorkerReassigned { .. }
+            | GameEvent::BuildingComplete { .. }
+            | GameEvent::BuildingDestroyed { .. } => LodLevel::Lod1,
 
             // LOD2 events
             GameEvent::MatchStarted { .. }

@@ -61,6 +61,7 @@ pub struct Building {
     pub team: TeamId,
     pub position: (usize, usize),   // Top-left corner of footprint
     pub footprint: (usize, usize),  // (width, height)
+    pub vision_radius: u32,         // Vision radius for fog-of-war
 }
 
 /// ConstructionState component — tracks construction progress
