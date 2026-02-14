@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 10 of 18 (Production & Unit Types)
-Plan: 03 of 04 (Supply-Gated Production)
-Status: In progress
-Last activity: 2026-02-14 — Completed 10-03-PLAN.md
+Plan: 04 of 04 (Rally Points)
+Status: Phase complete
+Last activity: 2026-02-14 — Completed 10-04-PLAN.md
 
-Progress: [██░░░░░░░░] 23% (of v2.0 milestone — 2.75/11 phases)
+Progress: [███░░░░░░░] 27% (of v2.0 milestone — 3/11 phases)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [██░░░░░░░░] 23% (of v2.0 milestone — 2.75/11 ph
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 11
-- Average duration: 5.6 min
-- Total execution time: 1.05 hours
+- Total plans completed: 12
+- Average duration: 5.5 min
+- Total execution time: 1.12 hours
 
 **By Phase (v2.0):**
 
@@ -43,13 +43,13 @@ Progress: [██░░░░░░░░] 23% (of v2.0 milestone — 2.75/11 ph
 |-------|-------|--------|----------|
 | 08    | 4     | 16m    | 4.0m     |
 | 09    | 4     | 26m    | 6.5m     |
-| 10    | 3     | 22m    | 7.3m     |
+| 10    | 4     | 27m    | 6.8m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 10-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min
-- Trend: Consistently fast execution (2-7.5min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 in progress (2/4 plans done)
+- Plans 08-01 to 10-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min
+- Trend: Consistently fast execution (2-8min), occasional longer plans (13min for integration-heavy tasks)
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅
 
 *Will update after each plan completion*
 
@@ -119,6 +119,9 @@ Key architectural decisions from v1.0 that carry forward:
 | 10-03 | Supply blocking retries next tick | Timer stays at 0, allows automatic unblocking when supply freed |
 | 10-03 | CancelProduction queue_index semantics | 0=currently producing, 1-4=queued, accounts for current_timer state |
 | 10-03 | Supply NOT refunded on production cancellation | Not consumed until unit spawns, only minerals/gas refunded at 75% |
+| 10-04 | Rally point can be set anywhere on map | Not restricted to walkable tiles, units pathfind as close as possible |
+| 10-04 | Single-waypoint path for rally points | MovementTarget with [rally_position], units pathfind directly |
+| 10-04 | Rally point only on production buildings | TownHall, Barracks, Armory, TechLab only (checked via can_produce()) |
 
 ### Pending Todos
 
@@ -139,14 +142,13 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ 158 tests passing (up from 149)
 
 **Phase 10 (Production & Unit Types):**
-- ✅ Plan 10-03 COMPLETE - Supply-gated production
-- Production blocks at supply cap, retries next tick when freed
-- Unit-specific build times from balance.ron (80-300 ticks)
-- Building-to-unit mappings driven by produces field
-- CancelProduction action with 75% refund
-- Workers produced from buildings get economy components
-- 176 tests passing (up from 172)
-- Ready for Plan 10-04 (final production plan)
+- ✅ COMPLETE - All requirements met
+- ✅ 8 unit types with armor classes and damage types
+- ✅ Supply system with permanent death
+- ✅ Supply-gated production with unit-specific build times
+- ✅ Rally points for auto-move after spawn
+- ✅ 181 tests passing (up from 176)
+- Ready for Phase 11 (Combat balance and tactical gameplay)
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -156,11 +158,11 @@ Key architectural decisions from v1.0 that carry forward:
 
 ## Session Continuity
 
-Last session: 2026-02-14T23:27:30Z
-Stopped at: Completed 10-03-PLAN.md
+Last session: 2026-02-14T23:35:14Z
+Stopped at: Completed 10-04-PLAN.md
 Resume file: None
-Next up: Phase 10 Plan 10-04 (final production plan)
+Next up: Phase 11 (Combat balance and tactical gameplay)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Completed 10-03 (Supply-Gated Production)*
+*Last updated: 2026-02-14 — Completed 10-04 (Rally Points) — Phase 10 COMPLETE*
