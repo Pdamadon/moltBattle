@@ -1,5 +1,6 @@
 import { useGameStore } from '../store/gameStore';
 import { ServerMessage, SpectatorClientMessage } from '../types/protocol';
+import { interpolationBuffer } from './Interpolator';
 
 class SpectatorClient {
   private ws: WebSocket | null = null;
@@ -61,6 +62,8 @@ class SpectatorClient {
             case 'observe':
               // Update game state from observation
               useGameStore.getState().updateFromObservation(msg);
+              // Feed observation into interpolation buffer
+              interpolationBuffer.addSnapshot(msg);
               break;
 
             case 'match_end':
