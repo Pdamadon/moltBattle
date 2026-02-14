@@ -75,6 +75,8 @@ mod tests {
     use crate::components::economy::{Worker, CarriedCargo};
     use crate::resources::economy::TeamResources;
 
+    use crate::resources::balance::BalanceConfig;
+
     /// Helper to set up test world with all required resources
     fn setup_test_world() -> World {
         let mut world = World::new();
