@@ -20,10 +20,11 @@ async fn start_test_server(port: u16) -> tokio::task::JoinHandle<()> {
         match_queue: Arc::new(Mutex::new(Vec::new())),
         match_tx,
         match_assignments: Arc::new(Mutex::new(HashMap::new())),
+        spectators: Arc::new(Mutex::new(Vec::new())),
     });
 
     // Spawn orchestrator with no tick delay (fast mode for tests)
-    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None, None));
+    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None, None, 10, 3));
 
     // Build router
     let app = Router::new()
@@ -186,7 +187,7 @@ async fn test_two_agents_queue_and_match() {
             match server_msg {
                 ServerMessage::MatchStart { team, units, .. } => {
                     teams.push(team);
-                    assert_eq!(units.len(), 5, "Should have 5 units");
+                    assert_eq!(units.len(), 11, "Should have 11 units (5 combat + 6 workers)");
                 }
                 _ => panic!("Expected MatchStart, got {:?}", server_msg),
             }
