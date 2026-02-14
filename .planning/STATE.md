@@ -10,29 +10,29 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 2 of 7 (Agent API & Orchestration)
-Plan: 1 of 7 in current phase
+Plan: 2 of 7 in current phase
 Status: In progress
-Last activity: 2026-02-13 — Completed 02-01-PLAN.md (Dependencies & Protocol)
+Last activity: 2026-02-13 — Completed 02-02-PLAN.md (WebSocket Handler)
 
-Progress: [████████░░] 80% (8 of 10 plans complete across all phases)
+Progress: [█████████░] 90% (9 of 10 plans complete across all phases)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 8
-- Average duration: 6.9 min
-- Total execution time: 0.92 hours
+- Total plans completed: 9
+- Average duration: 6.4 min
+- Total execution time: 0.97 hours
 
 **By Phase:**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
 | 01    | 7     | 54m    | 7.7m     |
-| 02    | 1     | 3m     | 3.0m     |
+| 02    | 2     | 7m     | 3.5m     |
 
 **Recent Trend:**
-- Last 5 plans: 01-04 (12.4m), 01-05 (9m), 01-06 (7m), 01-07 (15m), 02-01 (3m)
-- Trend: Protocol definition was fast - no complex logic, just type definitions
+- Last 5 plans: 01-05 (9m), 01-06 (7m), 01-07 (15m), 02-01 (3m), 02-02 (4m)
+- Trend: Phase 2 velocity high - building on solid Phase 1 foundation
 
 *Updated after each plan completion*
 
@@ -45,6 +45,11 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 02-02 | Split socket pattern for WebSocket concurrency | Separates send/receive into concurrent tasks, enables clean bidirectional communication |
+| 02-02 | mpsc channels for server->agent messages | Actor model pattern, each session has dedicated channel for outbound messages |
+| 02-02 | UUID v4 for agent IDs | Server-generated IDs prevent collisions and ensure uniqueness across reconnections |
+| 02-02 | Agent name validation (1-64 chars, alphanumeric + underscores) | Prevents injection attacks and ensures clean identifiers |
+| 02-02 | Automatic match pairing at 2+ queue size | Simplifies orchestrator - queue management handles pairing logic |
 | 02-01 | Use internally tagged serde enums for JSON protocol | Provides clean JSON with {"type": "action_name", ...fields} format that's easy for agents to parse |
 | 02-01 | Snake_case JSON field names | Common in Python/JavaScript agent implementations, more ergonomic |
 | 02-01 | UnitAction as separate enum nested in ClientMessage::Action | Actions deserve their own type for clarity, covers all Gold-tier commands |
@@ -100,10 +105,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-13 23:53 UTC
-Stopped at: Completed 02-01-PLAN.md (Dependencies & Protocol)
+Last session: 2026-02-13 16:04 UTC
+Stopped at: Completed 02-02-PLAN.md (WebSocket Handler)
 Resume file: None
-Next up: 02-02-PLAN.md (WebSocket Handler)
+Next up: 02-03-PLAN.md (Match Orchestrator)
 
 ---
 *State initialized: 2026-02-13*
