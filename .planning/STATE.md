@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 4 of 7 (3D Viewer + Event Streaming) — IN PROGRESS
-Plan: 4 of 7 complete
+Plan: 5 of 7 complete
 Status: In progress
-Last activity: 2026-02-13 — Completed 04-04-PLAN.md
+Last activity: 2026-02-14 — Completed 04-05-PLAN.md
 
-Progress: [████████████████████░] 95% (19 of 20 plans complete across phases 1-4)
+Progress: [████████████████████░] 95% (20 of 21 plans complete across phases 1-4)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 19
-- Average duration: 9.1 min
-- Total execution time: 2.92 hours
+- Total plans completed: 20
+- Average duration: 8.8 min
+- Total execution time: 2.93 hours
 
 **By Phase:**
 
@@ -30,10 +30,10 @@ Progress: [████████████████████░] 95% 
 | 01    | 7     | 54m    | 7.7m     |
 | 02    | 5     | 91m    | 18.2m    |
 | 03    | 3     | 17m    | 5.7m     |
-| 04    | 4     | 13m    | 3.3m     |
+| 04    | 5     | 15m    | 3.0m     |
 
 **Recent Trend:**
-- Last 5 plans: 03-03 (5m), 04-01 (2m), 04-02 (6m), 04-03 (3m), 04-04 (2m)
+- Last 5 plans: 04-01 (2m), 04-02 (6m), 04-03 (3m), 04-04 (2m), 04-05 (2m)
 - Trend: Phase 4 maintaining exceptional velocity - clean architecture paying dividends
 
 *Updated after each plan completion*
@@ -47,6 +47,10 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 04-05 | Replay snapshot-based playback | Replay advances through snapshots (not individual ticks); replay-export produces periodic snapshots (every 100 ticks), playback iterates at configurable speed |
+| 04-05 | Shared rendering pipeline for live and replay | Replay feeds data through same store.updateFromObservation as WebSocket; zero rendering code duplication |
+| 04-05 | RAF-based playback loop | ReplayPlayer uses requestAnimationFrame independent of R3F useFrame; precise control over speed/pause |
+| 04-05 | Connection panel auto-hide | ConnectionPanel hides when connected or replay loaded; clean UX, panel only needed for mode selection |
 | 04-04 | Instanced meshes group units by type | One InstancedMesh per unit type (tank/skirmisher/disruptor/scout) for efficient rendering vs individual meshes per unit |
 | 04-04 | Type-specific geometries for unit types | Tank=Box(0.7×0.7×0.9), Skirmisher=Box(0.5×0.5×0.7), Disruptor=Octahedron(0.45), Scout=Sphere(0.35) for instant visual recognition |
 | 04-04 | Standard team colors blue/red with gray for dead | Team 0=#3b82f6 (blue), Team 1=#ef4444 (red), dead=#666666 (gray) provides high contrast and clear state indication |
@@ -168,6 +172,7 @@ None yet.
 - ✅ Plan 02 complete: ResourceNodeSnapshot in observations, /spectate endpoint, replay-export CLI
 - ✅ Plan 03 complete: WebSocket client, Zustand stores, interpolation buffer (10Hz to 60fps)
 - ✅ Plan 04 complete: 3D entity rendering with instanced meshes, control points, resource nodes
+- ✅ Plan 05 complete: Replay playback with timeline scrubber, speed controls, connection panel
 - Frontend project scaffolded with modern tooling
 - TypeScript types match Rust ServerMessage protocol exactly
 - 3D battlefield renders with OrbitControls
@@ -181,7 +186,9 @@ None yet.
 - Control points show ownership with cylinders and capture rings
 - Resource nodes display active (green emissive) vs depleted (gray) states
 - Instanced mesh rendering optimizes performance
-- Next: Plan 05 (Health bars and UI overlays)
+- Replay playback loads JSON files, plays at 0.5x-4x speed, supports timeline seeking
+- Connection panel provides mode selection (live spectating vs replay)
+- Next: Plan 06 (spectator broadcasting from orchestrator)
 
 **Blockers:** None
 
@@ -191,11 +198,11 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-13
-Stopped at: Completed 04-04-PLAN.md
+Last session: 2026-02-14
+Stopped at: Completed 04-05-PLAN.md
 Resume file: None
-Next up: Plan 04-05 (Health bars and UI overlays)
+Next up: Plan 04-06 (spectator broadcasting from orchestrator)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Plan 04-03 complete*
+*Last updated: 2026-02-14 — Plan 04-05 complete*
