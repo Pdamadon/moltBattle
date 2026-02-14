@@ -1,9 +1,11 @@
-use bevy_ecs::prelude::{Commands, Entity, Query, ResMut, With, Without};
+use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With, Without};
 use crate::components::building::{Building, ConstructionState, TownHall};
 use crate::components::economy::HarvestState;
 use crate::components::unit::{Alive, Health};
 use crate::math::combat::{Dmg, Hp};
 use crate::math::position::FixedPos;
+use crate::resources::balance::BalanceConfig;
+use crate::resources::economy::TeamResources;
 use crate::resources::events::EventLog;
 use crate::resources::map::GameMap;
 use crate::types::event::GameEvent;
@@ -20,12 +22,14 @@ pub struct TurretCooldown {
 /// 1. For each building with ConstructionState, check if constructor worker still exists
 /// 2. If worker is still in HarvestState::Building targeting this building, increment progress
 /// 3. Update HP to scale from 10% to 100% based on progress
-/// 4. When progress reaches 100%, remove ConstructionState and restore worker to Idle
+/// 4. When progress reaches 100%, remove ConstructionState, restore worker to Idle, and add supply cap if building provides supply
 pub fn construction_system(
     mut commands: Commands,
     mut buildings: Query<(Entity, &Building, &mut ConstructionState, &mut Health)>,
     mut workers: Query<&mut HarvestState>,
     mut events: ResMut<EventLog>,
+    mut team_resources: ResMut<TeamResources>,
+    balance: Res<BalanceConfig>,
 ) {
     for (building_entity, building, mut construction, mut health) in buildings.iter_mut() {
         // Check if constructor worker still exists and is in Building state
@@ -65,6 +69,13 @@ pub fn construction_system(
             // Set health to max
             health.current = health.max;
 
+            // Add supply cap if building provides supply
+            if let Some(building_config) = balance.buildings.get(building.building_type.balance_key()) {
+                if building_config.stats.provides_supply > 0 {
+                    team_resources.add_supply_cap(building.team.0, building_config.stats.provides_supply);
+                }
+            }
+
             // Remove ConstructionState component
             commands.entity(building_entity).remove::<ConstructionState>();
 
@@ -89,15 +100,18 @@ pub fn construction_system(
 /// 1. For each building with Health <= 0:
 /// 2. Deregister building footprint from GameMap
 /// 3. If building has ConstructionState, set constructor worker to Idle
-/// 4. If building is a TownHall, remove the TownHall component marker
-/// 5. Emit BuildingDestroyed event
-/// 6. Despawn the building entity
+/// 4. Adjust supply cap if building provided supply
+/// 5. If building is a TownHall, remove the TownHall component marker
+/// 6. Emit BuildingDestroyed event
+/// 7. Despawn the building entity
 pub fn building_destruction_system(
     mut commands: Commands,
     buildings: Query<(Entity, &Building, &Health, Option<&ConstructionState>, Option<&TownHall>)>,
     mut workers: Query<&mut HarvestState>,
     mut map: ResMut<GameMap>,
     mut events: ResMut<EventLog>,
+    mut team_resources: ResMut<TeamResources>,
+    balance: Res<BalanceConfig>,
 ) {
     for (entity, building, health, construction_state, town_hall) in buildings.iter() {
         if health.current <= Hp::from_num(0) {
@@ -113,6 +127,13 @@ pub fn building_destruction_system(
             if let Some(construction) = construction_state {
                 if let Ok(mut worker_state) = workers.get_mut(construction.constructor) {
                     *worker_state = HarvestState::Idle;
+                }
+            }
+
+            // Adjust supply cap if building provided supply
+            if let Some(building_config) = balance.buildings.get(building.building_type.balance_key()) {
+                if building_config.stats.provides_supply > 0 {
+                    team_resources.remove_supply_cap(building.team.0, building_config.stats.provides_supply);
                 }
             }
 
@@ -245,6 +266,8 @@ mod tests {
         let mut world = World::new();
         world.insert_resource(EventLog::new());
         world.insert_resource(GameMap::new(64, 64));
+        world.insert_resource(TeamResources::default());
+        world.insert_resource(BalanceConfig::load());
         world
     }
 
@@ -524,6 +547,134 @@ mod tests {
             let map = world.resource::<GameMap>();
             assert!(map.is_walkable(10, 10), "Footprint should be walkable after destruction");
             assert!(map.is_walkable(11, 10), "Footprint should be walkable after destruction");
+        }
+    }
+
+    #[test]
+    fn test_construction_completion_adds_supply_cap() {
+        let mut world = create_test_world();
+
+        // Set initial supply cap
+        {
+            let mut team_resources = world.resource_mut::<TeamResources>();
+            team_resources.supply_cap[0] = 10;
+        }
+
+        let worker_entity = world.spawn((HarvestState::Idle,)).id();
+
+        // Create a SupplyDepot under construction (provides 10 supply from balance config)
+        let building_entity = world.spawn((
+            Building {
+                id: BuildingId(0),
+                building_type: BuildingType::SupplyDepot,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (2, 2),
+                vision_radius: 5,
+            },
+            ConstructionState {
+                progress: 90,
+                constructor: worker_entity,
+                build_rate: 20,
+            },
+            Health {
+                current: Hp::from_num(100),
+                max: Hp::from_num(500),
+            },
+        )).id();
+        world.flush();
+
+        world.commands().entity(worker_entity).insert(HarvestState::Building { target: building_entity });
+        world.flush();
+
+        // Run construction system (should complete)
+        world.run_system_once(construction_system).unwrap();
+        world.flush();
+
+        // Verify supply cap increased by 10
+        {
+            let team_resources = world.resource::<TeamResources>();
+            assert_eq!(team_resources.supply_cap[0], 20, "Supply cap should increase by 10 when SupplyDepot completes");
+        }
+    }
+
+    #[test]
+    fn test_supply_depot_destruction_reduces_cap() {
+        let mut world = create_test_world();
+
+        // Set initial supply state
+        {
+            let mut team_resources = world.resource_mut::<TeamResources>();
+            team_resources.supply_cap[0] = 30;
+            team_resources.supply_used[0] = 15;
+        }
+
+        // Create a completed SupplyDepot at 0 HP
+        let _building_entity = world.spawn((
+            Building {
+                id: BuildingId(0),
+                building_type: BuildingType::SupplyDepot,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (2, 2),
+                vision_radius: 5,
+            },
+            Health {
+                current: Hp::from_num(0),
+                max: Hp::from_num(500),
+            },
+        )).id();
+        world.flush();
+
+        // Run destruction system
+        world.run_system_once(building_destruction_system).unwrap();
+        world.flush();
+
+        // Verify supply cap decreased by 10
+        {
+            let team_resources = world.resource::<TeamResources>();
+            assert_eq!(team_resources.supply_cap[0], 20, "Supply cap should decrease by 10 when SupplyDepot is destroyed");
+            assert_eq!(team_resources.supply_used[0], 15, "Supply used unchanged when still below cap");
+        }
+    }
+
+    #[test]
+    fn test_supply_cap_clamps_used_on_destruction() {
+        let mut world = create_test_world();
+
+        // Set initial supply state with supply_used near cap
+        {
+            let mut team_resources = world.resource_mut::<TeamResources>();
+            team_resources.supply_cap[0] = 20;
+            team_resources.supply_used[0] = 15;
+        }
+
+        // Create a completed SupplyDepot at 0 HP (provides 10 supply)
+        let _building_entity = world.spawn((
+            Building {
+                id: BuildingId(0),
+                building_type: BuildingType::SupplyDepot,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (2, 2),
+                vision_radius: 5,
+            },
+            Health {
+                current: Hp::from_num(0),
+                max: Hp::from_num(500),
+            },
+        )).id();
+        world.flush();
+
+        // Run destruction system
+        world.run_system_once(building_destruction_system).unwrap();
+        world.flush();
+
+        // Verify supply cap decreased and supply_used clamped
+        {
+            let team_resources = world.resource::<TeamResources>();
+            assert_eq!(team_resources.supply_cap[0], 10, "Supply cap should decrease by 10");
+            assert_eq!(team_resources.supply_used[0], 10, "Supply used should be clamped to new cap");
         }
     }
 }
