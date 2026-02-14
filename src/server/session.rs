@@ -330,6 +330,7 @@ mod tests {
             match_queue: Arc::new(Mutex::new(Vec::new())),
             match_tx,
             match_assignments: Arc::new(Mutex::new(HashMap::new())),
+            spectators: Arc::new(Mutex::new(Vec::new())),
         })
     }
 

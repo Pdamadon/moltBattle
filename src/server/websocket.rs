@@ -46,6 +46,8 @@ pub struct AppState {
     pub match_tx: mpsc::Sender<MatchRequest>,
     /// Tracks match assignments by agent_id (for command routing)
     pub match_assignments: Arc<Mutex<HashMap<String, MatchAssignment>>>,
+    /// Tracks connected spectators
+    pub spectators: Arc<Mutex<Vec<crate::server::spectator::SpectatorInfo>>>,
 }
 
 /// WebSocket upgrade handler

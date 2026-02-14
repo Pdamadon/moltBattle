@@ -10,10 +10,13 @@ use crate::systems::resources::TeamEnergy;
 use crate::types::event::{GameEvent, LodLevel};
 
 /// Builds a fog-of-war filtered observation for a specific team
+/// Special case: team=255 means "full view" (show everything, no fog-of-war)
 pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessage {
-    let team_idx = team as usize;
+    let full_view = team == 255;
+    let team_idx = if full_view { 0 } else { team as usize };
 
     // Clone the visibility grid for this team to avoid holding immutable borrow
+    // For full view, we still need a grid but won't use it for filtering
     let team_grid = {
         let visibility = world.get_resource::<TeamVisibility>()
             .expect("TeamVisibility resource should exist");
@@ -21,13 +24,15 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
     };
 
     // Query all units - own team always visible, enemy only if fog-visible
+    // For full_view (team=255), include ALL units regardless of team or visibility
     let mut units = Vec::new();
     let mut query = world.query::<(&Unit, &FixedPos, &Health, Option<&Alive>)>();
 
     for (unit, pos, health, alive) in query.iter(world) {
+        // Full view: include everything
         // Own team: always include all units
         // Enemy team: only include if fog-visible
-        if unit.team.0 == team || team_grid.is_unit_visible(pos) {
+        if full_view || unit.team.0 == team || team_grid.is_unit_visible(pos) {
             // Convert FixedPos to grid coords (u16)
             let x = pos.x.to_num::<i32>().max(0) as u16;
             let y = pos.y.to_num::<i32>().max(0) as u16;
@@ -119,9 +124,14 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
     let vp = match_state.vp;
 
     // Read TeamEnergy for this team's energy
+    // For full view (team=255), energy should be 0 (not team-specific)
     let team_energy = world.get_resource::<TeamEnergy>()
         .expect("TeamEnergy resource should exist");
-    let energy = team_energy.energy[team_idx].to_num::<i32>() as u32;
+    let energy = if full_view {
+        0
+    } else {
+        team_energy.energy[team_idx].to_num::<i32>() as u32
+    };
 
     // Read EventLog at LOD1 level and filter by team visibility
     let event_log = world.get_resource::<EventLog>()
