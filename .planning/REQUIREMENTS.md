@@ -51,11 +51,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Replay System
 
-- [ ] **REPLAY-01**: Replay file format storing seed + version + all agent actions per tick
-- [ ] **REPLAY-02**: Deterministic re-execution verification (replay produces identical events)
-- [ ] **REPLAY-03**: Periodic state snapshots for fast seeking in replay viewer
-- [ ] **REPLAY-04**: Simulation version tagging in replay files for compatibility checking
-- [ ] **REPLAY-05**: Compressed storage (zstd) for replay files
+- [x] **REPLAY-01**: Replay file format storing seed + version + all agent actions per tick
+- [x] **REPLAY-02**: Deterministic re-execution verification (replay produces identical events)
+- [x] **REPLAY-03**: Periodic state snapshots for fast seeking in replay viewer
+- [x] **REPLAY-04**: Simulation version tagging in replay files for compatibility checking
+- [x] **REPLAY-05**: Compressed storage (zstd) for replay files
 
 ### Competitive
 
@@ -142,11 +142,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AGENT-05 | Phase 2 | Complete |
 | AGENT-06 | Phase 2 | Complete |
 | AGENT-07 | Phase 2 | Complete |
-| REPLAY-01 | Phase 3 | Pending |
-| REPLAY-02 | Phase 3 | Pending |
-| REPLAY-03 | Phase 3 | Pending |
-| REPLAY-04 | Phase 3 | Pending |
-| REPLAY-05 | Phase 3 | Pending |
+| REPLAY-01 | Phase 3 | Complete |
+| REPLAY-02 | Phase 3 | Complete |
+| REPLAY-03 | Phase 3 | Complete |
+| REPLAY-04 | Phase 3 | Complete |
+| REPLAY-05 | Phase 3 | Complete |
 | VIEW-01 | Phase 4 | Pending |
 | VIEW-02 | Phase 4 | Pending |
 | VIEW-03 | Phase 4 | Pending |
@@ -178,4 +178,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-02-13*
-*Last updated: 2026-02-14 — Phase 2 complete*
+*Last updated: 2026-02-14 — Phase 3 complete*

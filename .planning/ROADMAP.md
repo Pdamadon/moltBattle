@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Deterministic Simulation Core** - Build the pure, I/O-free game engine with deterministic tick execution
 - [x] **Phase 2: Agent API + Orchestration** - Enable external agents to connect, observe, and command units
-- [ ] **Phase 3: Replay System** - Implement event logging and deterministic replay verification
+- [x] **Phase 3: Replay System** - Implement event logging and deterministic replay verification
 - [ ] **Phase 4: 3D Viewer + Event Streaming** - Create WebGL viewer with live spectating and replay playback
 - [ ] **Phase 5: Web Portal** - Build user-facing web interface for leaderboards and match browsing
 - [ ] **Phase 6: Competitive Infrastructure** - Add matchmaking, ELO ranking, and match history
@@ -76,9 +76,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 03-01-PLAN.md — Dependencies + replay file format + state hashing + snapshot utilities
-- [ ] 03-02-PLAN.md — Replay recorder + orchestrator integration + CLI support
-- [ ] 03-03-PLAN.md — Replay player + seeking + verification tests
+- [x] 03-01-PLAN.md — Dependencies + replay file format + state hashing + snapshot utilities
+- [x] 03-02-PLAN.md — Replay recorder + orchestrator integration + CLI support
+- [x] 03-03-PLAN.md — Replay player + seeking + verification tests
 
 ### Phase 4: 3D Viewer + Event Streaming
 **Goal**: Matches are watchable in a 3D WebGL viewer with live spectating and replay playback
@@ -150,7 +150,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 |-------|----------------|--------|-----------|
 | 1. Deterministic Simulation Core | 7/7 | Complete | 2026-02-13 |
 | 2. Agent API + Orchestration | 5/5 | Complete | 2026-02-14 |
-| 3. Replay System | 0/3 | Planned | - |
+| 3. Replay System | 3/3 | Complete | 2026-02-14 |
 | 4. 3D Viewer + Event Streaming | 0/TBD | Not started | - |
 | 5. Web Portal | 0/TBD | Not started | - |
 | 6. Competitive Infrastructure | 0/TBD | Not started | - |
@@ -158,4 +158,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 ---
 *Roadmap created: 2026-02-13*
-*Last updated: 2026-02-14 — Phase 2 complete*
+*Last updated: 2026-02-14 — Phase 3 complete*
