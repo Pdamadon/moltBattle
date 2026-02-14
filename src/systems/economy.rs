@@ -1,8 +1,7 @@
-use bevy_ecs::prelude::{Entity, Query, Res, ResMut, With};
+use bevy_ecs::prelude::{Entity, Query, ResMut, With};
 use crate::components::economy::{GasGeyser, HarvestState, MineralPatch, Worker};
 use crate::components::unit::Unit;
 use crate::math::position::FixedPos;
-use crate::resources::balance::BalanceConfig;
 use crate::resources::events::EventLog;
 use crate::types::event::GameEvent;
 
@@ -29,7 +28,7 @@ pub fn depletion_system(
 pub fn worker_reassignment_system(
     mut workers: Query<(Entity, &Unit, &FixedPos, &mut HarvestState), With<Worker>>,
     mineral_patches: Query<(Entity, &MineralPatch)>,
-    gas_geysers: Query<(Entity, &GasGeyser)>,
+    _gas_geysers: Query<(Entity, &GasGeyser)>,
     mut event_log: ResMut<EventLog>,
 ) {
     for (_, unit, worker_pos, mut state) in workers.iter_mut() {
