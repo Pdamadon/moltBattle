@@ -10,29 +10,29 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 2 of 7 (Agent API & Orchestration)
-Plan: 3 of 7 in current phase
+Plan: 4 of 7 in current phase
 Status: In progress
-Last activity: 2026-02-14 — Completed 02-03-PLAN.md (Match Orchestrator)
+Last activity: 2026-02-13 — Completed 02-04-PLAN.md (Command Validation)
 
-Progress: [█████████░] 91% (10 of 11 plans complete across all phases)
+Progress: [█████████░] 92% (11 of 12 plans complete across all phases)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 10
-- Average duration: 6.1 min
-- Total execution time: 1.02 hours
+- Total plans completed: 11
+- Average duration: 5.6 min
+- Total execution time: 1.03 hours
 
 **By Phase:**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
 | 01    | 7     | 54m    | 7.7m     |
-| 02    | 3     | 12m    | 4.0m     |
+| 02    | 4     | 16m    | 4.0m     |
 
 **Recent Trend:**
-- Last 5 plans: 01-06 (7m), 01-07 (15m), 02-01 (3m), 02-02 (4m), 02-03 (5m)
-- Trend: Phase 2 maintaining high velocity - async orchestration integration smooth
+- Last 5 plans: 01-07 (15m), 02-01 (3m), 02-02 (4m), 02-03 (5m), 02-04 (4m)
+- Trend: Phase 2 maintaining consistent 4min velocity - validation integration efficient
 
 *Updated after each plan completion*
 
@@ -45,6 +45,10 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 02-04 | Validation accepts &mut World instead of &World | bevy_ecs queries require mutable access for iteration |
+| 02-04 | Invalid actions rejected but valid ones still apply | Partial batch application prevents one bad action from blocking entire tick |
+| 02-04 | Tactic names are case-insensitive | Reduces friction for agent developers (SCAN and scan both accepted) |
+| 02-04 | Message size validation before JSON parsing | Catches oversized messages early without consuming parsing resources |
 | 02-03 | Clone visibility grid in observation builder | Avoids holding immutable borrow during ECS queries (borrow checker conflict) |
 | 02-03 | SystemTime for match seed generation | Non-deterministic match seeds are OK - simulation is deterministic given seed |
 | 02-03 | Synchronous command application before each tick | Simpler than queuing, matches tick-based gameplay model |
@@ -110,11 +114,11 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-14 00:12 UTC
-Stopped at: Completed 02-03-PLAN.md (Match Orchestrator)
+Last session: 2026-02-13 16:38 UTC
+Stopped at: Completed 02-04-PLAN.md (Command Validation)
 Resume file: None
-Next up: 02-04-PLAN.md (Command Forwarding)
+Next up: 02-05-PLAN.md (Integration Testing)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14*
+*Last updated: 2026-02-13*
