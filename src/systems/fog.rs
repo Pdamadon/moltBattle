@@ -1,4 +1,5 @@
-use bevy_ecs::prelude::{Commands, Entity, Query, ResMut, With};
+use bevy_ecs::prelude::{Commands, Entity, Query, ResMut, With, Without};
+use crate::components::building::{Building, ConstructionState};
 use crate::components::fog::{SmokeCloud, VisionRadius};
 use crate::components::unit::{Alive, Unit};
 use crate::math::position::FixedPos;
@@ -10,11 +11,15 @@ use crate::systems::tactics::ScanBuff;
 /// Logic:
 /// 1. Clear both team visibility grids
 /// 2. For each alive unit, reveal cells within vision radius (plus ScanBuff bonus)
-/// 3. Apply smoke clouds (hide cells for both teams)
-/// 4. Decrement smoke cloud timers and despawn expired clouds
+/// 3. For each completed building, reveal cells within building's vision radius
+/// 4. For each under-construction building, reveal cells within radius 2
+/// 5. Apply smoke clouds (hide cells for both teams)
+/// 6. Decrement smoke cloud timers and despawn expired clouds
 pub fn fog_system(
     mut commands: Commands,
     alive_units: Query<(&FixedPos, &VisionRadius, &Unit, Option<&ScanBuff>), With<Alive>>,
+    completed_buildings: Query<(&Building, &FixedPos), Without<ConstructionState>>,
+    under_construction: Query<(&Building, &FixedPos), With<ConstructionState>>,
     mut smoke_clouds: Query<(Entity, &mut SmokeCloud)>,
     mut team_visibility: ResMut<TeamVisibility>,
 ) {
@@ -36,13 +41,35 @@ pub fn fog_system(
         team_visibility.grids[team_index].reveal_circle(grid_x, grid_y, effective_radius);
     }
 
-    // Step 3: Apply smoke clouds - hide cells for BOTH teams
+    // Step 3: Reveal cells around completed buildings
+    for (building, pos) in completed_buildings.iter() {
+        // Calculate building center position
+        let center_x = pos.x.to_num::<i32>().max(0) as usize + building.footprint.0 / 2;
+        let center_y = pos.y.to_num::<i32>().max(0) as usize + building.footprint.1 / 2;
+
+        // Reveal circular area for this building's team
+        let team_index = building.team.0 as usize;
+        team_visibility.grids[team_index].reveal_circle(center_x, center_y, building.vision_radius);
+    }
+
+    // Step 4: Reveal cells around under-construction buildings (reduced radius 2)
+    for (building, pos) in under_construction.iter() {
+        // Calculate building center position
+        let center_x = pos.x.to_num::<i32>().max(0) as usize + building.footprint.0 / 2;
+        let center_y = pos.y.to_num::<i32>().max(0) as usize + building.footprint.1 / 2;
+
+        // Reveal with reduced radius for construction sites
+        let team_index = building.team.0 as usize;
+        team_visibility.grids[team_index].reveal_circle(center_x, center_y, 2);
+    }
+
+    // Step 5: Apply smoke clouds - hide cells for BOTH teams
     for (_entity, smoke) in smoke_clouds.iter() {
         team_visibility.grids[0].hide_circle(smoke.position.0, smoke.position.1, smoke.radius);
         team_visibility.grids[1].hide_circle(smoke.position.0, smoke.position.1, smoke.radius);
     }
 
-    // Step 4: Decrement smoke timers and despawn expired clouds
+    // Step 6: Decrement smoke timers and despawn expired clouds
     for (entity, mut smoke) in smoke_clouds.iter_mut() {
         smoke.ticks_remaining -= 1;
 
@@ -292,6 +319,140 @@ mod tests {
             !team_vis.grids[1].is_visible(10, 10),
             "Team 1 should NOT see team 0's area"
         );
+    }
+
+    #[test]
+    fn test_completed_building_reveals_area() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::types::ids::{BuildingId, TeamId};
+
+        let mut world = World::new();
+        world.insert_resource(TeamVisibility::new(64, 64));
+
+        // Spawn a completed TownHall (vision radius 8) at position (20, 20) with footprint 3x3
+        world.spawn((
+            Building {
+                id: BuildingId(0),
+                building_type: BuildingType::TownHall,
+                team: TeamId::new(0),
+                position: (20, 20),
+                footprint: (3, 3),
+                vision_radius: 8,
+            },
+            FixedPos::new(20, 20),
+        ));
+        world.flush();
+
+        // Run fog system
+        world.run_system_once(fog_system);
+
+        // Building center is at (20 + 3/2, 20 + 3/2) = (21, 21)
+        let team_vis = world.resource::<TeamVisibility>();
+
+        // Center should be visible
+        assert!(team_vis.grids[0].is_visible(21, 21), "Building center should be visible");
+
+        // Cells within radius 8 should be visible
+        assert!(team_vis.grids[0].is_visible(21, 13), "8 cells away should be visible");
+        assert!(team_vis.grids[0].is_visible(29, 21), "8 cells away should be visible");
+
+        // Cells beyond radius 8 should not be visible
+        assert!(!team_vis.grids[0].is_visible(21, 12), "9 cells away should not be visible");
+        assert!(!team_vis.grids[0].is_visible(30, 21), "9 cells away should not be visible");
+    }
+
+    #[test]
+    fn test_under_construction_building_reduced_vision() {
+        use crate::components::building::{Building, BuildingType, ConstructionState};
+        use crate::types::ids::{BuildingId, TeamId};
+
+        let mut world = World::new();
+        world.insert_resource(TeamVisibility::new(64, 64));
+
+        let worker = world.spawn_empty().id();
+
+        // Spawn an under-construction Barracks at (30, 30) with footprint 3x2
+        world.spawn((
+            Building {
+                id: BuildingId(0),
+                building_type: BuildingType::Barracks,
+                team: TeamId::new(0),
+                position: (30, 30),
+                footprint: (3, 2),
+                vision_radius: 5, // Normal vision would be 5, but construction reduces to 2
+            },
+            ConstructionState {
+                progress: 50,
+                constructor: worker,
+                build_rate: 10,
+            },
+            FixedPos::new(30, 30),
+        ));
+        world.flush();
+
+        // Run fog system
+        world.run_system_once(fog_system);
+
+        // Building center is at (30 + 3/2, 30 + 2/2) = (31, 31)
+        let team_vis = world.resource::<TeamVisibility>();
+
+        // Center should be visible
+        assert!(team_vis.grids[0].is_visible(31, 31), "Building center should be visible");
+
+        // Cells within radius 2 should be visible
+        assert!(team_vis.grids[0].is_visible(31, 29), "2 cells away should be visible");
+
+        // Cells beyond radius 2 should not be visible (even though building's normal vision is 5)
+        assert!(!team_vis.grids[0].is_visible(31, 26), "5 cells away should not be visible during construction");
+    }
+
+    #[test]
+    fn test_building_vision_per_team() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::types::ids::{BuildingId, TeamId};
+
+        let mut world = World::new();
+        world.insert_resource(TeamVisibility::new(64, 64));
+
+        // Team 0 TownHall at (10, 10)
+        world.spawn((
+            Building {
+                id: BuildingId(0),
+                building_type: BuildingType::TownHall,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (3, 3),
+                vision_radius: 8,
+            },
+            FixedPos::new(10, 10),
+        ));
+
+        // Team 1 Watchtower at (50, 50)
+        world.spawn((
+            Building {
+                id: BuildingId(1),
+                building_type: BuildingType::Watchtower,
+                team: TeamId::new(1),
+                position: (50, 50),
+                footprint: (2, 2),
+                vision_radius: 10,
+            },
+            FixedPos::new(50, 50),
+        ));
+        world.flush();
+
+        // Run fog system
+        world.run_system_once(fog_system);
+
+        let team_vis = world.resource::<TeamVisibility>();
+
+        // Team 0 should see near (11, 11) but not (51, 51)
+        assert!(team_vis.grids[0].is_visible(11, 11), "Team 0 should see its own building");
+        assert!(!team_vis.grids[0].is_visible(51, 51), "Team 0 should NOT see team 1's building");
+
+        // Team 1 should see near (51, 51) but not (11, 11)
+        assert!(team_vis.grids[1].is_visible(51, 51), "Team 1 should see its own building");
+        assert!(!team_vis.grids[1].is_visible(11, 11), "Team 1 should NOT see team 0's building");
     }
 
     #[test]
