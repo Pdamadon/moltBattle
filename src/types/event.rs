@@ -56,6 +56,23 @@ pub enum GameEvent {
         target_x: u16,
         target_y: u16,
     },
+    MineralsDeposited {
+        unit_id: UnitId,
+        team: u8,
+        amount: u32,
+        new_total: i32,
+    },
+    GasDeposited {
+        unit_id: UnitId,
+        team: u8,
+        amount: u32,
+        new_total: i32,
+    },
+    HarvestStarted {
+        unit_id: UnitId,
+        target_pos: (u16, u16),
+        is_gas: bool,
+    },
 
     // LOD1 events (medium, for viewer)
     UnitDied {
@@ -72,6 +89,13 @@ pub enum GameEvent {
     },
     ObjectiveNeutralized {
         objective_id: u8,
+    },
+    MineralPatchDepleted {
+        position: (u16, u16),
+    },
+    WorkerReassigned {
+        unit_id: UnitId,
+        new_target_pos: (u16, u16),
     },
 
     // LOD2 events (summary)
@@ -102,13 +126,18 @@ impl GameEvent {
             | GameEvent::CaptureProgressChanged { .. }
             | GameEvent::ChannelingStarted { .. }
             | GameEvent::ChannelingCompleted { .. }
-            | GameEvent::TacticUsed { .. } => LodLevel::Lod0,
+            | GameEvent::TacticUsed { .. }
+            | GameEvent::MineralsDeposited { .. }
+            | GameEvent::GasDeposited { .. }
+            | GameEvent::HarvestStarted { .. } => LodLevel::Lod0,
 
             // LOD1 events
             GameEvent::UnitDied { .. }
             | GameEvent::UnitRespawned { .. }
             | GameEvent::ObjectiveCaptured { .. }
-            | GameEvent::ObjectiveNeutralized { .. } => LodLevel::Lod1,
+            | GameEvent::ObjectiveNeutralized { .. }
+            | GameEvent::MineralPatchDepleted { .. }
+            | GameEvent::WorkerReassigned { .. } => LodLevel::Lod1,
 
             // LOD2 events
             GameEvent::MatchStarted { .. }
