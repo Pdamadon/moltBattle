@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 4 of 7 (3D Viewer + Event Streaming) — IN PROGRESS
-Plan: 1 of 3 complete
+Plan: 2 of 3 complete
 Status: In progress
-Last activity: 2026-02-14 — Completed 04-01-PLAN.md
+Last activity: 2026-02-14 — Completed 04-02-PLAN.md
 
-Progress: [████████████████████░] 84% (16 of 19 plans complete across phases 1-4)
+Progress: [████████████████████░] 89% (17 of 19 plans complete across phases 1-4)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 16
-- Average duration: 10.3 min
-- Total execution time: 2.88 hours
+- Total plans completed: 17
+- Average duration: 9.9 min
+- Total execution time: 2.96 hours
 
 **By Phase:**
 
@@ -30,11 +30,11 @@ Progress: [████████████████████░] 84% 
 | 01    | 7     | 54m    | 7.7m     |
 | 02    | 5     | 91m    | 18.2m    |
 | 03    | 3     | 17m    | 5.7m     |
-| 04    | 1     | 2m     | 2.0m     |
+| 04    | 2     | 8m     | 4.0m     |
 
 **Recent Trend:**
-- Last 5 plans: 02-05 (75m), 03-01 (4m), 03-02 (8m), 03-03 (5m), 04-01 (2m)
-- Trend: Phase 4 excellent start - frontend scaffolding fast and clean
+- Last 5 plans: 03-01 (4m), 03-02 (8m), 03-03 (5m), 04-01 (2m), 04-02 (6m)
+- Trend: Phase 4 maintaining excellent velocity - viewer infrastructure clean and fast
 
 *Updated after each plan completion*
 
@@ -47,6 +47,11 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 04-02 | team=255 represents full view in build_observation | Need special team value for spectators/replay that bypasses fog-of-war; shows all units, energy=0 |
+| 04-02 | Spectator identified by UUID, not channel address | Raw pointer comparison across await violates Send trait; UUID enables clean thread-safe cleanup |
+| 04-02 | Spectator perspective via first message | WebSocket upgrade doesn't support query params easily; JSON message pattern flexible and extensible |
+| 04-02 | Replay export outputs to stdout | Unix philosophy - pipe to jq, redirect to file; keeps CLI simple and composable |
+| 04-02 | Snapshot conversion to viewer format | Raw ECS UnitStateData with fixed-point bits not viewer-friendly; deserialize and map to clean JSON types |
 | 04-01 | TypeScript types mirror Rust protocol exactly (manual mirroring, not auto-generated) | Keeps build simple, types are stable, manual sync ensures understanding |
 | 04-01 | React 19 for latest features and performance | Latest stable with R3F 9 compatibility |
 | 04-01 | Grid positioned at [32, 0, 32] to center 64x64 battlefield | Aligns with 0-based indexing, camera target centered |
@@ -151,22 +156,28 @@ None yet.
 
 **Phase 4 Status: IN PROGRESS**
 - ✅ Plan 01 complete: Viewer foundation with Vite + React + R3F, TypeScript protocol types, 64x64 grid scene
+- ✅ Plan 02 complete: ResourceNodeSnapshot in observations, /spectate endpoint, replay-export CLI
 - Frontend project scaffolded with modern tooling
 - TypeScript types match Rust ServerMessage protocol exactly
 - 3D battlefield renders with OrbitControls
-- Next: Plan 02 (Spectator WebSocket integration)
+- Spectator endpoint at /spectate with full/team perspective support
+- Resource nodes included in all Observe messages
+- replay-export CLI converts .mbreplay to viewer JSON
+- Next: Plan 03 (Viewer UI integration with live/replay modes)
 
 **Blockers:** None
 
-**Concerns:** None - Clean foundation for viewer implementation
+**Concerns:**
+- Spectator broadcasting from orchestrator not yet implemented (infrastructure ready, deferred until viewer needs it)
+- All 103 library tests passing, zero regressions
 
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Completed 04-01-PLAN.md
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None
-Next up: Plan 04-02 (Spectator WebSocket Integration)
+Next up: Plan 04-03 (Viewer UI integration with live/replay modes)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Plan 04-01 complete*
+*Last updated: 2026-02-14 — Plan 04-02 complete*
