@@ -24,13 +24,13 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Agent API
 
-- [ ] **AGENT-01**: Single WebSocket connection for full agent lifecycle (register → queue → play → results → re-queue)
-- [ ] **AGENT-02**: JSON message protocol with typed messages: register, queue, challenge, observe, action, result
-- [ ] **AGENT-03**: Per-tick observation with fog-of-war filtered game state
-- [ ] **AGENT-04**: Gold-tier per-unit action commands (move, attack, use tactic, hold)
-- [ ] **AGENT-05**: 50ms per-tick timeout with NOOP fallback (handled outside simulation)
-- [ ] **AGENT-06**: Input validation with descriptive error messages (size limits, schema validation)
-- [ ] **AGENT-07**: Agent disconnect detection (3 consecutive timeouts → match abort)
+- [x] **AGENT-01**: Single WebSocket connection for full agent lifecycle (register → queue → play → results → re-queue)
+- [x] **AGENT-02**: JSON message protocol with typed messages: register, queue, challenge, observe, action, result
+- [x] **AGENT-03**: Per-tick observation with fog-of-war filtered game state
+- [x] **AGENT-04**: Gold-tier per-unit action commands (move, attack, use tactic, hold)
+- [x] **AGENT-05**: 50ms per-tick timeout with NOOP fallback (handled outside simulation)
+- [x] **AGENT-06**: Input validation with descriptive error messages (size limits, schema validation)
+- [x] **AGENT-07**: Agent disconnect detection (3 consecutive timeouts → match abort)
 
 ### Web Portal
 
@@ -71,7 +71,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **DX-01**: API documentation with WebSocket message schemas and examples
 - [ ] **DX-02**: Python starter bot demonstrating Gold-tier agent implementation
 - [ ] **DX-03**: Descriptive error reporting for agents (invalid actions, timeouts, crashes)
-- [ ] **DX-04**: Local match runner (run two agents against each other from CLI)
+- [x] **DX-04**: Local match runner (run two agents against each other from CLI)
 
 ## v2 Requirements
 
@@ -135,13 +135,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SIM-10 | Phase 1 | Complete |
 | SIM-11 | Phase 1 | Complete |
 | SIM-12 | Phase 1 | Complete |
-| AGENT-01 | Phase 2 | Pending |
-| AGENT-02 | Phase 2 | Pending |
-| AGENT-03 | Phase 2 | Pending |
-| AGENT-04 | Phase 2 | Pending |
-| AGENT-05 | Phase 2 | Pending |
-| AGENT-06 | Phase 2 | Pending |
-| AGENT-07 | Phase 2 | Pending |
+| AGENT-01 | Phase 2 | Complete |
+| AGENT-02 | Phase 2 | Complete |
+| AGENT-03 | Phase 2 | Complete |
+| AGENT-04 | Phase 2 | Complete |
+| AGENT-05 | Phase 2 | Complete |
+| AGENT-06 | Phase 2 | Complete |
+| AGENT-07 | Phase 2 | Complete |
 | REPLAY-01 | Phase 3 | Pending |
 | REPLAY-02 | Phase 3 | Pending |
 | REPLAY-03 | Phase 3 | Pending |
@@ -167,7 +167,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DX-01 | Phase 7 | Pending |
 | DX-02 | Phase 7 | Pending |
 | DX-03 | Phase 7 | Pending |
-| DX-04 | Phase 2 | Pending |
+| DX-04 | Phase 2 | Complete |
 
 **Coverage:**
 - v1 requirements: 39 total
@@ -178,4 +178,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-02-13*
-*Last updated: 2026-02-13 after roadmap creation*
+*Last updated: 2026-02-14 — Phase 2 complete*

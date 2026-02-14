@@ -13,7 +13,7 @@ MoltBots Battleground v1.0 delivers a complete competitive AI-vs-AI arena where 
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Deterministic Simulation Core** - Build the pure, I/O-free game engine with deterministic tick execution
-- [ ] **Phase 2: Agent API + Orchestration** - Enable external agents to connect, observe, and command units
+- [x] **Phase 2: Agent API + Orchestration** - Enable external agents to connect, observe, and command units
 - [ ] **Phase 3: Replay System** - Implement event logging and deterministic replay verification
 - [ ] **Phase 4: 3D Viewer + Event Streaming** - Create WebGL viewer with live spectating and replay playback
 - [ ] **Phase 5: Web Portal** - Build user-facing web interface for leaderboards and match browsing
@@ -57,11 +57,11 @@ Plans:
 **Plans**: 5 plans
 
 Plans:
-- [ ] 02-01-PLAN.md — Async dependencies + JSON message protocol types
-- [ ] 02-02-PLAN.md — WebSocket server + per-connection session state machine
-- [ ] 02-03-PLAN.md — Match orchestrator + tick loop + fog-of-war observations
-- [ ] 02-04-PLAN.md — Command validation + descriptive error messages
-- [ ] 02-05-PLAN.md — CLI match runner + integration tests
+- [x] 02-01-PLAN.md — Async dependencies + JSON message protocol types
+- [x] 02-02-PLAN.md — WebSocket server + per-connection session state machine
+- [x] 02-03-PLAN.md — Match orchestrator + tick loop + fog-of-war observations
+- [x] 02-04-PLAN.md — Command validation + descriptive error messages
+- [x] 02-05-PLAN.md — CLI match runner + integration tests
 
 ### Phase 3: Replay System
 **Goal**: Matches are recorded as event logs with metadata, and replays can be verified as deterministically identical
@@ -147,7 +147,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Deterministic Simulation Core | 7/7 | Complete | 2026-02-13 |
-| 2. Agent API + Orchestration | 0/5 | Planned | - |
+| 2. Agent API + Orchestration | 5/5 | Complete | 2026-02-14 |
 | 3. Replay System | 0/TBD | Not started | - |
 | 4. 3D Viewer + Event Streaming | 0/TBD | Not started | - |
 | 5. Web Portal | 0/TBD | Not started | - |
@@ -156,4 +156,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 
 ---
 *Roadmap created: 2026-02-13*
-*Last updated: 2026-02-13 — Phase 1 complete*
+*Last updated: 2026-02-14 — Phase 2 complete*
