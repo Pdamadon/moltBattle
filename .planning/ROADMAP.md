@@ -73,10 +73,12 @@ Plans:
   3. Replay viewer can seek to arbitrary tick using periodic snapshots
   4. Replay file includes simulation version tag for compatibility checking
   5. Replay files are compressed with zstd and stored efficiently
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] (Plans will be created via /gsd:plan-phase 3)
+- [ ] 03-01-PLAN.md — Dependencies + replay file format + state hashing + snapshot utilities
+- [ ] 03-02-PLAN.md — Replay recorder + orchestrator integration + CLI support
+- [ ] 03-03-PLAN.md — Replay player + seeking + verification tests
 
 ### Phase 4: 3D Viewer + Event Streaming
 **Goal**: Matches are watchable in a 3D WebGL viewer with live spectating and replay playback
@@ -148,7 +150,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 |-------|----------------|--------|-----------|
 | 1. Deterministic Simulation Core | 7/7 | Complete | 2026-02-13 |
 | 2. Agent API + Orchestration | 5/5 | Complete | 2026-02-14 |
-| 3. Replay System | 0/TBD | Not started | - |
+| 3. Replay System | 0/3 | Planned | - |
 | 4. 3D Viewer + Event Streaming | 0/TBD | Not started | - |
 | 5. Web Portal | 0/TBD | Not started | - |
 | 6. Competitive Infrastructure | 0/TBD | Not started | - |
