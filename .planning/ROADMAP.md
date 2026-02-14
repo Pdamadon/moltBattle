@@ -80,10 +80,13 @@ Plans:
   6. Buildings provide fog-of-war vision (Town Hall radius 8, others radius 5)
   7. Agent can queue unit production at a building (up to 5 units in queue)
   8. Buildings auto-produce queued units sequentially (timer counts down, unit spawns adjacent when complete)
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] TBD
+- [ ] 09-01-PLAN.md -- BuildingType enum, balance.ron expansion, building components
+- [ ] 09-02-PLAN.md -- Build/Produce/CancelBuild protocol, placement validation, map obstacles
+- [ ] 09-03-PLAN.md -- Construction system, building destruction, turret auto-attack, building vision
+- [ ] 09-04-PLAN.md -- Production queue system, cancel construction, tick schedule integration
 
 ### Phase 10: Production & Unit Types
 **Goal**: Buildings produce 9 distinct unit types gated by supply system
@@ -238,7 +241,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 8. Economy Foundation | v2.0 | 4/4 | Complete | 2026-02-14 |
-| 9. Buildings & Construction | v2.0 | 0/TBD | Not started | - |
+| 9. Buildings & Construction | v2.0 | 0/4 | Planned | - |
 | 10. Production & Unit Types | v2.0 | 0/TBD | Not started | - |
 | 11. Combat System | v2.0 | 0/TBD | Not started | - |
 | 12. Upgrades & Tech | v2.0 | 0/TBD | Not started | - |
