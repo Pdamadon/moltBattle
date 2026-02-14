@@ -46,6 +46,7 @@ pub struct MineralPatch {
     pub remaining: u32,         // Starts at 1500 (from BalanceConfig)
     pub assigned_workers: u8,   // Saturation tracking (optimal: 2)
     pub position: (usize, usize),
+    pub depleted: bool,         // Set to true when remaining reaches 0 (for event emission)
 }
 
 impl MineralPatch {
@@ -54,6 +55,7 @@ impl MineralPatch {
             remaining,
             assigned_workers: 0,
             position,
+            depleted: false,
         }
     }
 
