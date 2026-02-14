@@ -23,7 +23,7 @@ async fn start_test_server(port: u16) -> tokio::task::JoinHandle<()> {
     });
 
     // Spawn orchestrator with no tick delay (fast mode for tests)
-    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None));
+    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None, None));
 
     // Build router
     let app = Router::new()
@@ -96,7 +96,7 @@ async fn test_full_match_with_dummy_agents() {
 
     let result = tokio::time::timeout(
         Duration::from_secs(60),
-        run_local_match(port)
+        run_local_match(port, None)
     )
     .await
     .expect("Match timed out")
