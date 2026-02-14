@@ -12,16 +12,16 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 Phase: 3 of 7 (Replay System)
 Plan: 3 of 4 in current phase
 Status: In progress
-Last activity: 2026-02-14 — Completed 03-03-PLAN.md (Replay Player & Verification)
+Last activity: 2026-02-14 — Completed 03-02-PLAN.md (Replay Recorder)
 
-Progress: [██████████████░░░░░░░] 70% (14 of 20 plans complete across all phases)
+Progress: [███████████████░░░░░░] 75% (15 of 20 plans complete across all phases)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 14
-- Average duration: 11.6 min
-- Total execution time: 2.70 hours
+- Total plans completed: 15
+- Average duration: 11.3 min
+- Total execution time: 2.85 hours
 
 **By Phase:**
 
@@ -29,11 +29,11 @@ Progress: [██████████████░░░░░░░] 70% 
 |-------|-------|--------|----------|
 | 01    | 7     | 54m    | 7.7m     |
 | 02    | 5     | 91m    | 18.2m    |
-| 03    | 2     | 9m     | 4.5m     |
+| 03    | 3     | 17m    | 5.7m     |
 
 **Recent Trend:**
-- Last 5 plans: 02-03 (5m), 02-04 (4m), 02-05 (75m), 03-01 (4m), 03-03 (5m)
-- Trend: Phase 3 maintaining excellent velocity - player and verification built quickly on foundation
+- Last 5 plans: 02-04 (4m), 02-05 (75m), 03-01 (4m), 03-02 (8m), 03-03 (5m)
+- Trend: Phase 3 maintaining excellent velocity - recorder integration smooth despite task overlap
 
 *Updated after each plan completion*
 
@@ -50,6 +50,10 @@ Recent decisions affecting current work:
 | 03-03 | apply_single_action made public | ReplayPlayer needs to re-apply actions during playback; shared logic with orchestrator |
 | 03-03 | verify_replay checks all snapshots | Hash comparison at every snapshot tick proves determinism at multiple checkpoints |
 | 03-03 | SnapshotCheck with per-snapshot diagnostics | Shows expected vs actual hash for each tick; clear debugging when determinism breaks |
+| 03-02 | ReplayRecorder is passive (never modifies state) | Zero risk of affecting match outcomes or determinism; only observes via cloned actions |
+| 03-02 | Optional output_path in recorder | Flexibility for in-memory testing; finish_to_replay() vs finish() pattern |
+| 03-02 | Recorder owned by MatchOrchestrator | Opt-in replay recording; zero overhead when None |
+| 03-02 | Snapshots at tick 0 + every 100 + final | Tick 0 = initial state, periodic = seeking support, final = match end capture |
 | 03-01 | Sort all ECS collections by ID before serialization | Ensures deterministic hashing - ECS iteration order is non-deterministic |
 | 03-01 | MBRS magic bytes with version field | Fast file format detection without decompressing, supports future format upgrades |
 | 03-01 | WorldStateData as serializable ECS representation | bevy_ecs::World cannot be directly serialized; need custom types for snapshot |
@@ -131,12 +135,13 @@ None yet.
 
 **Phase 3 Status: IN PROGRESS**
 - ✅ Plan 01 complete: Replay file format with postcard, zstd, blake3
-- ✅ Plan 02 complete: ReplayRecorder captures matches to disk (parallel execution with 03-03)
+- ✅ Plan 02 complete: ReplayRecorder captures matches, CLI --replay-out flag added
 - ✅ Plan 03 complete: ReplayPlayer re-executes replays, verify_replay proves determinism
+- ✅ Matches produce compressed .mbreplay files with MBRS header
 - ✅ ReplayPlayer with snapshot-based seeking (forward and backward)
 - ✅ Verification checks all snapshots, detects tampering
 - ✅ Full roundtrip determinism proof: same seed + actions = same hash
-- 🔄 Next: Plan 04 (remaining replay system features, if any)
+- 🔄 Next: Plan 04 (final replay system plan)
 
 **Phase 4 Ready (Viewer UI):**
 - WebSocket protocol fully specified and tested
@@ -149,10 +154,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-14 03:06 UTC
-Stopped at: Completed 03-03-PLAN.md (Replay Player & Verification)
+Last session: 2026-02-14 03:08 UTC
+Stopped at: Completed 03-02-PLAN.md (Replay Recorder)
 Resume file: None
-Next up: Phase 3 Plan 04 (if exists) or Phase 4 (Viewer UI)
+Next up: Phase 3 Plan 04 or Phase 4 (Viewer UI)
 
 ---
 *State initialized: 2026-02-13*
