@@ -10,29 +10,29 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 2 of 7 (Agent API & Orchestration)
-Plan: 2 of 7 in current phase
+Plan: 3 of 7 in current phase
 Status: In progress
-Last activity: 2026-02-13 — Completed 02-02-PLAN.md (WebSocket Handler)
+Last activity: 2026-02-14 — Completed 02-03-PLAN.md (Match Orchestrator)
 
-Progress: [█████████░] 90% (9 of 10 plans complete across all phases)
+Progress: [█████████░] 91% (10 of 11 plans complete across all phases)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 9
-- Average duration: 6.4 min
-- Total execution time: 0.97 hours
+- Total plans completed: 10
+- Average duration: 6.1 min
+- Total execution time: 1.02 hours
 
 **By Phase:**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
 | 01    | 7     | 54m    | 7.7m     |
-| 02    | 2     | 7m     | 3.5m     |
+| 02    | 3     | 12m    | 4.0m     |
 
 **Recent Trend:**
-- Last 5 plans: 01-05 (9m), 01-06 (7m), 01-07 (15m), 02-01 (3m), 02-02 (4m)
-- Trend: Phase 2 velocity high - building on solid Phase 1 foundation
+- Last 5 plans: 01-06 (7m), 01-07 (15m), 02-01 (3m), 02-02 (4m), 02-03 (5m)
+- Trend: Phase 2 maintaining high velocity - async orchestration integration smooth
 
 *Updated after each plan completion*
 
@@ -45,6 +45,11 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 02-03 | Clone visibility grid in observation builder | Avoids holding immutable borrow during ECS queries (borrow checker conflict) |
+| 02-03 | SystemTime for match seed generation | Non-deterministic match seeds are OK - simulation is deterministic given seed |
+| 02-03 | Synchronous command application before each tick | Simpler than queuing, matches tick-based gameplay model |
+| 02-03 | Reset timeout count on successful response | Consecutive timeout tracking forgives occasional lag spikes |
+| 02-03 | Send initial observation at tick 0 | Agents see starting positions before first sim.tick() |
 | 02-02 | Split socket pattern for WebSocket concurrency | Separates send/receive into concurrent tasks, enables clean bidirectional communication |
 | 02-02 | mpsc channels for server->agent messages | Actor model pattern, each session has dedicated channel for outbound messages |
 | 02-02 | UUID v4 for agent IDs | Server-generated IDs prevent collisions and ensure uniqueness across reconnections |
@@ -105,11 +110,11 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-13 16:04 UTC
-Stopped at: Completed 02-02-PLAN.md (WebSocket Handler)
+Last session: 2026-02-14 00:12 UTC
+Stopped at: Completed 02-03-PLAN.md (Match Orchestrator)
 Resume file: None
-Next up: 02-03-PLAN.md (Match Orchestrator)
+Next up: 02-04-PLAN.md (Command Forwarding)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-13*
+*Last updated: 2026-02-14*
