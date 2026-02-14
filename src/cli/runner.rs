@@ -1,10 +1,11 @@
 use crate::cli::dummy_agent::{run_dummy_agent, MatchResult};
-use crate::server::orchestrator::run_orchestrator_loop;
+use crate::server::orchestrator::run_orchestrator_loop_with_delay;
 use crate::server::websocket::{ws_handler, AppState, MatchRequest};
 use axum::{routing::get, Router};
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::{mpsc, Mutex};
 
 /// Run a local match between two dummy agents
@@ -24,8 +25,8 @@ pub async fn run_local_match(
         match_assignments: Arc::new(Mutex::new(HashMap::new())),
     });
 
-    // Spawn orchestrator loop
-    tokio::spawn(run_orchestrator_loop(match_rx, app_state.clone()));
+    // Spawn orchestrator loop with no tick delay (fast mode for local matches)
+    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None));
 
     // Build router with WebSocket route
     let app = Router::new()

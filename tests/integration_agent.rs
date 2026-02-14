@@ -1,5 +1,5 @@
 use moltbots_sim::cli::runner::run_local_match;
-use moltbots_sim::server::orchestrator::run_orchestrator_loop;
+use moltbots_sim::server::orchestrator::run_orchestrator_loop_with_delay;
 use moltbots_sim::server::protocol::{ClientMessage, ServerMessage};
 use moltbots_sim::server::websocket::{ws_handler, AppState, MatchRequest};
 use axum::{routing::get, Router};
@@ -22,8 +22,8 @@ async fn start_test_server(port: u16) -> tokio::task::JoinHandle<()> {
         match_assignments: Arc::new(Mutex::new(HashMap::new())),
     });
 
-    // Spawn orchestrator
-    tokio::spawn(run_orchestrator_loop(match_rx, app_state.clone()));
+    // Spawn orchestrator with no tick delay (fast mode for tests)
+    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None));
 
     // Build router
     let app = Router::new()

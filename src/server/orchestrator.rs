@@ -20,6 +20,7 @@ pub struct MatchOrchestrator {
     command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
     match_id: String,
     timeout_counts: [u32; 2], // Track consecutive timeouts per team
+    tick_delay: Option<Duration>, // None = run as fast as possible (for testing)
 }
 
 impl MatchOrchestrator {
@@ -28,6 +29,16 @@ impl MatchOrchestrator {
         seed: u64,
         agents: [(String, mpsc::Sender<ServerMessage>); 2],
         command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
+    ) -> Self {
+        Self::with_tick_delay(seed, agents, command_rx, Some(Duration::from_millis(100)))
+    }
+
+    /// Create orchestrator with custom tick delay (None = no delay, for testing)
+    pub fn with_tick_delay(
+        seed: u64,
+        agents: [(String, mpsc::Sender<ServerMessage>); 2],
+        command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
+        tick_delay: Option<Duration>,
     ) -> Self {
         let match_id = uuid::Uuid::new_v4().to_string();
         let sim = Simulation::new_with_setup(seed);
@@ -38,6 +49,7 @@ impl MatchOrchestrator {
             command_rx,
             match_id,
             timeout_counts: [0, 0],
+            tick_delay,
         }
     }
 
@@ -54,13 +66,17 @@ impl MatchOrchestrator {
         self.send_observations(0).await;
 
         tracing::debug!("Entering tick loop");
-        // Create 100ms tick interval
-        let mut tick_interval = interval(Duration::from_millis(100));
+
+        // Create tick interval if delay is set (real-time mode)
+        let mut tick_interval = self.tick_delay.map(interval);
 
         loop {
-            tick_interval.tick().await;
+            // Wait for tick interval in real-time mode, skip in fast mode
+            if let Some(ref mut ti) = tick_interval {
+                ti.tick().await;
+            }
 
-            // Collect commands with 50ms timeout
+            // Collect commands with timeout (shorter in fast mode)
             let commands = self.collect_commands_with_timeout().await;
 
             // Check for consecutive timeouts (forfeit after 3)
@@ -148,13 +164,16 @@ impl MatchOrchestrator {
         units
     }
 
-    /// Collect commands from agents with 50ms timeout
+    /// Collect commands from agents with timeout
     async fn collect_commands_with_timeout(&mut self) -> Vec<(u8, Vec<UnitAction>)> {
         let mut commands = Vec::new();
         let mut received_teams = [false, false];
 
-        // Try to collect commands from both teams within 50ms total
-        let result = timeout(Duration::from_millis(50), async {
+        // Use shorter timeout in fast mode (agents should respond quickly)
+        let timeout_ms = if self.tick_delay.is_some() { 50 } else { 10 };
+
+        // Try to collect commands from both teams within timeout
+        let result = timeout(Duration::from_millis(timeout_ms), async {
             while commands.len() < 2 {
                 if let Some((team, actions)) = self.command_rx.recv().await {
                     tracing::debug!("Received {} actions from team {}", actions.len(), team);
@@ -371,8 +390,17 @@ fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
 
 /// Orchestrator loop that listens for match requests and spawns matches
 pub async fn run_orchestrator_loop(
+    match_rx: mpsc::Receiver<MatchRequest>,
+    app_state: Arc<AppState>,
+) {
+    run_orchestrator_loop_with_delay(match_rx, app_state, Some(Duration::from_millis(100))).await;
+}
+
+/// Orchestrator loop with configurable tick delay (None = fast mode for testing)
+pub async fn run_orchestrator_loop_with_delay(
     mut match_rx: mpsc::Receiver<MatchRequest>,
     app_state: Arc<AppState>,
+    tick_delay: Option<Duration>,
 ) {
     tracing::info!("Match orchestrator loop started");
 
@@ -438,7 +466,7 @@ pub async fn run_orchestrator_loop(
             (agent_b.agent_id.clone(), agent_b.session_tx.clone()),
         ];
 
-        let orchestrator = MatchOrchestrator::new(seed, agents, command_rx);
+        let orchestrator = MatchOrchestrator::with_tick_delay(seed, agents, command_rx, tick_delay);
 
         // Spawn match in background
         let cleanup_state = app_state.clone();
