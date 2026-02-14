@@ -1,5 +1,6 @@
 use crate::components::unit::{Alive, MovementTarget, Unit};
 use crate::math::position::FixedPos;
+use crate::replay::ReplayRecorder;
 use crate::resources::game_state::{MatchState, WinReason};
 use crate::resources::map::GameMap;
 use crate::server::observation::build_observation;
@@ -8,6 +9,7 @@ use crate::server::validation::validate_action_batch;
 use crate::server::websocket::{AppState, MatchAssignment, MatchRequest};
 use crate::simulation::tick::Simulation;
 use bevy_ecs::prelude::*;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -21,6 +23,8 @@ pub struct MatchOrchestrator {
     match_id: String,
     timeout_counts: [u32; 2], // Track consecutive timeouts per team
     tick_delay: Option<Duration>, // None = run as fast as possible (for testing)
+    recorder: Option<ReplayRecorder>, // Optional replay recorder
+    seed: u64, // Keep seed for recorder
 }
 
 impl MatchOrchestrator {
@@ -30,7 +34,7 @@ impl MatchOrchestrator {
         agents: [(String, mpsc::Sender<ServerMessage>); 2],
         command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
     ) -> Self {
-        Self::with_tick_delay(seed, agents, command_rx, Some(Duration::from_millis(100)))
+        Self::with_tick_delay(seed, agents, command_rx, Some(Duration::from_millis(100)), None)
     }
 
     /// Create orchestrator with custom tick delay (None = no delay, for testing)
@@ -39,9 +43,14 @@ impl MatchOrchestrator {
         agents: [(String, mpsc::Sender<ServerMessage>); 2],
         command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
         tick_delay: Option<Duration>,
+        replay_path: Option<PathBuf>,
     ) -> Self {
         let match_id = uuid::Uuid::new_v4().to_string();
         let sim = Simulation::new_with_setup(seed);
+
+        // Create recorder if replay_path is provided
+        let team_names = [agents[0].0.clone(), agents[1].0.clone()];
+        let recorder = replay_path.map(|path| ReplayRecorder::new(seed, team_names, Some(path)));
 
         Self {
             sim,
@@ -50,12 +59,14 @@ impl MatchOrchestrator {
             match_id,
             timeout_counts: [0, 0],
             tick_delay,
+            recorder,
+            seed,
         }
     }
 
     /// Run the match orchestration loop
     pub async fn run(mut self) {
-        tracing::info!("Match {} starting with seed {}", self.match_id, 0);
+        tracing::info!("Match {} starting with seed {}", self.match_id, self.seed);
 
         // Send MatchStart to both agents
         tracing::debug!("Sending MatchStart");
@@ -64,6 +75,11 @@ impl MatchOrchestrator {
         // Send initial observation (tick 0 state)
         tracing::debug!("Sending initial observation");
         self.send_observations(0).await;
+
+        // Record tick 0 if recording
+        if let Some(ref mut recorder) = self.recorder {
+            recorder.record_tick(0, &[], &[], self.sim.world_mut());
+        }
 
         tracing::debug!("Entering tick loop");
 
@@ -85,6 +101,16 @@ impl MatchOrchestrator {
                 break;
             }
 
+            // Extract per-team actions for recording
+            let team0_actions = commands.iter()
+                .find(|(team, _)| *team == 0)
+                .map(|(_, actions)| actions.as_slice())
+                .unwrap_or(&[]);
+            let team1_actions = commands.iter()
+                .find(|(team, _)| *team == 1)
+                .map(|(_, actions)| actions.as_slice())
+                .unwrap_or(&[]);
+
             // Apply commands to simulation
             self.apply_commands(&commands);
 
@@ -93,6 +119,11 @@ impl MatchOrchestrator {
 
             let current_tick = self.sim.current_tick();
 
+            // Record tick if recording
+            if let Some(ref mut recorder) = self.recorder {
+                recorder.record_tick(current_tick, team0_actions, team1_actions, self.sim.world_mut());
+            }
+
             // Send observations to both agents
             self.send_observations(current_tick).await;
 
@@ -100,6 +131,21 @@ impl MatchOrchestrator {
             if self.sim.is_match_ended() {
                 self.send_match_end().await;
                 break;
+            }
+        }
+
+        // Finish recording and save replay file
+        if let Some(recorder) = self.recorder.take() {
+            match recorder.finish(self.sim.world_mut()) {
+                Ok(Some(path)) => {
+                    tracing::info!("Replay saved to {:?}", path);
+                }
+                Ok(None) => {
+                    tracing::debug!("Replay recording completed (not saved to disk)");
+                }
+                Err(e) => {
+                    tracing::error!("Failed to save replay: {}", e);
+                }
             }
         }
 
@@ -304,7 +350,7 @@ impl MatchOrchestrator {
 }
 
 /// Apply a single action to the ECS world
-fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
+pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
     match action {
         UnitAction::Move { unit_id, target_x, target_y } => {
             // Find the entity with this UnitId
@@ -393,7 +439,7 @@ pub async fn run_orchestrator_loop(
     match_rx: mpsc::Receiver<MatchRequest>,
     app_state: Arc<AppState>,
 ) {
-    run_orchestrator_loop_with_delay(match_rx, app_state, Some(Duration::from_millis(100))).await;
+    run_orchestrator_loop_with_delay(match_rx, app_state, Some(Duration::from_millis(100)), None).await;
 }
 
 /// Orchestrator loop with configurable tick delay (None = fast mode for testing)
@@ -401,6 +447,7 @@ pub async fn run_orchestrator_loop_with_delay(
     mut match_rx: mpsc::Receiver<MatchRequest>,
     app_state: Arc<AppState>,
     tick_delay: Option<Duration>,
+    replay_dir: Option<PathBuf>,
 ) {
     tracing::info!("Match orchestrator loop started");
 
@@ -466,7 +513,12 @@ pub async fn run_orchestrator_loop_with_delay(
             (agent_b.agent_id.clone(), agent_b.session_tx.clone()),
         ];
 
-        let orchestrator = MatchOrchestrator::with_tick_delay(seed, agents, command_rx, tick_delay);
+        // Generate replay path if replay_dir is provided
+        let replay_path = replay_dir.as_ref().map(|dir| {
+            dir.join(format!("{}.mbreplay", match_id))
+        });
+
+        let orchestrator = MatchOrchestrator::with_tick_delay(seed, agents, command_rx, tick_delay, replay_path);
 
         // Spawn match in background
         let cleanup_state = app_state.clone();
