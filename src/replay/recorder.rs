@@ -1,4 +1,4 @@
-use crate::replay::format::{ReplayError, ReplayFile, ReplayHeader, ReplayMetadata, TickFrame, SNAPSHOT_INTERVAL};
+use crate::replay::format::{ActionBlob, ReplayError, ReplayFile, ReplayHeader, ReplayMetadata, TickFrame, SNAPSHOT_INTERVAL};
 use crate::replay::snapshot::{create_snapshot, StateSnapshot};
 use crate::resources::game_state::MatchState;
 use crate::server::protocol::UnitAction;
@@ -42,11 +42,11 @@ impl ReplayRecorder {
         team1_actions: &[UnitAction],
         world: &mut World,
     ) {
-        // Clone actions and create frame
+        // Serialize actions to JSON bytes for postcard-compatible storage
         let frame = TickFrame {
             tick,
-            team0_actions: team0_actions.to_vec(),
-            team1_actions: team1_actions.to_vec(),
+            team0_actions: ActionBlob::from_actions(team0_actions),
+            team1_actions: ActionBlob::from_actions(team1_actions),
         };
         self.frames.push(frame);
 

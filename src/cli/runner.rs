@@ -15,12 +15,14 @@ pub async fn run_local_match(
 ) -> Result<MatchResult, Box<dyn std::error::Error + Send + Sync>> {
     tracing::info!("Starting local match on port {}", port);
 
-    // Note: replay_out is accepted but not yet implemented for local matches
-    // Local matches use the orchestrator loop which auto-names replay files by match_id
-    // TODO: Add direct MatchOrchestrator creation for local matches to support custom replay path
-    if replay_out.is_some() {
-        tracing::warn!("--replay-out flag is not yet supported for local matches (coming in future plan)");
-    }
+    // If replay_out requested, create a temp directory for the orchestrator to write into
+    let replay_temp_dir = if replay_out.is_some() {
+        let dir = std::env::temp_dir().join(format!("moltbots-replay-{}", std::process::id()));
+        std::fs::create_dir_all(&dir)?;
+        Some(dir)
+    } else {
+        None
+    };
 
     // Create match request channel
     let (match_tx, match_rx) = mpsc::channel::<MatchRequest>(32);
@@ -35,7 +37,7 @@ pub async fn run_local_match(
     });
 
     // Spawn orchestrator loop with no tick delay (fast mode for local matches)
-    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None, None));
+    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None, replay_temp_dir.clone()));
 
     // Build router with WebSocket route
     let app = Router::new()
@@ -84,8 +86,42 @@ pub async fn run_local_match(
     // Print match summary
     print_match_summary(&match_result);
 
+    // Give the orchestrator a moment to finish writing the replay file
+    if replay_temp_dir.is_some() {
+        tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
+    }
+
     // Abort server (it will run forever otherwise)
     server_handle.abort();
+
+    // If replay_out requested, find the .mbreplay file and move it to the target path
+    if let (Some(temp_dir), Some(out_path)) = (replay_temp_dir, replay_out) {
+        // Find the .mbreplay file in the temp directory
+        let mut found = None;
+        if let Ok(entries) = std::fs::read_dir(&temp_dir) {
+            for entry in entries.flatten() {
+                if entry.path().extension().and_then(|e| e.to_str()) == Some("mbreplay") {
+                    found = Some(entry.path());
+                    break;
+                }
+            }
+        }
+
+        if let Some(replay_path) = found {
+            // Create parent directory if needed
+            if let Some(parent) = out_path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::copy(&replay_path, &out_path)?;
+            tracing::info!("Replay saved to {}", out_path.display());
+            println!("Replay saved to: {}", out_path.display());
+        } else {
+            tracing::warn!("No replay file found in temp directory");
+        }
+
+        // Clean up temp directory
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
 
     Ok(match_result)
 }

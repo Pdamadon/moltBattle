@@ -54,13 +54,13 @@ impl ReplayPlayer {
             .find(|f| f.tick == self.current_tick);
 
         if let Some(frame) = frame_opt {
-            // Apply team0 actions
-            for action in &frame.team0_actions {
+            // Deserialize and apply team0 actions
+            for action in &frame.team0_actions.to_actions() {
                 apply_single_action(self.sim.world_mut(), 0, action);
             }
 
-            // Apply team1 actions
-            for action in &frame.team1_actions {
+            // Deserialize and apply team1 actions
+            for action in &frame.team1_actions.to_actions() {
                 apply_single_action(self.sim.world_mut(), 1, action);
             }
         }
@@ -146,7 +146,7 @@ impl ReplayPlayer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::replay::format::{ReplayHeader, ReplayMetadata, TickFrame};
+    use crate::replay::format::{ActionBlob, ReplayHeader, ReplayMetadata, TickFrame};
 
     /// Helper: Create a test replay with N frames (empty actions)
     fn make_test_replay(num_ticks: u64, seed: u64) -> ReplayFile {
@@ -154,8 +154,8 @@ mod tests {
         for tick in 0..num_ticks {
             frames.push(TickFrame {
                 tick,
-                team0_actions: vec![],
-                team1_actions: vec![],
+                team0_actions: ActionBlob::from_actions(&[]),
+                team1_actions: ActionBlob::from_actions(&[]),
             });
         }
 

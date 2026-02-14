@@ -4,6 +4,37 @@ use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::path::Path;
 
+/// Wrapper for Vec<UnitAction> that serializes to/from JSON bytes for postcard compatibility.
+/// Postcard cannot handle serde internally-tagged enums (#[serde(tag = "type")]),
+/// so we pre-serialize actions as JSON bytes for storage.
+#[derive(Debug, Clone)]
+pub struct ActionBlob(pub Vec<u8>);
+
+impl ActionBlob {
+    pub fn from_actions(actions: &[UnitAction]) -> Self {
+        Self(serde_json::to_vec(actions).expect("action serialization should not fail"))
+    }
+
+    pub fn to_actions(&self) -> Vec<UnitAction> {
+        if self.0.is_empty() {
+            return vec![];
+        }
+        serde_json::from_slice(&self.0).expect("action deserialization should not fail")
+    }
+}
+
+impl Serialize for ActionBlob {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for ActionBlob {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Vec::<u8>::deserialize(deserializer).map(ActionBlob)
+    }
+}
+
 /// Magic bytes for replay files: "MBRS" (MoltBots Replay System)
 pub const REPLAY_MAGIC: [u8; 4] = *b"MBRS";
 
@@ -55,8 +86,8 @@ pub struct ReplayMetadata {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TickFrame {
     pub tick: u64,
-    pub team0_actions: Vec<UnitAction>,
-    pub team1_actions: Vec<UnitAction>,
+    pub team0_actions: ActionBlob,
+    pub team1_actions: ActionBlob,
 }
 
 /// Complete replay file structure
@@ -198,13 +229,13 @@ mod tests {
             frames: vec![
                 TickFrame {
                     tick: 0,
-                    team0_actions: vec![],
-                    team1_actions: vec![],
+                    team0_actions: ActionBlob::from_actions(&[]),
+                    team1_actions: ActionBlob::from_actions(&[]),
                 },
                 TickFrame {
                     tick: 1,
-                    team0_actions: vec![],
-                    team1_actions: vec![],
+                    team0_actions: ActionBlob::from_actions(&[]),
+                    team1_actions: ActionBlob::from_actions(&[]),
                 },
             ],
             snapshots: vec![],

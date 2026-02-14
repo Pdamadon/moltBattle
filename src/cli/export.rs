@@ -25,7 +25,7 @@ struct ExportFrame {
     team1_actions: serde_json::Value,
 }
 
-/// Snapshot in viewer-friendly format
+/// Snapshot in viewer-friendly format (matches TypeScript ObserveMessage)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ExportSnapshot {
     tick: u64,
@@ -35,12 +35,18 @@ struct ExportSnapshot {
     vp: [u32; 2],
 }
 
-/// Unit in viewer-friendly format
+/// Unit ID matching TypeScript UnitId interface
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ExportUnitId {
+    team: u8,
+    index: u16,
+}
+
+/// Unit matching TypeScript UnitSnapshot interface
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ExportUnit {
-    unit_id: String,
+    unit_id: ExportUnitId,
     unit_type: String,
-    team: u8,
     x: i32,
     y: i32,
     hp: i32,
@@ -48,22 +54,25 @@ struct ExportUnit {
     alive: bool,
 }
 
-/// Control point in viewer-friendly format
+/// Control point matching TypeScript ControlPointSnapshot interface
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ExportControlPoint {
     id: u8,
-    position: (usize, usize),
+    x: usize,
+    y: usize,
     owner: Option<u8>,
-    capture_progress: i32,
+    capture_progress: [i32; 2],
 }
 
-/// Resource node in viewer-friendly format
+/// Resource node matching TypeScript ResourceNodeSnapshot interface
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ExportResourceNode {
     id: u8,
-    position: (usize, usize),
-    available: bool,
-    respawn_timer: u32,
+    x: usize,
+    y: usize,
+    active: bool,
+    respawn_ticks_remaining: u32,
+    channeling_team: Option<u8>,
 }
 
 /// Complete export structure
@@ -96,8 +105,8 @@ pub fn export_replay_to_json(path: &Path) -> Result<(), Box<dyn Error>> {
         .frames
         .iter()
         .map(|f| {
-            let team0_actions = serde_json::to_value(&f.team0_actions).unwrap_or(serde_json::Value::Null);
-            let team1_actions = serde_json::to_value(&f.team1_actions).unwrap_or(serde_json::Value::Null);
+            let team0_actions = serde_json::to_value(&f.team0_actions.to_actions()).unwrap_or(serde_json::Value::Null);
+            let team1_actions = serde_json::to_value(&f.team1_actions.to_actions()).unwrap_or(serde_json::Value::Null);
 
             ExportFrame {
                 tick: f.tick,
@@ -116,7 +125,7 @@ pub fn export_replay_to_json(path: &Path) -> Result<(), Box<dyn Error>> {
             let world_data = deserialize_world_state(&s.serialized_state)
                 .expect("Failed to deserialize snapshot");
 
-            // Convert units
+            // Convert units to match TypeScript UnitSnapshot
             let units = world_data
                 .units
                 .iter()
@@ -130,39 +139,52 @@ pub fn export_replay_to_json(path: &Path) -> Result<(), Box<dyn Error>> {
                     };
 
                     ExportUnit {
-                        unit_id: format!("{}:{}", u.unit_id.team, u.unit_id.index),
+                        unit_id: ExportUnitId {
+                            team: u.unit_id.team,
+                            index: u.unit_id.index,
+                        },
                         unit_type: unit_type.to_string(),
-                        team: u.team,
-                        x: u.x,
-                        y: u.y,
-                        hp: u.hp_current,
-                        max_hp: u.hp_max,
+                        // Convert I20F12 fixed-point bits to integer grid coordinates
+                        x: u.x >> 12,
+                        y: u.y >> 12,
+                        // Convert I16F16 fixed-point bits to integer HP
+                        hp: u.hp_current >> 16,
+                        max_hp: u.hp_max >> 16,
                         alive: u.alive,
                     }
                 })
                 .collect();
 
-            // Convert control points
+            // Convert control points to match TypeScript ControlPointSnapshot
             let control_points = world_data
                 .control_points
                 .iter()
                 .map(|cp| ExportControlPoint {
                     id: cp.id,
-                    position: cp.position,
+                    x: cp.position.0,
+                    y: cp.position.1,
                     owner: cp.owner,
-                    capture_progress: cp.capture_progress,
+                    // Snapshot stores single progress value; export as [team0_progress, team1_progress]
+                    // Positive = team 0 progress, negative = team 1 progress
+                    capture_progress: if cp.capture_progress >= 0 {
+                        [cp.capture_progress, 0]
+                    } else {
+                        [0, -cp.capture_progress]
+                    },
                 })
                 .collect();
 
-            // Convert resource nodes
+            // Convert resource nodes to match TypeScript ResourceNodeSnapshot
             let resource_nodes = world_data
                 .resource_nodes
                 .iter()
                 .map(|rn| ExportResourceNode {
                     id: rn.id,
-                    position: rn.position,
-                    available: rn.available,
-                    respawn_timer: rn.respawn_timer,
+                    x: rn.position.0,
+                    y: rn.position.1,
+                    active: rn.available,
+                    respawn_ticks_remaining: rn.respawn_timer,
+                    channeling_team: None, // Snapshot doesn't track channeling state
                 })
                 .collect();
 

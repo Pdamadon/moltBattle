@@ -92,7 +92,7 @@ pub fn verify_replay_file(path: &Path) -> Result<VerificationResult, ReplayError
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::replay::format::{ReplayHeader, ReplayMetadata, TickFrame};
+    use crate::replay::format::{ActionBlob, ReplayHeader, ReplayMetadata, TickFrame};
     use crate::replay::snapshot::{create_snapshot, StateSnapshot};
     use crate::simulation::tick::Simulation;
 
@@ -112,8 +112,8 @@ mod tests {
             // Create empty frame
             frames.push(TickFrame {
                 tick,
-                team0_actions: vec![],
-                team1_actions: vec![],
+                team0_actions: ActionBlob::from_actions(&[]),
+                team1_actions: ActionBlob::from_actions(&[]),
             });
 
             // Run simulation tick
