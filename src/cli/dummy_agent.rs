@@ -1,0 +1,272 @@
+use crate::server::protocol::{ClientMessage, ServerMessage, UnitAction, UnitSnapshot};
+use crate::types::ids::UnitId;
+use futures_util::{SinkExt, StreamExt};
+use tokio_tungstenite::{connect_async, tungstenite::Message};
+
+#[derive(Debug, Clone)]
+pub struct MatchResult {
+    pub winner: u8,
+    pub final_vp: [u32; 2],
+    pub duration_ticks: u64,
+}
+
+/// Run a dummy agent that connects to the server and plays randomly
+pub async fn run_dummy_agent(
+    server_url: &str,
+    agent_name: &str,
+) -> Result<MatchResult, Box<dyn std::error::Error + Send + Sync>> {
+    tracing::debug!("Dummy agent {} connecting to {}", agent_name, server_url);
+
+    // Connect to WebSocket
+    let (ws_stream, _) = connect_async(server_url).await?;
+    let (mut sender, mut receiver) = ws_stream.split();
+
+    // Send Register message
+    let register_msg = ClientMessage::Register {
+        agent_name: agent_name.to_string(),
+        version: "1.0".to_string(),
+    };
+    let register_json = serde_json::to_string(&register_msg)?;
+    sender.send(Message::Text(register_json.into())).await?;
+
+    // Wait for Registered response
+    let msg = tokio::time::timeout(std::time::Duration::from_secs(30), receiver.next())
+        .await?
+        .ok_or("Connection closed")??;
+
+    let _agent_id = match msg {
+        Message::Text(text) => {
+            let server_msg: ServerMessage = serde_json::from_str(&text)?;
+            match server_msg {
+                ServerMessage::Registered { agent_id } => {
+                    tracing::debug!("Agent {} registered with ID {}", agent_name, agent_id);
+                    agent_id
+                }
+                _ => return Err("Expected Registered message".into()),
+            }
+        }
+        _ => return Err("Expected text message".into()),
+    };
+
+    // Send Queue message
+    let queue_msg = ClientMessage::Queue {};
+    let queue_json = serde_json::to_string(&queue_msg)?;
+    sender.send(Message::Text(queue_json.into())).await?;
+
+    // Wait for Queued response
+    let msg = tokio::time::timeout(std::time::Duration::from_secs(30), receiver.next())
+        .await?
+        .ok_or("Connection closed")??;
+
+    match msg {
+        Message::Text(text) => {
+            let server_msg: ServerMessage = serde_json::from_str(&text)?;
+            match server_msg {
+                ServerMessage::Queued { position } => {
+                    tracing::debug!("Agent {} queued at position {}", agent_name, position);
+                }
+                _ => return Err("Expected Queued message".into()),
+            }
+        }
+        _ => return Err("Expected text message".into()),
+    };
+
+    // Wait for MatchStart
+    let msg = tokio::time::timeout(std::time::Duration::from_secs(30), receiver.next())
+        .await?
+        .ok_or("Connection closed")??;
+
+    let (my_team, my_unit_ids) = match msg {
+        Message::Text(text) => {
+            let server_msg: ServerMessage = serde_json::from_str(&text)?;
+            match server_msg {
+                ServerMessage::MatchStart { team, units, .. } => {
+                    let unit_ids: Vec<UnitId> = units.iter().map(|u| u.unit_id).collect();
+                    tracing::debug!(
+                        "Agent {} assigned to team {} with {} units",
+                        agent_name,
+                        team,
+                        unit_ids.len()
+                    );
+                    (team, unit_ids)
+                }
+                _ => return Err("Expected MatchStart message".into()),
+            }
+        }
+        _ => return Err("Expected text message".into()),
+    };
+
+    // Game loop - use simple pseudo-random based on time
+    // Note: This is the agent's RNG, not the simulation RNG, so std randomness is fine
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+
+    let random_state = RandomState::new();
+    let mut rng_seed = random_state.build_hasher().finish();
+
+    loop {
+        let msg = tokio::time::timeout(std::time::Duration::from_secs(30), receiver.next())
+            .await?
+            .ok_or("Connection closed")??;
+
+        match msg {
+            Message::Text(text) => {
+                let server_msg: ServerMessage = serde_json::from_str(&text)?;
+
+                match server_msg {
+                    ServerMessage::Observe {
+                        tick,
+                        units,
+                        vp,
+                        ..
+                    } => {
+                        // Generate actions for each of our units
+                        let actions = generate_random_actions(
+                            &my_unit_ids,
+                            &units,
+                            my_team,
+                            &mut rng_seed,
+                        );
+
+                        // Send actions
+                        let action_msg = ClientMessage::Action { tick, actions };
+                        let action_json = serde_json::to_string(&action_msg)?;
+                        sender.send(Message::Text(action_json.into())).await?;
+
+                        tracing::trace!(
+                            "Agent {} sent actions for tick {} (VP: {:?})",
+                            agent_name,
+                            tick,
+                            vp
+                        );
+                    }
+
+                    ServerMessage::MatchEnd {
+                        winner,
+                        final_vp,
+                        reason,
+                    } => {
+                        tracing::info!(
+                            "Agent {} match ended: winner={}, reason={}, final_vp={:?}",
+                            agent_name,
+                            winner,
+                            reason,
+                            final_vp
+                        );
+
+                        // Assume match duration is the current tick (we don't track it precisely)
+                        return Ok(MatchResult {
+                            winner,
+                            final_vp,
+                            duration_ticks: 0, // Will be set by caller if needed
+                        });
+                    }
+
+                    ServerMessage::Error { code, message, tick } => {
+                        tracing::warn!(
+                            "Agent {} received error: code={}, message={}, tick={:?}",
+                            agent_name,
+                            code,
+                            message,
+                            tick
+                        );
+                        // Continue playing despite errors
+                    }
+
+                    ServerMessage::ActionAck { .. } => {
+                        // Ignore action acks
+                    }
+
+                    _ => {
+                        tracing::debug!("Agent {} received unexpected message: {:?}", agent_name, server_msg);
+                    }
+                }
+            }
+
+            Message::Close(_) => {
+                tracing::info!("Agent {} connection closed by server", agent_name);
+                return Err("Connection closed before MatchEnd".into());
+            }
+
+            _ => {
+                // Ignore other message types
+            }
+        }
+    }
+}
+
+/// Generate random actions for units using a simple LCG
+fn generate_random_actions(
+    my_unit_ids: &[UnitId],
+    visible_units: &[UnitSnapshot],
+    my_team: u8,
+    rng_seed: &mut u64,
+) -> Vec<UnitAction> {
+    let mut actions = Vec::new();
+
+    // Find our alive units in the observation
+    let my_alive_units: Vec<&UnitSnapshot> = visible_units
+        .iter()
+        .filter(|u| my_unit_ids.contains(&u.unit_id) && u.alive)
+        .collect();
+
+    // Find visible enemies
+    let enemy_units: Vec<&UnitSnapshot> = visible_units
+        .iter()
+        .filter(|u| !my_unit_ids.contains(&u.unit_id) && u.alive)
+        .collect();
+
+    for unit in my_alive_units {
+        let action = generate_random_action_for_unit(unit, &enemy_units, my_team, rng_seed);
+        actions.push(action);
+    }
+
+    actions
+}
+
+/// Simple LCG random number generator
+fn next_random(seed: &mut u64) -> u64 {
+    *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+    *seed
+}
+
+/// Generate a random action for a single unit
+fn generate_random_action_for_unit(
+    unit: &UnitSnapshot,
+    enemies: &[&UnitSnapshot],
+    _my_team: u8,
+    rng_seed: &mut u64,
+) -> UnitAction {
+    let roll = (next_random(rng_seed) % 100) as u32;
+
+    if roll < 60 {
+        // 60% - Move to a random position
+        let target_x = (next_random(rng_seed) % 64) as u16;
+        let target_y = (next_random(rng_seed) % 64) as u16;
+        UnitAction::Move {
+            unit_id: unit.unit_id,
+            target_x,
+            target_y,
+        }
+    } else if roll < 90 {
+        // 30% - Hold position
+        UnitAction::Hold {
+            unit_id: unit.unit_id,
+        }
+    } else {
+        // 10% - Attack a random visible enemy (if any)
+        if !enemies.is_empty() {
+            let idx = (next_random(rng_seed) % enemies.len() as u64) as usize;
+            let target = enemies[idx];
+            UnitAction::Attack {
+                unit_id: unit.unit_id,
+                target_id: target.unit_id,
+            }
+        } else {
+            // No enemies visible, hold instead
+            UnitAction::Hold {
+                unit_id: unit.unit_id,
+            }
+        }
+    }
+}

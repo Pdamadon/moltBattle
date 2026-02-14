@@ -1,5 +1,6 @@
 use axum::{routing::get, Router};
-use clap::Parser;
+use clap::{Parser, Subcommand};
+use moltbots_sim::cli::runner::run_local_match;
 use moltbots_sim::server::orchestrator::run_orchestrator_loop;
 use moltbots_sim::server::websocket::{ws_handler, AppState, MatchRequest};
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
@@ -7,12 +8,25 @@ use tokio::sync::{mpsc, Mutex};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Parser, Debug)]
-#[command(name = "moltbots-server")]
-#[command(about = "MoltBots WebSocket server for agent connections")]
-struct Args {
-    /// Port to listen on
-    #[arg(short, long, default_value_t = 3030)]
-    port: u16,
+#[command(name = "moltbots")]
+#[command(about = "MoltBots - Agent-based strategy game")]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand, Debug)]
+enum Commands {
+    /// Start the MoltBots server
+    Serve {
+        #[arg(long, default_value_t = 3030)]
+        port: u16,
+    },
+    /// Run a local match between two dummy agents
+    Match {
+        #[arg(long, default_value_t = 3031)]
+        port: u16,
+    },
 }
 
 #[tokio::main]
@@ -27,8 +41,19 @@ async fn main() {
         .init();
 
     // Parse CLI arguments
-    let args = Args::parse();
+    let cli = Cli::parse();
 
+    match cli.command {
+        Commands::Serve { port } => {
+            run_server(port).await;
+        }
+        Commands::Match { port } => {
+            run_match(port).await;
+        }
+    }
+}
+
+async fn run_server(port: u16) {
     tracing::info!("Initializing MoltBots server...");
 
     // Create match request channel
@@ -39,6 +64,7 @@ async fn main() {
         agent_registry: Arc::new(Mutex::new(HashMap::new())),
         match_queue: Arc::new(Mutex::new(Vec::new())),
         match_tx,
+        match_assignments: Arc::new(Mutex::new(HashMap::new())),
     });
 
     // Spawn orchestrator loop
@@ -50,8 +76,8 @@ async fn main() {
         .with_state(app_state);
 
     // Bind to address
-    let addr = SocketAddr::from(([0, 0, 0, 0], args.port));
-    tracing::info!("MoltBots server listening on port {}", args.port);
+    let addr = SocketAddr::from(([0, 0, 0, 0], port));
+    tracing::info!("MoltBots server listening on port {}", port);
 
     // Start server
     let listener = tokio::net::TcpListener::bind(addr)
@@ -61,4 +87,17 @@ async fn main() {
     axum::serve(listener, app)
         .await
         .expect("Server error");
+}
+
+async fn run_match(port: u16) {
+    match run_local_match(port).await {
+        Ok(_result) => {
+            // Result already printed by run_local_match
+            std::process::exit(0);
+        }
+        Err(e) => {
+            eprintln!("Match failed: {}", e);
+            std::process::exit(1);
+        }
+    }
 }

@@ -84,6 +84,16 @@ impl AgentSession {
                 SessionState::Playing { .. },
                 ClientMessage::Action { tick, actions },
             ) => {
+                tracing::debug!("Handling Action message in Playing state");
+                self.handle_action(*tick, actions).await;
+            }
+
+            // Queued + Action (transition to Playing)
+            (
+                SessionState::Queued { .. },
+                ClientMessage::Action { tick, actions },
+            ) => {
+                tracing::debug!("Handling Action message in Queued state");
                 self.handle_action(*tick, actions).await;
             }
 
@@ -187,22 +197,64 @@ impl AgentSession {
         if queue.len() >= 2 {
             let agent_a = queue.remove(0);
             let agent_b = queue.remove(0);
+            drop(queue);
 
             tracing::info!("Pairing agents for match: {} vs {}", agent_a, agent_b);
 
-            // Send match request to orchestrator (will be handled in Plan 03)
+            // Send match request to orchestrator
             let _ = self
                 .app_state
                 .match_tx
                 .send(MatchRequest { agent_a, agent_b })
                 .await;
+
+            // Transition to Playing state will happen when orchestrator registers match assignment
+            // For now, we stay in Queued state until MatchStart is received
+        } else {
+            drop(queue);
         }
     }
 
     /// Handle Action message
-    async fn handle_action(&mut self, tick: u64, _actions: &[crate::server::protocol::UnitAction]) {
-        // For now, just acknowledge (forwarding to orchestrator will be wired in Plan 03)
-        let _ = self.tx.send(ServerMessage::ActionAck { tick }).await;
+    async fn handle_action(&mut self, _tick: u64, actions: &[crate::server::protocol::UnitAction]) {
+        // Get agent_id from current state
+        let agent_id = match &self.state {
+            SessionState::Queued { agent_id } => agent_id.clone(),
+            SessionState::Playing { agent_id, .. } => agent_id.clone(),
+            _ => {
+                tracing::warn!("Received Action in invalid state (not Queued or Playing)");
+                return;
+            }
+        };
+
+        // Look up match assignment
+        let assignments = self.app_state.match_assignments.lock().await;
+        tracing::debug!("Looking up match assignment for agent {}, found: {}", agent_id, assignments.contains_key(&agent_id));
+        if let Some(assignment) = assignments.get(&agent_id) {
+            let team = assignment.team;
+            let match_id = assignment.match_id.clone();
+            let command_tx = assignment.command_tx.clone();
+            drop(assignments);
+
+            // Transition to Playing state if currently Queued
+            if matches!(self.state, SessionState::Queued { .. }) {
+                self.state = SessionState::Playing {
+                    agent_id: agent_id.clone(),
+                    match_id: match_id.clone(),
+                    team,
+                };
+                tracing::debug!("Agent {} transitioned to Playing state (team {})", agent_id, team);
+            }
+
+            // Forward actions to orchestrator
+            tracing::debug!("Forwarding {} actions from team {} to orchestrator", actions.len(), team);
+            let send_result = command_tx.send((team, actions.to_vec())).await;
+            if send_result.is_err() {
+                tracing::error!("Failed to send actions to orchestrator - channel closed");
+            }
+        } else {
+            tracing::warn!("Agent {} not assigned to any match", agent_id);
+        }
     }
 
     /// Handle invalid state transition
@@ -277,6 +329,7 @@ mod tests {
             agent_registry: Arc::new(Mutex::new(HashMap::new())),
             match_queue: Arc::new(Mutex::new(Vec::new())),
             match_tx,
+            match_assignments: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 

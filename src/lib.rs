@@ -5,3 +5,4 @@ pub mod resources;
 pub mod components;
 pub mod systems;
 pub mod server;
+pub mod cli;

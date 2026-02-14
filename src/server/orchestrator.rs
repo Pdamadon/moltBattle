@@ -5,7 +5,7 @@ use crate::resources::map::GameMap;
 use crate::server::observation::build_observation;
 use crate::server::protocol::{ServerMessage, UnitAction, UnitInfo};
 use crate::server::validation::validate_action_batch;
-use crate::server::websocket::{AppState, MatchRequest};
+use crate::server::websocket::{AppState, MatchAssignment, MatchRequest};
 use crate::simulation::tick::Simulation;
 use bevy_ecs::prelude::*;
 use std::sync::Arc;
@@ -46,11 +46,14 @@ impl MatchOrchestrator {
         tracing::info!("Match {} starting with seed {}", self.match_id, 0);
 
         // Send MatchStart to both agents
+        tracing::debug!("Sending MatchStart");
         self.send_match_start().await;
 
         // Send initial observation (tick 0 state)
+        tracing::debug!("Sending initial observation");
         self.send_observations(0).await;
 
+        tracing::debug!("Entering tick loop");
         // Create 100ms tick interval
         let mut tick_interval = interval(Duration::from_millis(100));
 
@@ -154,6 +157,7 @@ impl MatchOrchestrator {
         let result = timeout(Duration::from_millis(50), async {
             while commands.len() < 2 {
                 if let Some((team, actions)) = self.command_rx.recv().await {
+                    tracing::debug!("Received {} actions from team {}", actions.len(), team);
                     if team < 2 && !received_teams[team as usize] {
                         commands.push((team, actions));
                         received_teams[team as usize] = true;
@@ -397,8 +401,36 @@ pub async fn run_orchestrator_loop(
             .unwrap()
             .as_nanos() as u64;
 
-        // Create command channel
-        let (_command_tx, command_rx) = mpsc::channel::<(u8, Vec<UnitAction>)>(32);
+        // Create command channel for this match
+        let (command_tx, command_rx) = mpsc::channel::<(u8, Vec<UnitAction>)>(32);
+
+        // Generate match ID
+        let match_id = uuid::Uuid::new_v4().to_string();
+
+        // Register match assignments for both agents
+        let mut assignments = app_state.match_assignments.lock().await;
+        assignments.insert(
+            agent_a.agent_id.clone(),
+            MatchAssignment {
+                match_id: match_id.clone(),
+                team: 0,
+                command_tx: command_tx.clone(),
+            },
+        );
+        assignments.insert(
+            agent_b.agent_id.clone(),
+            MatchAssignment {
+                match_id: match_id.clone(),
+                team: 1,
+                command_tx,
+            },
+        );
+        tracing::debug!(
+            "Registered match assignments: {} (team 0), {} (team 1)",
+            agent_a.agent_id,
+            agent_b.agent_id
+        );
+        drop(assignments);
 
         // Create orchestrator
         let agents = [
@@ -409,8 +441,16 @@ pub async fn run_orchestrator_loop(
         let orchestrator = MatchOrchestrator::new(seed, agents, command_rx);
 
         // Spawn match in background
+        let cleanup_state = app_state.clone();
+        let cleanup_agent_a = agent_a.agent_id.clone();
+        let cleanup_agent_b = agent_b.agent_id.clone();
         tokio::spawn(async move {
             orchestrator.run().await;
+
+            // Clean up match assignments after match ends
+            let mut assignments = cleanup_state.match_assignments.lock().await;
+            assignments.remove(&cleanup_agent_a);
+            assignments.remove(&cleanup_agent_b);
         });
 
         tracing::info!("Match spawned between {} and {}", agent_a.agent_name, agent_b.agent_name);

@@ -1,4 +1,4 @@
-use crate::server::protocol::ServerMessage;
+use crate::server::protocol::{ServerMessage, UnitAction};
 use crate::server::session::AgentSession;
 use axum::{
     extract::{
@@ -11,8 +11,8 @@ use futures_util::{SinkExt, StreamExt};
 use std::{collections::HashMap, sync::Arc};
 use tokio::sync::{mpsc, Mutex};
 
-/// Placeholder for match request sent to orchestrator (will be wired in Plan 03)
-#[derive(Debug, Clone)]
+/// Match request sent to orchestrator
+#[derive(Debug)]
 pub struct MatchRequest {
     pub agent_a: String,
     pub agent_b: String,
@@ -27,6 +27,14 @@ pub struct AgentInfo {
     pub session_tx: mpsc::Sender<ServerMessage>,
 }
 
+/// Information about an agent's match assignment
+#[derive(Debug, Clone)]
+pub struct MatchAssignment {
+    pub match_id: String,
+    pub team: u8,
+    pub command_tx: mpsc::Sender<(u8, Vec<UnitAction>)>,
+}
+
 /// Shared server state
 #[derive(Clone)]
 pub struct AppState {
@@ -36,6 +44,8 @@ pub struct AppState {
     pub match_queue: Arc<Mutex<Vec<String>>>,
     /// Channel to orchestrator for match creation (will be wired in Plan 03)
     pub match_tx: mpsc::Sender<MatchRequest>,
+    /// Tracks match assignments by agent_id (for command routing)
+    pub match_assignments: Arc<Mutex<HashMap<String, MatchAssignment>>>,
 }
 
 /// WebSocket upgrade handler
