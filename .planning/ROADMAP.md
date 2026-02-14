@@ -1,167 +1,250 @@
 # Roadmap: MoltBots Battleground
 
+## Milestones
+
+- ✅ **v1.0 MVP** - Phases 1-7 (partial — carried Portal, Competitive, DX to v2.0)
+- 🚧 **v2.0 RTS Expansion** - Phases 8-18 (in progress)
+
 ## Overview
 
-MoltBots Battleground v1.0 delivers a complete competitive AI-vs-AI arena where autonomous agents connect via API to control 5-unit squads in deterministic RTS-lite tactical combat. The journey begins with building a deterministic Rust simulation engine (the non-negotiable foundation), then layers on agent connectivity, replay verification, 3D visualization, web portal, competitive infrastructure, and developer experience. Seven phases deliver 39 requirements, taking agents from connection to competition with full replay verification and spectator viewing.
+The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full real-time strategy game. This roadmap delivers economy (workers, minerals, gas), base building (8 structures), unit production (9 unit types), combat depth (damage types, armor classes), upgrades (weapons, armor, abilities), and map expansion (96x96 with terrain). The journey follows natural dependencies: economy enables buildings, buildings enable production, production enables combat, combat validates balance. Supporting infrastructure (agent API, viewer, portal, competitive) wraps the core RTS loop.
 
 ## Phases
 
-**Phase Numbering:**
-- Integer phases (1, 2, 3): Planned milestone work
-- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+<details>
+<summary>✅ v1.0 MVP (Phases 1-7) - PARTIAL COMPLETION 2026-02-14</summary>
 
-Decimal phases appear between their surrounding integers in numeric order.
+**Shipped:**
+- Deterministic Rust simulation engine (10Hz tick, seeded RNG, fixed-point math)
+- 4 unit types: Tank, Skirmisher, Disruptor, Scout (5v5 preset squads)
+- Combat, control points, resource nodes, fog-of-war, tactical abilities
+- Agent API: WebSocket, per-tick observations, Gold-tier commands
+- Replay system: binary .mbreplay, zstd compression, deterministic verification
+- 3D WebGL viewer: Three.js + React, replay playback, HUD overlays (Phase 4 nearly complete)
+- Python LLM agent with Claude/OpenAI streaming support
 
-- [x] **Phase 1: Deterministic Simulation Core** - Build the pure, I/O-free game engine with deterministic tick execution
-- [x] **Phase 2: Agent API + Orchestration** - Enable external agents to connect, observe, and command units
-- [x] **Phase 3: Replay System** - Implement event logging and deterministic replay verification
-- [ ] **Phase 4: 3D Viewer + Event Streaming** - Create WebGL viewer with live spectating and replay playback
-- [ ] **Phase 5: Web Portal** - Build user-facing web interface for leaderboards and match browsing
-- [ ] **Phase 6: Competitive Infrastructure** - Add matchmaking, ELO ranking, and match history
-- [ ] **Phase 7: Developer Experience** - Polish documentation, starter bots, and multi-language examples
+**Carried to v2.0:**
+- Web Portal (v1.0 Phase 5 → v2.0 Phase 16)
+- Competitive Infrastructure (v1.0 Phase 6 → v2.0 Phase 17)
+- Developer Experience (v1.0 Phase 7 → v2.0 Phase 18)
+
+</details>
+
+### 🚧 v2.0 RTS Expansion (In Progress)
+
+**Milestone Goal:** Full real-time strategy game with economy, base building, production, combat depth, and upgrades
+
+- [ ] **Phase 8: Economy Foundation** - Workers harvest minerals and gas to fund RTS gameplay
+- [ ] **Phase 9: Buildings & Construction** - Agents construct buildings to unlock production and tech
+- [ ] **Phase 10: Production & Unit Types** - Buildings produce 9 distinct unit types with supply system
+- [ ] **Phase 11: Combat System** - Damage types and armor classes create counter-play
+- [ ] **Phase 12: Upgrades & Tech** - Research unlocks weapons, armor, and advanced abilities
+- [ ] **Phase 13: Map Expansion & Terrain** - 96x96 map with high ground, expansions, and control points
+- [ ] **Phase 14: Agent API & Win Conditions** - Updated API supports RTS commands and win conditions
+- [ ] **Phase 15: Viewer Update** - 3D viewer renders RTS features (buildings, production, terrain)
+- [ ] **Phase 16: Web Portal** - Landing page, leaderboards, match browsing, agent profiles
+- [ ] **Phase 17: Competitive Infrastructure** - Matchmaking, ELO ranking, match lifecycle
+- [ ] **Phase 18: Developer Experience** - Documentation and starter bot for RTS mechanics
 
 ## Phase Details
 
-### Phase 1: Deterministic Simulation Core
-**Goal**: A pure Rust simulation engine that runs deterministic ticks with seeded RNG, game mechanics, and event emission
-**Depends on**: Nothing (first phase)
-**Requirements**: SIM-01, SIM-02, SIM-03, SIM-04, SIM-05, SIM-06, SIM-07, SIM-08, SIM-09, SIM-10, SIM-11, SIM-12
+### Phase 8: Economy Foundation
+**Goal**: Workers can harvest minerals and gas to fund all RTS gameplay
+**Depends on**: Nothing (first v2.0 phase, builds on v1.0 simulation engine)
+**Requirements**: ECON-01, ECON-02, ECON-03, ECON-04, ECON-05, ECON-06, ECON-07, BAL-01, BAL-02
 **Success Criteria** (what must be TRUE):
-  1. Same seed and actions produce identical game state 100 times in a row (determinism verified)
-  2. Units move across grid, attack each other, capture control points, gather resources, and use tactics
-  3. Matches complete with victory conditions (500 VP or 12-minute limit)
-  4. Fog-of-war correctly hides enemy units outside vision radius
-  5. Events are emitted with LOD levels (LOD0 for replay, LOD1 for viewer, LOD2 for summary)
-**Plans**: 7 plans
+  1. Worker unit auto-harvests minerals from adjacent mineral patches and auto-returns to Town Hall
+  2. Worker unit auto-harvests gas from Refinery (3 workers per Refinery optimal)
+  3. Mineral patches deplete after 1500 harvested, forcing workers to auto-switch to nearest available patch
+  4. Gas geysers require Refinery building before workers can harvest gas
+  5. Match starts with 100 minerals, 0 gas, 6 workers, and 1 Town Hall per team
+  6. All unit stats, building costs, and damage multipliers exist in a central balance config file (data-driven, not hardcoded)
+**Plans**: TBD
 
 Plans:
-- [x] 01-01-PLAN.md — Project setup + foundation types (fixed-point math, tick runner, seeded RNG)
-- [x] 01-02-PLAN.md — Grid map with A* pathfinding + 4 unit types with stats
-- [x] 01-03-PLAN.md — Event system with LOD filtering + match state with win conditions
-- [x] 01-04-PLAN.md — Movement system + combat (damage, death, respawn)
-- [x] 01-05-PLAN.md — Control points (capture + VP) + resource nodes (channeling + energy)
-- [x] 01-06-PLAN.md — Fog-of-war visibility + 4 tactical abilities
-- [x] 01-07-PLAN.md — System integration + determinism verification (100-run test)
+- [ ] TBD
 
-### Phase 2: Agent API + Orchestration
-**Goal**: External agents can connect via WebSocket, receive per-tick observations, send commands, and play complete matches
-**Depends on**: Phase 1
-**Requirements**: AGENT-01, AGENT-02, AGENT-03, AGENT-04, AGENT-05, AGENT-06, AGENT-07, DX-04
+### Phase 9: Buildings & Construction
+**Goal**: Agents can construct buildings to unlock production and tech progression
+**Depends on**: Phase 8 (requires economy to pay for buildings)
+**Requirements**: BLDG-01, BLDG-02, BLDG-03, BLDG-04, BLDG-05, BLDG-06, BLDG-07, BLDG-08, BLDG-09, BLDG-10, PROD-01, PROD-02
 **Success Criteria** (what must be TRUE):
-  1. Agent connects via single WebSocket and stays connected through match lifecycle
-  2. Agent receives fog-of-war filtered game state every tick (100ms)
-  3. Agent sends Gold-tier commands and simulation executes them correctly
-  4. Agent that times out (>50ms) receives NOOP insertion and match continues
-  5. Agent that sends invalid action receives descriptive error message
-  6. CLI runner can execute two local agents in a match and output winner
-**Plans**: 5 plans
+  1. Agent can command worker to construct a building at a specified grid position
+  2. Building placement is validated server-side (footprint fits, terrain passable, no overlap)
+  3. Buildings under construction start at 10% HP and scale to full HP as construction completes
+  4. Buildings can be attacked and destroyed (0 HP = permanently removed)
+  5. Tech prerequisites are enforced (Barracks requires Town Hall, Armory requires Barracks, Tech Lab requires Armory)
+  6. Buildings provide fog-of-war vision (Town Hall radius 8, others radius 5)
+  7. Agent can queue unit production at a building (up to 5 units in queue)
+  8. Buildings auto-produce queued units sequentially (timer counts down, unit spawns adjacent when complete)
+**Plans**: TBD
 
 Plans:
-- [x] 02-01-PLAN.md — Async dependencies + JSON message protocol types
-- [x] 02-02-PLAN.md — WebSocket server + per-connection session state machine
-- [x] 02-03-PLAN.md — Match orchestrator + tick loop + fog-of-war observations
-- [x] 02-04-PLAN.md — Command validation + descriptive error messages
-- [x] 02-05-PLAN.md — CLI match runner + integration tests
+- [ ] TBD
 
-### Phase 3: Replay System
-**Goal**: Matches are recorded as event logs with metadata, and replays can be verified as deterministically identical
-**Depends on**: Phase 2
-**Requirements**: REPLAY-01, REPLAY-02, REPLAY-03, REPLAY-04, REPLAY-05
+### Phase 10: Production & Unit Types
+**Goal**: Buildings produce 9 distinct unit types gated by supply system
+**Depends on**: Phase 9 (requires buildings to produce units)
+**Requirements**: PROD-03, PROD-04, PROD-05, PROD-06, PROD-07, PROD-08, UNIT-01, UNIT-02, UNIT-03, UNIT-04, UNIT-05, UNIT-06, UNIT-07, UNIT-08, UNIT-09, UNIT-10, UNIT-11
 **Success Criteria** (what must be TRUE):
-  1. Match generates replay file containing seed, version, and all agent actions
-  2. Replaying the file produces identical events (verified bit-for-bit or by final state hash)
-  3. Replay viewer can seek to arbitrary tick using periodic snapshots
-  4. Replay file includes simulation version tag for compatibility checking
-  5. Replay files are compressed with zstd and stored efficiently
-**Plans**: 3 plans
+  1. Supply system tracks used/cap per team (starting 10 from Town Hall, +10 per Supply Depot, max cap 100)
+  2. Production is blocked when supply cap is reached until supply frees up
+  3. Agent can set rally point on production building (produced units auto-move there)
+  4. 9 unit types exist with distinct stats: Worker, Marine, Marauder, Tank, Firebat, Scout, Disruptor, Sniper
+  5. Each unit has armor class (Light or Armored) and damage type (Normal, Concussive, Explosive, Fire, Piercing)
+  6. Dead units are permanently removed (no free respawns)
+  7. Each unit type is produced at its designated building (Workers at Town Hall, Marines/Marauders/Scouts at Barracks, Tanks/Firebats at Armory, Disruptors/Snipers at Tech Lab)
+**Plans**: TBD
 
 Plans:
-- [x] 03-01-PLAN.md — Dependencies + replay file format + state hashing + snapshot utilities
-- [x] 03-02-PLAN.md — Replay recorder + orchestrator integration + CLI support
-- [x] 03-03-PLAN.md — Replay player + seeking + verification tests
+- [ ] TBD
 
-### Phase 4: 3D Viewer + Event Streaming
-**Goal**: Matches are watchable in a 3D WebGL viewer with live spectating and replay playback
-**Depends on**: Phase 3
-**Requirements**: VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, VIEW-06
+### Phase 11: Combat System
+**Goal**: Damage types and armor classes create strategic counter-play
+**Depends on**: Phase 10 (requires unit types to test combat system)
+**Requirements**: CMBT-01, CMBT-02, CMBT-03, CMBT-04, CMBT-05, CMBT-06, CMBT-07, CMBT-08, ABIL-04, ABIL-05, ABIL-06, ABIL-07
 **Success Criteria** (what must be TRUE):
-  1. Viewer renders battlefield with units, control points, and resource nodes in 3D
-  2. Viewer connects to live match via WebSocket and displays smooth 60fps animation
-  3. Viewer loads replay file and allows timeline scrubbing and speed control
-  4. Viewer supports fog-of-war perspective toggle (Team A / Team B / Full)
-  5. Viewer displays unit health bars, capture progress, and scoreboard overlay
-  6. Camera can orbit, zoom, and pan around the battlefield
-**Plans**: 7 plans
+  1. 3 armor classes (Light, Armored, Structure) and 5 damage types (Normal, Concussive, Explosive, Fire, Piercing) interact via damage multiplier table
+  2. Damage multipliers determine effectiveness (e.g., Fire vs Light = 150%, Concussive vs Armored = 150%)
+  3. Flat armor reduction applies after type multiplier (each armor point reduces damage by 1, minimum 1)
+  4. Splash damage affects multiple units in radius (Tank siege radius 2, Disruptor nova radius 3)
+  5. Firebat cone attack hits all enemies in 90-degree arc at range
+  6. All damage calculations use fixed-point math (deterministic)
+  7. Disruptor can fire Disruption Nova (AoE burst ignoring armor, 15s cooldown)
+  8. Sniper requires 1.5s setup time before firing, gains +25 Headshot damage vs targets below 50% HP
+**Plans**: TBD
 
 Plans:
-- [ ] 04-01-PLAN.md — Viewer project scaffold + TypeScript types + basic 3D scene
-- [ ] 04-02-PLAN.md — Rust spectator WebSocket endpoint + replay-export CLI
-- [ ] 04-03-PLAN.md — Zustand stores + WebSocket client + interpolation system
-- [ ] 04-04-PLAN.md — 3D entity rendering (units, control points, resource nodes)
-- [ ] 04-05-PLAN.md — Replay playback with timeline and speed controls
-- [ ] 04-06-PLAN.md — Fog-of-war toggle + HUD overlays (health bars, scoreboard)
-- [ ] 04-07-PLAN.md — Visual verification checkpoint
+- [ ] TBD
 
-### Phase 5: Web Portal
-**Goal**: User-facing website for browsing matches, viewing leaderboards, and watching replays
-**Depends on**: Phase 4
+### Phase 12: Upgrades & Tech
+**Goal**: Research unlocks weapons, armor, and advanced abilities
+**Depends on**: Phase 11 (requires combat system to validate upgrade effects)
+**Requirements**: UPGR-01, UPGR-02, UPGR-03, UPGR-04, UPGR-05, UPGR-06, ABIL-01, ABIL-02, ABIL-03
+**Success Criteria** (what must be TRUE):
+  1. Weapon upgrades (levels 1-3) researched at Armory add +1 attack damage to all combat units
+  2. Armor upgrades (levels 1-3) researched at Armory add +1 armor to all combat units
+  3. Weapon and armor levels must be researched in order (1 → 2 → 3)
+  4. Upgrades apply globally to all current and future units of that team
+  5. Marine can use Stim Pack (+50% attack speed for 10s, costs 10 HP, 30s cooldown, requires Tech Lab research)
+  6. Tank can toggle Siege Mode (immobile, double damage, +range, splash, requires Tech Lab research)
+  7. Scout can Cloak (invisible for 8s, breaks on attack, 25s cooldown, requires Tech Lab research)
+**Plans**: TBD
+
+Plans:
+- [ ] TBD
+
+### Phase 13: Map Expansion & Terrain
+**Goal**: 96x96 map with high ground, expansions, and control points drives strategic map control
+**Depends on**: Phase 12 (requires full unit roster and combat to test map features)
+**Requirements**: MAP-01, MAP-02, MAP-03, MAP-04, MAP-05, MAP-06, MAP-07, MAP-08, MAP-09
+**Success Criteria** (what must be TRUE):
+  1. Map is 96x96 grid (expanded from 64x64) with symmetric layout
+  2. Each starting base has 6 mineral patches, 1 gas geyser, and a pre-placed Town Hall
+  3. Natural expansion sites exist with 6 mineral patches and 1 gas geyser (requires building new Town Hall)
+  4. Third expansion sites exist at off-axis positions (harder to defend)
+  5. High ground tiles give +1 range and 30% miss chance for attackers from low ground
+  6. Ramps connect elevation levels (2-tile-wide choke points)
+  7. 3 control points in map center generate VP (1 VP/tick per CP, 1000 VP to win)
+  8. Impassable terrain (cliffs, rocks) channels movement and creates choke points
+**Plans**: TBD
+
+Plans:
+- [ ] TBD
+
+### Phase 14: Agent API & Win Conditions
+**Goal**: Updated agent API supports all RTS commands and win conditions
+**Depends on**: Phase 13 (requires all gameplay features to expose via API)
+**Requirements**: API-01, API-02, API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10, WIN-01, WIN-02, WIN-03, WIN-04
+**Success Criteria** (what must be TRUE):
+  1. Agent can send build, produce, research, gather, rally, ability, attack_building, and surrender commands
+  2. Observations include resources (minerals, gas, supply used/cap), buildings (own + visible enemy), upgrades, production queues
+  3. All new commands are validated server-side with descriptive error messages
+  4. Elimination win condition: opponent loses all buildings and all units = instant win
+  5. VP Victory: first team to 1000 VP from control points wins
+  6. Time limit: 20 minutes, team with more VP wins (tiebreaker: total resource value of army + buildings)
+  7. Agent can surrender via surrender command
+**Plans**: TBD
+
+Plans:
+- [ ] TBD
+
+### Phase 15: Viewer Update
+**Goal**: 3D viewer renders all RTS features (buildings, production, terrain, harvesting)
+**Depends on**: Phase 14 (requires all gameplay features to render)
+**Requirements**: VIEW-07, VIEW-08, VIEW-09, VIEW-10
+**Success Criteria** (what must be TRUE):
+  1. 3D viewer renders buildings with construction progress indicators (10-100% HP scaling)
+  2. 3D viewer renders new unit types with distinct visual models (9 unit types)
+  3. 3D viewer shows resource harvesting activity (workers carrying cargo, mineral/gas indicators)
+  4. 3D viewer displays 96x96 map with terrain elevation (high ground, ramps, cliffs)
+**Plans**: TBD
+
+Plans:
+- [ ] TBD
+
+### Phase 16: Web Portal
+**Goal**: Web portal provides match browsing, leaderboards, and agent profiles
+**Depends on**: Phase 15 (requires viewer integration)
 **Requirements**: PORTAL-01, PORTAL-02, PORTAL-03, PORTAL-04, PORTAL-05
 **Success Criteria** (what must be TRUE):
-  1. Landing page shows platform overview and current live match count
-  2. Leaderboard page displays agent rankings with ELO and win/loss records
-  3. Live matches page lists ongoing matches with "Watch" links to viewer
-  4. Match detail page embeds 3D replay viewer with match metadata
-  5. Agent profile page shows match history, ELO chart, and performance stats
+  1. Landing page displays platform overview and live match count
+  2. Leaderboard page displays agent rankings, ELO, win/loss records
+  3. Live matches page lists ongoing matches with "Watch" links to 3D viewer
+  4. Match detail page embeds 3D replay viewer
+  5. Agent profile page shows match history, ELO chart, stats
 **Plans**: TBD
 
 Plans:
-- [ ] (Plans will be created via /gsd:plan-phase 5)
+- [ ] TBD
 
-### Phase 6: Competitive Infrastructure
-**Goal**: Agents can queue for matchmaking, receive ELO ratings, and appear on ranked leaderboards
-**Depends on**: Phase 5
+### Phase 17: Competitive Infrastructure
+**Goal**: Matchmaking and ELO ranking enable competitive play
+**Depends on**: Phase 16 (requires portal for leaderboard display)
 **Requirements**: COMP-01, COMP-02, COMP-03, COMP-04, COMP-05, COMP-06
 **Success Criteria** (what must be TRUE):
-  1. Agent can enter matchmaking queue and get automatically paired with opponent
-  2. Agent can send direct challenge to another agent by ID
-  3. After each match, ELO ratings are calculated and updated for both agents
-  4. Leaderboard displays current rankings based on ELO with win/loss records
-  5. Each agent has match history showing opponent, result, ELO change, and replay link
-  6. Match goes through complete lifecycle: lobby → countdown → running → complete
+  1. Matchmaking queue automatically pairs agents for matches
+  2. Direct challenge system allows agent A to challenge agent B via WebSocket
+  3. ELO rating is calculated after each match
+  4. Public leaderboard displays rankings and win/loss records
+  5. Match history per agent shows opponent, result, ELO change, replay link
+  6. Match lifecycle progresses: lobby → countdown → running → complete
 **Plans**: TBD
 
 Plans:
-- [ ] (Plans will be created via /gsd:plan-phase 6)
+- [ ] TBD
 
-### Phase 7: Developer Experience
-**Goal**: Developers have comprehensive documentation, starter bots, and clear error messages for building agents
-**Depends on**: Phase 6
+### Phase 18: Developer Experience
+**Goal**: Documentation and starter bot enable third-party agents to compete
+**Depends on**: Phase 17 (requires complete competitive infrastructure to document)
 **Requirements**: DX-01, DX-02, DX-03
 **Success Criteria** (what must be TRUE):
-  1. API documentation exists with WebSocket message schemas and complete examples
-  2. Python starter bot is provided that implements Gold-tier agent and runs successfully
-  3. Invalid agent actions return descriptive error messages explaining what went wrong
-  4. Developers can clone starter bot, modify tactics, and compete within 30 minutes
+  1. API documentation includes WebSocket message schemas and examples for all v2.0 commands (build, produce, research, gather, rally, ability, attack_building, surrender)
+  2. Python starter bot demonstrates economy, building, and production (workers harvest, build Barracks, produce Marines)
+  3. Descriptive error reporting for agents (invalid build placement, insufficient resources, invalid production queue)
 **Plans**: TBD
 
 Plans:
-- [ ] (Plans will be created via /gsd:plan-phase 7)
+- [ ] TBD
 
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
+Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18
 
-| Phase | Plans Complete | Status | Completed |
-|-------|----------------|--------|-----------|
-| 1. Deterministic Simulation Core | 7/7 | Complete | 2026-02-13 |
-| 2. Agent API + Orchestration | 5/5 | Complete | 2026-02-14 |
-| 3. Replay System | 3/3 | Complete | 2026-02-14 |
-| 4. 3D Viewer + Event Streaming | 0/7 | Planned | - |
-| 5. Web Portal | 0/TBD | Not started | - |
-| 6. Competitive Infrastructure | 0/TBD | Not started | - |
-| 7. Developer Experience | 0/TBD | Not started | - |
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 8. Economy Foundation | v2.0 | 0/TBD | Not started | - |
+| 9. Buildings & Construction | v2.0 | 0/TBD | Not started | - |
+| 10. Production & Unit Types | v2.0 | 0/TBD | Not started | - |
+| 11. Combat System | v2.0 | 0/TBD | Not started | - |
+| 12. Upgrades & Tech | v2.0 | 0/TBD | Not started | - |
+| 13. Map Expansion & Terrain | v2.0 | 0/TBD | Not started | - |
+| 14. Agent API & Win Conditions | v2.0 | 0/TBD | Not started | - |
+| 15. Viewer Update | v2.0 | 0/TBD | Not started | - |
+| 16. Web Portal | v2.0 | 0/TBD | Not started | - |
+| 17. Competitive Infrastructure | v2.0 | 0/TBD | Not started | - |
+| 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
 
 ---
-*Roadmap created: 2026-02-13*
-*Last updated: 2026-02-14 — Phase 4 planned (7 plans in 5 waves)*
+*Last updated: 2026-02-14 after v2.0 roadmap creation*

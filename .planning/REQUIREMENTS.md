@@ -201,13 +201,125 @@ Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (To be filled by roadmapper) | | |
+| ECON-01 | Phase 8 | Pending |
+| ECON-02 | Phase 8 | Pending |
+| ECON-03 | Phase 8 | Pending |
+| ECON-04 | Phase 8 | Pending |
+| ECON-05 | Phase 8 | Pending |
+| ECON-06 | Phase 8 | Pending |
+| ECON-07 | Phase 8 | Pending |
+| BAL-01 | Phase 8 | Pending |
+| BAL-02 | Phase 8 | Pending |
+| BLDG-01 | Phase 9 | Pending |
+| BLDG-02 | Phase 9 | Pending |
+| BLDG-03 | Phase 9 | Pending |
+| BLDG-04 | Phase 9 | Pending |
+| BLDG-05 | Phase 9 | Pending |
+| BLDG-06 | Phase 9 | Pending |
+| BLDG-07 | Phase 9 | Pending |
+| BLDG-08 | Phase 9 | Pending |
+| BLDG-09 | Phase 9 | Pending |
+| BLDG-10 | Phase 9 | Pending |
+| PROD-01 | Phase 9 | Pending |
+| PROD-02 | Phase 9 | Pending |
+| PROD-03 | Phase 10 | Pending |
+| PROD-04 | Phase 10 | Pending |
+| PROD-05 | Phase 10 | Pending |
+| PROD-06 | Phase 10 | Pending |
+| PROD-07 | Phase 10 | Pending |
+| PROD-08 | Phase 10 | Pending |
+| UNIT-01 | Phase 10 | Pending |
+| UNIT-02 | Phase 10 | Pending |
+| UNIT-03 | Phase 10 | Pending |
+| UNIT-04 | Phase 10 | Pending |
+| UNIT-05 | Phase 10 | Pending |
+| UNIT-06 | Phase 10 | Pending |
+| UNIT-07 | Phase 10 | Pending |
+| UNIT-08 | Phase 10 | Pending |
+| UNIT-09 | Phase 10 | Pending |
+| UNIT-10 | Phase 10 | Pending |
+| UNIT-11 | Phase 10 | Pending |
+| CMBT-01 | Phase 11 | Pending |
+| CMBT-02 | Phase 11 | Pending |
+| CMBT-03 | Phase 11 | Pending |
+| CMBT-04 | Phase 11 | Pending |
+| CMBT-05 | Phase 11 | Pending |
+| CMBT-06 | Phase 11 | Pending |
+| CMBT-07 | Phase 11 | Pending |
+| CMBT-08 | Phase 11 | Pending |
+| ABIL-04 | Phase 11 | Pending |
+| ABIL-05 | Phase 11 | Pending |
+| ABIL-06 | Phase 11 | Pending |
+| ABIL-07 | Phase 11 | Pending |
+| UPGR-01 | Phase 12 | Pending |
+| UPGR-02 | Phase 12 | Pending |
+| UPGR-03 | Phase 12 | Pending |
+| UPGR-04 | Phase 12 | Pending |
+| UPGR-05 | Phase 12 | Pending |
+| UPGR-06 | Phase 12 | Pending |
+| ABIL-01 | Phase 12 | Pending |
+| ABIL-02 | Phase 12 | Pending |
+| ABIL-03 | Phase 12 | Pending |
+| MAP-01 | Phase 13 | Pending |
+| MAP-02 | Phase 13 | Pending |
+| MAP-03 | Phase 13 | Pending |
+| MAP-04 | Phase 13 | Pending |
+| MAP-05 | Phase 13 | Pending |
+| MAP-06 | Phase 13 | Pending |
+| MAP-07 | Phase 13 | Pending |
+| MAP-08 | Phase 13 | Pending |
+| MAP-09 | Phase 13 | Pending |
+| API-01 | Phase 14 | Pending |
+| API-02 | Phase 14 | Pending |
+| API-03 | Phase 14 | Pending |
+| API-04 | Phase 14 | Pending |
+| API-05 | Phase 14 | Pending |
+| API-06 | Phase 14 | Pending |
+| API-07 | Phase 14 | Pending |
+| API-08 | Phase 14 | Pending |
+| API-09 | Phase 14 | Pending |
+| API-10 | Phase 14 | Pending |
+| WIN-01 | Phase 14 | Pending |
+| WIN-02 | Phase 14 | Pending |
+| WIN-03 | Phase 14 | Pending |
+| WIN-04 | Phase 14 | Pending |
+| VIEW-07 | Phase 15 | Pending |
+| VIEW-08 | Phase 15 | Pending |
+| VIEW-09 | Phase 15 | Pending |
+| VIEW-10 | Phase 15 | Pending |
+| PORTAL-01 | Phase 16 | Pending |
+| PORTAL-02 | Phase 16 | Pending |
+| PORTAL-03 | Phase 16 | Pending |
+| PORTAL-04 | Phase 16 | Pending |
+| PORTAL-05 | Phase 16 | Pending |
+| COMP-01 | Phase 17 | Pending |
+| COMP-02 | Phase 17 | Pending |
+| COMP-03 | Phase 17 | Pending |
+| COMP-04 | Phase 17 | Pending |
+| COMP-05 | Phase 17 | Pending |
+| COMP-06 | Phase 17 | Pending |
+| DX-01 | Phase 18 | Pending |
+| DX-02 | Phase 18 | Pending |
+| DX-03 | Phase 18 | Pending |
 
 **Coverage:**
 - v2.0 requirements: 80 total
-- Mapped to phases: 0
-- Unmapped: 80
+- Mapped to phases: 80
+- Unmapped: 0
+
+**Coverage by phase:**
+- Phase 8: 9 requirements (ECON-01 to ECON-07, BAL-01, BAL-02)
+- Phase 9: 12 requirements (BLDG-01 to BLDG-10, PROD-01, PROD-02)
+- Phase 10: 17 requirements (PROD-03 to PROD-08, UNIT-01 to UNIT-11)
+- Phase 11: 12 requirements (CMBT-01 to CMBT-08, ABIL-04 to ABIL-07)
+- Phase 12: 9 requirements (UPGR-01 to UPGR-06, ABIL-01 to ABIL-03)
+- Phase 13: 9 requirements (MAP-01 to MAP-09)
+- Phase 14: 14 requirements (API-01 to API-10, WIN-01 to WIN-04)
+- Phase 15: 4 requirements (VIEW-07 to VIEW-10)
+- Phase 16: 5 requirements (PORTAL-01 to PORTAL-05)
+- Phase 17: 6 requirements (COMP-01 to COMP-06)
+- Phase 18: 3 requirements (DX-01 to DX-03)
 
 ---
 *Requirements defined: 2026-02-14*
-*Last updated: 2026-02-14 after initial definition*
+*Last updated: 2026-02-14 after v2.0 roadmap creation*

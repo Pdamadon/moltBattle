@@ -5,14 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-14)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Milestone v2.0 — RTS Expansion (defining requirements)
+**Current focus:** Phase 8 - Economy Foundation (v2.0 RTS Expansion)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-02-14 — Milestone v2.0 started
+Phase: 8 of 18 (Economy Foundation)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-02-14 — v2.0 roadmap created with 11 phases (8-18)
+
+Progress: [░░░░░░░░░░] 0% (of v2.0 milestone)
 
 ## Performance Metrics
 
@@ -30,7 +32,16 @@ Last activity: 2026-02-14 — Milestone v2.0 started
 | 03    | 3     | 17m    | 5.7m     |
 | 04    | 6     | 17m    | 2.8m     |
 
-*Updated after each plan completion*
+**v2.0 Velocity:**
+- Total plans completed: 0
+- Average duration: N/A
+- Total execution time: 0.0 hours
+
+**Recent Trend:**
+- v2.0 just started
+- Trend: Will establish after first few plans
+
+*Will update after each plan completion*
 
 ## Accumulated Context
 
@@ -58,15 +69,22 @@ Key architectural decisions from v1.0 that carry forward:
 
 ### Blockers/Concerns
 
-**None**
+**Phase 8 readiness:**
+- Research recommends early performance budgeting (pathfinding on 96x96 with dynamic obstacles)
+- Balance DOA risk: rush timing must be playtested before building all features
+- Replay format versioning (v2.0 incompatible with v1.0) must be addressed in Phase 8
+
+**Phase 9 readiness:**
+- Building placement validation requires pathfinding integration (buildings as dynamic obstacles)
+- Production queue non-determinism mitigation (sort by building ID before processing)
 
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Milestone v2.0 initialization
+Stopped at: v2.0 roadmap created, ready to plan Phase 8
 Resume file: None
-Next up: Define v2.0 requirements
+Next up: /gsd:plan-phase 8
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Milestone v2.0 started*
+*Last updated: 2026-02-14 — v2.0 roadmap created*
