@@ -59,10 +59,13 @@ The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full r
   4. Gas geysers require Refinery building before workers can harvest gas
   5. Match starts with 100 minerals, 0 gas, 6 workers, and 1 Town Hall per team
   6. All unit stats, building costs, and damage multipliers exist in a central balance config file (data-driven, not hardcoded)
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] TBD
+- [ ] 08-01-PLAN.md — Balance config system (RON file + BalanceConfig resource)
+- [ ] 08-02-PLAN.md — Economy components and resources (Worker, MineralPatch, GasGeyser, TownHall, TeamResources)
+- [ ] 08-03-PLAN.md — Worker AI systems (harvest loop, depletion, reassignment)
+- [ ] 08-04-PLAN.md — Match setup integration (spawn economy entities, wire systems into schedule)
 
 ### Phase 9: Buildings & Construction
 **Goal**: Agents can construct buildings to unlock production and tech progression
@@ -234,7 +237,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 8. Economy Foundation | v2.0 | 0/TBD | Not started | - |
+| 8. Economy Foundation | v2.0 | 0/4 | Planned | - |
 | 9. Buildings & Construction | v2.0 | 0/TBD | Not started | - |
 | 10. Production & Unit Types | v2.0 | 0/TBD | Not started | - |
 | 11. Combat System | v2.0 | 0/TBD | Not started | - |
