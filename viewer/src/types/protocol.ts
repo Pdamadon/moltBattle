@@ -41,6 +41,7 @@ export interface ObserveMessage {
   tick: number;
   units: UnitSnapshot[];
   control_points: ControlPointSnapshot[];
+  resource_nodes: ResourceNodeSnapshot[];
   vp: [number, number];
   energy: number;
   events: EventSnapshot[];
@@ -92,6 +93,16 @@ export interface ControlPointSnapshot {
   y: number;
   owner: number | null;
   capture_progress: [number, number];
+}
+
+// Resource node state
+export interface ResourceNodeSnapshot {
+  id: number;
+  x: number;
+  y: number;
+  active: boolean;
+  respawn_ticks_remaining: number;
+  channeling_team: number | null;
 }
 
 // Simplified event for agents (LOD1 filtered)
