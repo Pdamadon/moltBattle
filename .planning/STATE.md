@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 9 of 18 (Buildings & Construction)
-Plan: 2 of 4 complete
+Plan: 3 of 4 complete
 Status: In progress
-Last activity: 2026-02-14 — Completed 09-02-PLAN.md
+Last activity: 2026-02-14 — Completed 09-03-PLAN.md
 
 Progress: [█░░░░░░░░░] 9% (of v2.0 milestone — 1/11 phases)
 
@@ -33,22 +33,22 @@ Progress: [█░░░░░░░░░] 9% (of v2.0 milestone — 1/11 phases
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 6
-- Average duration: 4.0 min
-- Total execution time: 0.40 hours
+- Total plans completed: 7
+- Average duration: 4.1 min
+- Total execution time: 0.48 hours
 
 **By Phase (v2.0):**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
 | 08    | 4     | 16m    | 4.0m     |
-| 09    | 2     | 8m     | 4.0m     |
+| 09    | 3     | 13m    | 4.3m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 09-02: 2min, 3min, 5.5min, 5min, 2min, 6min
+- Plans 08-01 to 09-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min
 - Trend: Consistent fast execution (2-6min per plan)
-- Phase 8 complete, Phase 9 in progress (2 of 4 plans complete)
+- Phase 8 complete, Phase 9 in progress (3 of 4 plans complete)
 
 *Will update after each plan completion*
 
@@ -95,6 +95,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 09-02 | Prerequisite validation uses ECS query | Checks for any completed building of required type on team, doesn't disable on destruction |
 | 09-02 | GameMap width/height made public | Enables bounds checking in validation without getter methods |
 | 09-02 | spend_minerals/spend_gas return bool | True if successful, no mutation if insufficient - prevents partial deductions |
+| 09-03 | Building vision_radius stored in component | Avoids BalanceConfig lookups in hot-path fog_system (runs every tick) |
+| 09-03 | Under-construction buildings provide reduced vision (radius 2) | Construction site awareness without full type-based vision |
+| 09-03 | HP scaling uses i64 intermediate | Prevents fixed-point overflow during construction progress updates |
+| 09-03 | Building vision from CENTER position | (position + footprint/2) for symmetric vision around buildings |
 
 ### Pending Todos
 
@@ -124,10 +128,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Completed 09-02-PLAN.md
+Stopped at: Completed 09-03-PLAN.md
 Resume file: None
-Next up: Continue Phase 9 plans (09-03 or 09-04)
+Next up: Continue Phase 9 plan 09-04 (Build Action Handlers)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Completed 09-02-PLAN.md (Build Actions & Placement Validation)*
+*Last updated: 2026-02-14 — Completed 09-03-PLAN.md (Construction & Building Systems)*
