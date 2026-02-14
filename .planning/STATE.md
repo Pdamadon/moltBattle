@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 8 of 18 (Economy Foundation)
-Plan: 1 of 4 in current phase
+Plan: 2 of 4 in current phase
 Status: In progress
-Last activity: 2026-02-14 — Completed 08-01-PLAN.md (Balance Configuration Foundation)
+Last activity: 2026-02-14 — Completed 08-02-PLAN.md (Economy Resources)
 
-Progress: [█░░░░░░░░░] 25% (of Phase 8)
+Progress: [██░░░░░░░░] 50% (of Phase 8)
 
 ## Performance Metrics
 
@@ -33,20 +33,20 @@ Progress: [█░░░░░░░░░] 25% (of Phase 8)
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 1
-- Average duration: 2.0 min
-- Total execution time: 0.03 hours
+- Total plans completed: 2
+- Average duration: 2.5 min
+- Total execution time: 0.08 hours
 
 **By Phase (v2.0):**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
-| 08    | 1     | 2m     | 2.0m     |
+| 08    | 2     | 5m     | 2.5m     |
 
 **Recent Trend:**
 - v2.0 execution started
-- First plan: 2min (very efficient)
-- Trend: Will establish after first few plans
+- Plans 08-01 to 08-02: 2min, 3min
+- Trend: Consistent fast execution (2-3min per plan)
 
 *Will update after each plan completion*
 
@@ -72,6 +72,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 08-01 | IndexMap for unit/building configs | Deterministic iteration order for replay consistency |
 | 08-01 | Movement speed as thousandths (u32) | Integer precision without floats |
 | 08-01 | Separate WorkerBalanceConfig from UnitBalanceConfig | Different stat structures (harvest vs combat) |
+| 08-02 | Worker dual identity (UnitType + marker Component) | Enables efficient ECS queries while maintaining type identity |
+| 08-02 | HarvestState uses Entity references for targets | Flexible targeting validated at runtime (Bevy pattern) |
+| 08-02 | TeamResources uses I16F16 for minerals/gas | Deterministic arithmetic across platforms |
+| 08-02 | MineralPatch.harvest() returns actual amount | Handles partial depletion gracefully |
 
 ### Pending Todos
 
@@ -91,10 +95,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Completed 08-01-PLAN.md
+Stopped at: Completed 08-02-PLAN.md
 Resume file: None
-Next up: Execute 08-02-PLAN.md (Economy Resources)
+Next up: Execute 08-03-PLAN.md (Map Initialization)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Completed 08-01 (Balance Configuration Foundation)*
+*Last updated: 2026-02-14 — Completed 08-02 (Economy Resources)*
