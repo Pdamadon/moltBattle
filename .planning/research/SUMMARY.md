@@ -1,331 +1,252 @@
 # Project Research Summary
 
-**Project:** MoltBots Battleground
-**Domain:** Competitive AI-vs-AI Arena Platform (RTS game with agent API)
-**Researched:** 2026-02-13
-**Confidence:** MEDIUM
+**Project:** MoltBots Battleground v2.0 RTS Expansion
+**Domain:** AI-first RTS game expansion (economy, buildings, production)
+**Researched:** 2026-02-14
+**Confidence:** HIGH
 
 ## Executive Summary
 
-MoltBots Battleground is a competitive AI arena platform where autonomous agents compete in 5v5 tactical RTS combat. Research shows this domain is well-established (Battlecode, Halite, CodinGame, SC2 AI Arena) with known patterns and pitfalls. The critical insight: **deterministic simulation is non-negotiable** — any non-determinism breaks replay verification, competitive integrity, and debugging capabilities. The recommended architecture separates a deterministic Rust simulation core from I/O-heavy orchestration (agent communication, event streaming, matchmaking).
+MoltBots v2.0 adds full RTS economy and production mechanics to an existing tactical battleground with proven deterministic simulation. Research confirms the existing stack (bevy_ecs 0.18, fixed-point math, pathfinding 4.14) is sufficient with targeted additions: cordic for splash damage trigonometry, hierarchical_pathfinding for 96x96 dynamic obstacles, and data-driven balance configuration. The expansion builds on a solid foundation but introduces three critical integration risks.
 
-The recommended stack centers on **Rust + ECS (bevy_ecs)** for simulation performance and determinism, **Three.js + React** for a modern 3D web viewer, and **MessagePack over WebSocket** for efficient agent communication at 10Hz tick rate. The unique differentiator for MoltBots is a two-tier league system (Bronze = high-level intent API, Gold = micro-control API) that balances accessibility with competitive depth. Local-first deployment and 3D visualization set it apart from existing platforms.
+The recommended approach follows StarCraft 2 and Age of Empires patterns: worker auto-harvest, mineral saturation model (2 workers/patch optimal), finite minerals forcing expansion, and hard damage-type counters (150% multipliers) creating clear scouting rewards. Buildings scale from 10% to 100% HP during construction (attackable mid-build), production queues cap at depth 5 (not infinite), and supply caps at 100 to prevent snowballing. This AI-friendly design emphasizes discrete decision points over continuous micro, with qualitative upgrades (Stim Pack unlocks new behavior) over invisible percentage bonuses.
 
-The highest risks are determinism failures (HashMap iteration, floating-point math), agent timeout handling causing desyncs, and information leaks through fog-of-war. These must be addressed architecturally in Phase 1 — retrofit costs are prohibitive. The roadmap should prioritize core simulation determinism before any networking, then build outward to agent API, replay system, and visualization.
+The three critical failure modes are pathfinding performance cliff (96x96 with dynamic buildings can blow 10Hz tick budget), production queue non-deterministic ordering (supply cap edge cases cause desync), and balance dead-on-arrival (if rush timing is too fast, economy never matters). All three are preventable through early budget testing with realistic scale (100 units, 30 buildings, 96x96 map) and deterministic command processing (sort by building ID before resolving production). Rush timing must be playtested before building all features to ensure expand/tech/rush strategies are all viable.
 
 ## Key Findings
 
 ### Recommended Stack
 
-The stack is designed around determinism guarantees and real-time agent communication. **Rust** provides control needed for deterministic simulation, while **bevy_ecs** offers parallel scheduling and archetype-based storage without pulling in the full Bevy game engine. The web viewer uses **React Three Fiber** for declarative 3D rendering, enabling clean component models for game state synchronization.
+The existing stack requires only two additions plus optional optimization. **Core decision: no major rewrites needed.** bevy_ecs 0.18 handles 390 entities (200 units + 40 buildings + 150 resources) well below its 10,000+ entity capacity. Fixed-point math (I20F12 positions, I16F16 combat) maintains determinism. Pathfinding 4.14 stays for single-unit paths, supplemented by hierarchical_pathfinding 0.5 for long-range navigation on 96x96 maps with dynamic building obstacles.
 
-**Core technologies:**
-- **bevy_ecs**: Entity-Component-System for game simulation — archetype-based storage, parallel scheduling, mature ecosystem without bloat of full engine
-- **Rust (tokio + axum)**: Async runtime and web framework for orchestration — industry standard for WebSocket servers and concurrent match execution
-- **Three.js + React Three Fiber**: WebGL 3D rendering with React integration — standard for web game visualization, excellent TypeScript support
-- **MessagePack (rmp-serde)**: Binary wire format for agent API — 4-10x smaller than JSON, critical for 10Hz tick rate bandwidth
-- **SQLite (rusqlite)**: Embedded database for match history and ELO — no separate DB server, sufficient for local deployment v1
-- **ChaCha8 RNG (rand_chacha)**: Deterministic seeded randomness — critical for replay system verification
+**Required additions:**
+- **cordic 0.1.5**: Fixed-point trigonometry for splash damage (Firebat cone attack, Tank siege AoE). Integrates directly with fixed crate's I20F12/I16F16 types. Deterministic CORDIC algorithm provides sin, cos, atan2 needed for angle calculations.
+- **hierarchical_pathfinding 0.5**: Handles 96x96 grid with dynamic obstacles (buildings placed/destroyed). Uses chunk-based caching with tiles_changed() API for efficient updates when buildings modify the grid. 10-50x speedup vs naive A* on large maps.
 
-**Critical version considerations:** Research is based on training data through January 2025. All version numbers (bevy_ecs 0.15+, axum 0.7+, Three.js r170+) require verification before implementation.
+**Optional optimization (defer until profiling shows need):**
+- **bevy_spatial 0.10**: Spatial indexing for proximity queries (splash damage, harvesting). Not needed at 200 units (spatial trees shine at 1000+ entities). Add only if splash damage queries exceed 5% of tick budget.
+
+**Critical version requirements:** Exact version pinning (bevy_ecs =0.18.0, fixed =1.30.0) preserves determinism. New additions use caret versions initially, lock after determinism validated.
 
 ### Expected Features
 
-AI arena platforms have well-established feature expectations. Users expect deterministic replays, ELO ranking, automated matchmaking, and clear API documentation as table stakes. Missing any of these makes the platform feel incomplete.
+Research identified 29 table stakes features (users expect from RTS economy systems), 9 differentiators (what sets MoltBots apart), and 13 anti-features (explicitly avoid). The expansion builds a complete RTS loop: gather resources, build structures, produce units, research upgrades, expand to new bases.
 
 **Must have (table stakes):**
-- Bot submission system — file upload with version tracking
-- Automated matchmaking — queue system with fair pairing
-- ELO/TrueSkill ranking — visible skill progression
-- Replay system — game state serialization with playback
-- Replay viewer — 2D/3D visualization with timeline controls
-- Local testing environment — debug before submission
-- Multi-language support — Python, Java, C++, JavaScript minimum
-- Match determinism — same inputs produce same outputs
-- Timeout enforcement — prevent infinite loops, ensure fairness
-- Error reporting — runtime errors, crashes, timeout notifications
+- Worker auto-harvest (move to mineral, harvest when adjacent, auto-return when full)
+- Mineral saturation model (2 workers/patch optimal, 3 workers saturated per SC2 standard)
+- Gas geyser + Refinery (two-resource economy: minerals common, gas advanced)
+- Production queue depth 5 (enough for planning cycles, not infinite spam)
+- Supply cap 100 (strategic army size limit, forces economy vs army choice)
+- Building placement validation (server-side footprint checks, no overlap)
+- Construction channeling (worker builds over time, building scales 10-100% HP)
+- Tech prerequisites (Barracks → Armory → Tech Lab linear progression)
+- Flat armor reduction (armor subtracts from damage post-multipliers, min damage 1)
+- 3-level upgrades (Weapons +1/+2/+3, Armor +1/+2/+3)
+- Cancel with 75% refund (allows strategic pivoting)
+- Rally points (produced units auto-move to set location)
 
-**Should have (competitive differentiators):**
-- Live spectating — watch matches in real-time (not replay-only)
-- Two-tier league system — Bronze (intent API) vs Gold (micro-control) for accessibility + depth
-- 3D WebGL viewer — modern visualization vs 2D platforms
-- Fog-of-war visualization — per-team perspective toggle
-- Squad-based RTS mechanics — 5-unit tactical combat (not chess/gridworld/swarm)
-- Local-first deployment — no cloud dependency for v1, appeals to researchers
-- Deterministic Rust engine — performance + reproducibility guarantee for credibility
+**Should have (differentiators):**
+- Finite minerals (1500 per patch, forces expansion for map control tension)
+- Hard counters via damage types (Fire vs Light = 150%, Concussive vs Armored = 150%)
+- High ground advantage (+1 range, 30% miss chance attacking uphill)
+- Qualitative ability upgrades (Stim Pack changes unit function, not just +5% stats)
+- Splash damage with friendly fire (Tank siege mode hits allies, positioning matters)
+- Supply destruction (losing Supply Depots reduces cap, forces unit death if over-cap)
+- Watchtowers (cheap static vision, AI-friendly scouting alternative)
 
 **Defer (v2+):**
-- Tournament bracket mode — manual brackets sufficient for v1 events
-- Custom match challenges — 1v1 rivalries (social feature)
-- Cloud-hosted bot execution — local deployment for v1
-- Multiple maps — single balanced map prevents fragmentation
-- Achievement system — focus on ELO progression
-- In-game chat — use Discord/external community
+- Air units (adds third dimension, doubles AI threat assessment complexity)
+- Unit veterancy/leveling (snowball mechanic, state complexity)
+- Resource trading/markets (AI must predict exchange rates)
+
+**Anti-features (explicitly avoid):**
+- Auto-reseed mechanics (AoE2 farms create hidden resource drain)
+- Percentage-based upgrades (hard for AI to reason about ROI)
+- Micro-dependent abilities (frame-perfect timing not AI-friendly)
+- Over-complex counter systems (WC3's 7x6 armor/attack table too overwhelming)
 
 ### Architecture Approach
 
-The architecture is built around **event sourcing with deterministic replay** as the central pattern. The simulation engine is completely isolated from I/O concerns (no network, no file I/O during ticks), ensuring determinism regardless of external conditions. A three-tier architecture separates concerns: deterministic simulation core, I/O-heavy orchestration layer, and presentation layer.
+The RTS expansion integrates into bevy_ecs architecture through component mirroring (Building mirrors Unit structure), explicit system ordering (17 systems with .after() chains maintain determinism), and dynamic obstacle tracking (GameMap.buildings Vec updated on placement/destruction). The existing 64x64 map expands to 96x96 with terrain types (Passable, Impassable, HighGround) and elevation grid for high ground mechanics.
 
 **Major components:**
+1. **Worker economy system** (harvest_system, return_cargo_system, mineral_depletion_system): Workers query MineralPatch/GasGeyser entities, harvest when adjacent, auto-return to Town Hall, deposit to TeamResources. State machine: Idle → MovingToResource → Harvesting → ReturningCargo → repeat.
 
-1. **Simulation Engine (Rust, single-threaded)** — Pure function `(state, actions, seed) → (new_state, events)` with no I/O during ticks. Uses seeded RNG, deterministic collections (BTreeMap/IndexMap, not HashMap), fixed-point math (not floating-point). Critical: This must be I/O-free from day 1.
+2. **Building construction system** (build_system, UnderConstruction component): Buildings exist immediately on placement with UnderConstruction component. HP scales 10% to 100% over build time (attackable during construction). Worker entity referenced in UnderConstruction, freed on completion/cancel. GameMap.place_building() marks footprint cells as occupied for pathfinding.
 
-2. **Match Orchestrator (Node.js or Rust + Tokio)** — Handles match lifecycle, tick loop timing (10Hz), parallel agent communication with timeouts, replay writing, and event bus distribution. Collects agent actions asynchronously, then calls simulation synchronously. Timeout handling occurs here (NOOP insertion), never in simulation.
+3. **Production system** (produce_system, ProductionQueue component): Per-building production queue (VecDeque for deterministic ordering), max depth 5. Units spawn adjacent to building when complete, auto-rally if set. Supply checked BEFORE starting production (blocks if insufficient, resumes when freed). Deterministic processing: sort buildings by ID before iterating.
 
-3. **Event System with LOD filtering** — Event bus with three levels of detail: LOD0 (all events for replays), LOD1 (key events for viewers), LOD2 (summary only for match history). Enables bandwidth optimization for spectators while maintaining full replay fidelity.
+4. **Upgrade system** (research_system, TeamUpgrades resource): ResearchInProgress component on buildings tracks active research. Completion applies to TeamUpgrades resource (global per team). Combat system queries TeamUpgrades to apply damage/armor bonuses. Queue depth 1 per building (forces prioritization).
 
-4. **Agent API Layer** — Bronze tier (high-level intents: "attack zone A") vs Gold tier (per-unit commands). Agents receive fog-of-war filtered observations via WebSocket, respond with actions within 50ms timeout. MessagePack serialization for efficiency.
+5. **Dynamic pathfinding** (path_invalidation_system + hierarchical_pathfinding): GameMap.buildings Vec tracks occupied cells. When building placed, path_invalidation_system recalculates MovementTarget paths crossing new footprint. hierarchical_pathfinding handles 96x96 with chunk-based caching (tiles_changed() API updates affected chunks only).
 
-5. **Replay System** — Action-based event log with periodic snapshots (every 1000 ticks) enabling fast seeking. Includes simulation version, seed, and config for verification. JSON format with zstd compression for 70-80% size reduction while maintaining human readability.
+**System ordering (17 systems):** fog_system → harvest_system → return_cargo_system → mineral_depletion_system → build_system → produce_system → research_system → supply_system → path_invalidation_system → movement_system → combat_system → death_system → capture_system → vp_generation_system → buff_tick_system → cooldown_tick_system → win_check_system. Explicit .after() chains ensure deterministic execution (no scheduling ambiguities).
 
-6. **Web Viewer (Three.js + React)** — Event processor translates game events to 3D scene updates. Interpolates between 10Hz ticks for smooth 60fps rendering. Supports both live mode (WebSocket) and replay mode (event log playback).
+**Protocol expansion:** 7 new ClientMessage variants (Build, Produce, Research, Gather, Rally, AttackBuilding, CancelConstruction). Observe format adds resources (minerals/gas/supply), buildings (own + enemy in vision), mineral_patches, gas_geysers, upgrades. Own buildings always visible, enemy buildings show limited info (type, HP, "busy" status, no queue details).
 
-7. **Matchmaking (simple queue for v1)** — First-two-in-queue pairing initially, ELO-based pairing in Phase 2. Post-match ELO calculation and leaderboard updates.
+**Data-driven balance:** BalanceConfig resource loaded from RON file at startup. Contains UnitBalanceData (HP, damage, armor, costs, build times), BuildingBalanceData (HP, footprint, supply provided), DamageMultiplierTable (5 damage types × 3 armor classes = 15 cells). Enables balance iteration without recompilation.
 
 ### Critical Pitfalls
 
-Research identified seven critical pitfalls that must be addressed architecturally in Phase 1. Retrofit costs range from HIGH to CRITICAL (impossible to recover).
+Research identified 20 pitfalls (8 critical, 7 moderate, 5 minor) specific to adding RTS mechanics to existing deterministic simulation. Top 5 require Phase 0-1 mitigation or face expensive rewrites.
 
-1. **Non-deterministic HashMap iteration** — Rust's HashMap uses randomized hashing. Solution: Ban HashMap/HashSet in simulation code entirely, use BTreeMap/IndexMap. Add CI test running simulation 100 times with same seed. Recovery cost: HIGH.
+1. **Pathfinding performance cliff** (Phase 1, HIGH recovery cost): A* works on 64x64 with 10 units but 96x96 + 100 units + 30 building obstacles can blow 10Hz tick budget. Prevention: Budget pathfinding at 50ms (half tick budget), test with realistic scale (100 units all pathfinding), use hierarchical_pathfinding with chunk caching, spatial partitioning for obstacle queries. Cap pathfinding work at 20 requests/tick, defer rest to next tick. Measure early or face algorithmic rewrite.
 
-2. **Floating-point non-determinism** — IEEE 754 doesn't guarantee cross-platform determinism (x86 vs ARM, different optimizations). Solution: Use fixed-point arithmetic for all gameplay logic (positions, velocities, damage). Reserve floats for display only. Recovery cost: CRITICAL (requires rewriting entire math layer, re-balancing game).
+2. **Production queue non-deterministic ordering** (Phase 2, MEDIUM recovery cost): Multiple buildings complete production same tick at supply cap edge case. Which spawns first depends on ECS query order (non-deterministic). Replays desync. Prevention: Sort buildings by ID before processing production. Use BTreeMap (not HashMap) for deterministic iteration. Test supply cap edge cases explicitly (Barracks ID=0 and Armory ID=1 both complete at 49/50 supply → lower ID wins).
 
-3. **Agent timeout handling causes desync** — Measuring wall-clock time for timeouts breaks replay. In live game, agent times out and forfeits; in replay (no network delay), agent doesn't timeout. Solution: Timeout detection happens outside simulation. Orchestrator waits with real timeout, inserts NOOP action if timeout occurs. Simulation never knows about timing. Recovery cost: HIGH.
+3. **Building placement validation order breaks determinism** (Phase 2, MEDIUM recovery cost): Two agents build overlapping buildings same tick. Validation order depends on network timing (non-deterministic). Prevention: Buffer all commands for tick, sort by (team_id, agent_id), validate in deterministic order. Separate command collection (non-deterministic external) from simulation (deterministic internal). Matches existing v1.0 architecture.
 
-4. **Spectator synchronization leaks hidden information** — Full state refresh after network hiccup may leak fog-of-war if serialization path differs from incremental updates. Solution: Single serialization path with type-safe visibility filtering. Create `VisibleGameState` type that can't contain hidden info. Recovery cost: MEDIUM.
+4. **Balance dead-on-arrival** (Phase 1-2, MEDIUM recovery cost): Rush timing too fast (6-Marine rush at 90s, defender has 4 workers and no army). Games end before economy/tech matter, strategic depth collapses. Prevention: Playtest rush scenarios BEFORE implementing all features. Test "6-Marine rush vs naked expand" balance. Reference SC2 timings (rush at 3:00, defender has 12 workers + 4 Marines). Adjust build times, starting resources, map size. Iterative balance testing weekly. Don't launch until rush/expand/tech all viable.
 
-5. **Replay version incompatibility** — Game logic changes break old replays. Solution: Version every replay with simulation version (git commit hash or semantic version). Keep old simulation versions available (feature flags or Docker containers). Lock simulation version during competitive seasons. Recovery cost: CRITICAL (impossible to recover lost historical matches).
-
-6. **Agent API DoS attacks** — Malicious agent sends massive payload or triggers expensive computation. Solution: Validate input size before parsing (1KB max), rate limiting (10 actions/sec), resource limits (100MB memory, 100ms CPU per turn), schema validation. Recovery cost: MEDIUM.
-
-7. **ECS borrow checker hell** — Iterating units while modifying other units violates Rust borrow checker. Solution: Use command buffer pattern (bevy_ecs has `Commands` built-in). Collect mutations during iteration, apply afterward. Prototype early to validate approach. Recovery cost: HIGH (requires architectural rethink).
+5. **Replay v2.0 incompatible with v1.0 format** (Phase 0, CRITICAL recovery cost): v2.0 adds new action types (Build, Produce, Research) unknown to v1.0 engine. Old replays can't be played in v2.0, new replays can't be played in v1.0. Prevention: Version replay format explicitly (format_version: 2, sim_version: (2,0,0)). Keep v1.0 sim code available via feature flag. Provide migration tool. Test replay compatibility in CI. Must decide before implementing RTS features (can't recover v1.0 replays after format changed).
 
 ## Implications for Roadmap
 
-Based on research dependencies and pitfall severity, the roadmap should follow this phasing:
+Based on architecture dependencies and pitfall analysis, recommend 4-phase structure with MVP at Phase 2, full feature set at Phase 4.
 
-### Phase 1: Deterministic Simulation Core
-**Rationale:** Everything depends on this. Determinism must be correct from day 1 — retrofitting is prohibitively expensive. Critical pitfalls (HashMap, floating-point, ECS borrow checker) must be addressed architecturally before any other work.
+### Phase 1: Economy Foundation
+**Rationale:** Economy is prerequisite for all RTS features. Without resources, can't build buildings or produce units. Worker auto-harvest and mineral saturation create the core economic loop agents must manage.
 
-**Delivers:** Rust library with `simulation.tick(actions) → events` API, world state representation, basic unit movement, seeded RNG, combat system, event emission (LOD0 initially).
+**Delivers:** Workers harvest minerals/gas, Town Hall resource drop-off, mineral patches (finite 1500), gas geysers + Refinery, supply cap system (100 max), TeamResources tracking.
 
-**Addresses:**
-- Must-have: Match determinism, core game mechanics
-- Architecture: I/O-free simulation engine established
+**Addresses (from FEATURES.md):**
+- Worker auto-harvest (table stakes)
+- Mineral saturation model (table stakes)
+- Gas geyser + Refinery (table stakes)
+- Supply cap system (table stakes)
+- Finite minerals forcing expansion (differentiator)
 
-**Avoids:**
-- Pitfall 1: HashMap non-determinism (use BTreeMap/IndexMap from start)
-- Pitfall 2: Floating-point issues (fixed-point math architecture decision)
-- Pitfall 7: ECS borrow checker (validate command buffer pattern early)
+**Avoids (from PITFALLS.md):**
+- Balance DOA: Test rush timing after economy MVP (can workers reach saturation in reasonable time?)
+- Resource counter overflow: Use u32 for minerals/gas (not u16)
 
-**Testing:** Determinism test running same seed 100 times, asserting identical final state. This test must pass before moving to Phase 2.
+**Research flag:** Standard RTS patterns (SC2 worker harvesting well-documented), skip research-phase.
 
-**Research needs:** STANDARD PATTERNS — ECS with Rust, deterministic simulation is well-documented. Skip `/gsd:research-phase`.
+### Phase 2: Buildings & Production (MVP)
+**Rationale:** Buildings convert economy into army. This completes the core RTS loop: gather → build → produce → attack. MVP milestone when Barracks can produce Marines.
 
----
+**Delivers:** Building placement validation, construction channeling (10-100% HP scaling), Barracks/Town Hall/Supply Depot buildings, production queue (depth 5), rally points, Marine/Marauder units.
 
-### Phase 2: Agent API + Orchestration
-**Rationale:** Validates simulation API works with external agents. Establishes orchestration patterns (tick loop, timeout handling, action collection) that rest of system depends on.
+**Implements (from ARCHITECTURE.md):**
+- Building component structure (mirrors Unit)
+- ProductionQueue component (per-building state)
+- produce_system with deterministic ordering
+- GameMap.place_building() dynamic obstacles
+- path_invalidation_system
 
-**Delivers:** Match orchestrator with lifecycle management, 10Hz tick loop, agent HTTP/WebSocket API, simple random bot (test agent), replay writer (basic event log to file).
+**Avoids (from PITFALLS.md):**
+- Production queue non-determinism: Sort buildings by ID before processing
+- Building placement order: Buffer commands, sort by (team_id, agent_id)
+- Pathfinding performance: Budget test with 30 buildings + 100 units
 
-**Addresses:**
-- Must-have: Bot submission, local testing environment, timeout enforcement
-- Stack: Tokio + axum for async I/O, MessagePack wire format
-- Architecture: Separate orchestration from simulation
+**Research flag:** Needs deeper research on building placement edge cases (overlapping footprints, blocking paths).
 
-**Avoids:**
-- Pitfall 3: Timeout desync (orchestrator handles timeout, inserts NOOP, simulation never sees wall-clock)
-- Pitfall 6: Agent DoS (input validation, size limits, rate limiting from start)
+### Phase 3: Combat Depth & Map Expansion
+**Rationale:** Counter-system creates composition strategy. Larger map enables expansion gameplay. High ground adds positional tactics.
 
-**Testing:** Run match with random bot, verify replay file generated. Timeout test: force agent to stall, verify NOOP inserted and match continues.
+**Delivers:** Armor types (Light/Armored/Structure), damage types (Normal/Concussive/Explosive/Fire/Piercing), damage multiplier table (15 cells), flat armor reduction, 96x96 map, terrain elevation, high ground advantage (+1 range, 30% miss), all 9 unit types (Marine, Marauder, Tank, Firebat, Disruptor, Sniper, Scout, Worker, plus existing units).
 
-**Research needs:** STANDARD PATTERNS — HTTP API design is well-understood. Skip `/gsd:research-phase`.
+**Uses (from STACK.md):**
+- cordic 0.1.5 for splash damage angle calculations (Firebat cone)
+- hierarchical_pathfinding 0.5 for 96x96 navigation
+- BalanceConfig RON file for damage multipliers
 
----
+**Avoids (from PITFALLS.md):**
+- Map expansion memory blowout: Use reference-counted fog cells, incremental updates
+- High ground vision through cliffs: Add line-of-sight raycasting
 
-### Phase 3: Replay System + Verification
-**Rationale:** Enables testing and debugging of complex scenarios. Replay verification proves determinism works. Required before competitive features (ELO, leaderboards) are meaningful.
+**Research flag:** Needs research on splash damage geometry (cone AoE calculations) and elevation-based vision.
 
-**Delivers:** Replay file format (event log with metadata), verification protocol (re-run simulation, compare events), snapshot optimization (periodic state dumps for fast seeking).
+### Phase 4: Upgrades & Advanced Features
+**Rationale:** Upgrades add strategic progression. Advanced buildings (Armory, Tech Lab) unlock tech paths. Abilities differentiate unit usage.
 
-**Addresses:**
-- Must-have: Replay system as table stakes feature
-- Architecture: Event sourcing pattern implementation
+**Delivers:** Armory/Tech Lab buildings, upgrade research system, TeamUpgrades resource, 10 upgrades (Weapons 1/2/3, Armor 1/2/3, Stim, Siege Mode, Cloak, Enhanced Optics), Turret/Watchtower buildings, splash damage (Tank siege, Firebat cone), friendly fire.
 
-**Avoids:**
-- Pitfall 5: Version incompatibility (include sim version in replay from start)
-- Pitfall 9: Storage bloat (action-based replay + zstd compression)
+**Implements (from ARCHITECTURE.md):**
+- ResearchInProgress component
+- research_system with queue depth 1
+- Ability unlock system (Stim Pack changes attack behavior)
 
-**Testing:** Save replay, verify determinism by re-running. Cross-platform test: replay on different OS/CPU should produce identical results.
+**Avoids (from PITFALLS.md):**
+- Agent API complexity explosion: Group related commands (tiered API: Bronze 4 commands, Silver 7, Gold 13)
+- Observer message blowout: Delta compression, binary serialization
+- Upgrade research during building destruction: 50% refund on invested resources
 
-**Research needs:** STANDARD PATTERNS — Event sourcing for replays is established. Skip `/gsd:research-phase`.
-
----
-
-### Phase 4: 3D Viewer + Event Streaming
-**Rationale:** Visual feedback loop accelerates development. Enables spectating and replay playback. Three.js integration is complex enough to warrant dedicated phase.
-
-**Delivers:** Event bus with LOD filtering, WebSocket server for streaming, Three.js viewer (basic 3D rendering), event processor (translate events to 3D scene updates), live spectating and replay mode.
-
-**Addresses:**
-- Must-have: Replay viewer (table stakes)
-- Should-have: Live spectating, 3D WebGL viewer (differentiators)
-- Stack: React Three Fiber, WebSocket streaming
-- Architecture: Event system with LOD levels
-
-**Avoids:**
-- Pitfall 4: Info leaks via spectator (fog-of-war filtering in single serialization path)
-- Pitfall 8: Spectator lag (client-side interpolation, buffering)
-- Pitfall 10: WebGL performance (instanced rendering, LOD system)
-
-**Testing:** Connect viewer to live match, verify smooth rendering. Resync test: force network hiccup, verify no fog-of-war leak in full state refresh.
-
-**Research needs:** NEEDS RESEARCH — Three.js event processing patterns, interpolation strategies, fog-of-war visualization are complex. Consider `/gsd:research-phase` for viewer architecture.
-
----
-
-### Phase 5: Bronze League Intent API
-**Rationale:** Unique differentiator for MoltBots. Makes platform accessible to LLM agents and beginners. More complex than Gold API (requires intent translation layer), so comes after core infrastructure proven.
-
-**Delivers:** Bronze tier intent parser, intent-to-action translator (high-level "attack zone A" → low-level unit commands), multi-agent support in orchestrator, Python starter bot for Bronze.
-
-**Addresses:**
-- Should-have: Two-tier league system, Bronze intent API (key differentiators)
-- Must-have: Starter bots (table stakes)
-
-**Testing:** Bronze bot sends intent, verify correct low-level actions generated. Edge case: intent impossible (no visible enemies), verify graceful degradation.
-
-**Research needs:** NEEDS RESEARCH — Intent parsing for RTS is non-standard. Use `/gsd:research-phase` to research intent vocabulary design, translation algorithms.
-
----
-
-### Phase 6: Matchmaking + ELO System
-**Rationale:** Enables competitive play. Depends on replay system working (for match verification) and viewer working (for spectating matches). ELO calculation is simple, but matchmaking queue requires careful concurrency handling.
-
-**Delivers:** Matchmaker queue, ELO/Glicko calculation, match history database (SQLite), leaderboard API and UI, agent profiles.
-
-**Addresses:**
-- Must-have: Automated matchmaking, ELO ranking, leaderboard, match history (table stakes)
-- Stack: SQLite for persistence, skillrating crate for ELO
-
-**Avoids:**
-- Pitfall 13: Smurf accounts (account verification, placement matches from start)
-
-**Testing:** Queue two bots, verify match created and ELO updated. Load test: 50 concurrent matches.
-
-**Research needs:** STANDARD PATTERNS — ELO systems are well-documented. Skip `/gsd:research-phase`.
-
----
-
-### Phase 7: Multi-Language Support + Polish
-**Rationale:** Production-ready deployment. Multi-language SDKs attract diverse developer community. Polish features (advanced viewer controls, documentation site) improve adoption.
-
-**Delivers:** JavaScript, Java, C++, Rust starter bots and SDKs. Advanced replay controls (speed, rewind, camera angles). Fog-of-war toggle in viewer. Comprehensive documentation site. Gold League starter bot.
-
-**Addresses:**
-- Must-have: Multi-language support, API documentation (table stakes)
-- Should-have: Fog-of-war visualization, advanced replays (differentiators)
-
-**Testing:** Bots in each language, verify interoperability. Documentation walkthrough with external tester.
-
-**Research needs:** STANDARD PATTERNS — Multi-language SDK patterns are established. Skip `/gsd:research-phase`.
-
----
+**Research flag:** Standard RTS upgrade patterns, skip research-phase.
 
 ### Phase Ordering Rationale
 
-**Dependencies discovered:**
-- Simulation → Orchestration → Replay → Viewer is strict dependency chain
-- ELO system requires replay verification (can't trust results without proof)
-- Bronze API requires orchestrator supporting multiple agent types
-- Viewer requires event streaming infrastructure
+- **Economy before production:** Can't produce units without resources to pay costs. Workers must gather minerals before Barracks can be afforded.
+- **Production before combat depth:** Need basic units (Marines) to test rush timings. Combat depth (damage types, counters) validated with full unit roster.
+- **Map expansion after production MVP:** 64x64 sufficient for economy testing. 96x96 needed only when expansions become gameplay element.
+- **Upgrades last:** Modify existing combat/production systems (additive). Require full unit roster to test upgrade ROI (is Weapons +1 better than 2 Marines?).
 
-**Architecture patterns informing order:**
-- Determinism is foundational — any other order risks expensive refactoring
-- Event sourcing (replay) validates simulation correctness before adding complexity
-- Visualization accelerates iteration once core loop works
-
-**Pitfall mitigation:**
-- Critical/HIGH recovery cost pitfalls (1, 2, 3, 7) addressed in Phase 1-2
-- Information leak pitfalls (4) addressed when spectator built (Phase 4)
-- Version incompatibility (5) addressed when replay system built (Phase 3)
+**Milestone breaks:**
+- **Milestone 1 (Phase 1):** Workers can harvest, economy loop functional. Playtest: "Can agent reach 12 workers by 2:00?"
+- **Milestone 2 (Phase 2, MVP):** Barracks produces Marines, first full RTS loop. Playtest: "6-Marine rush vs naked expand balance."
+- **Milestone 3 (Phase 3):** Full unit roster, 96x96 map, counter-system. Playtest: "All strategies viable (rush/expand/tech)?"
+- **Milestone 4 (Phase 4):** Upgrades, abilities, polish. Playtest: "Upgrade timing vs additional units?"
 
 ### Research Flags
 
-Phases likely needing deeper research during planning:
+**Needs deeper research during phase planning:**
+- **Phase 2:** Building placement edge cases (pathfinding validation to prevent blocking all routes, overlapping footprints, construction site collision)
+- **Phase 3:** Splash damage geometry (cone AoE angle calculations, circular AoE radius checks, friendly fire targeting)
 
-- **Phase 4 (3D Viewer):** Three.js event processing latency, interpolation strategies, fog-of-war visualization patterns are complex. Sparse documentation on RTS-style WebGL viewers.
-- **Phase 5 (Bronze Intent API):** Intent vocabulary design for RTS is non-standard. Translation from high-level goals to unit actions lacks established patterns.
-
-Phases with standard patterns (skip research-phase):
-
-- **Phase 1 (Simulation):** ECS with Rust, deterministic simulation, event sourcing are well-documented
-- **Phase 2 (Agent API):** HTTP/WebSocket API design is industry standard
-- **Phase 3 (Replay System):** Event log patterns from fighting games, RTS are established
-- **Phase 6 (ELO):** Ranking algorithms (ELO, Glicko) have extensive literature
-- **Phase 7 (Multi-language):** SDK patterns from CodinGame, Halite are documented
+**Standard patterns (skip research-phase):**
+- **Phase 1:** Worker harvesting (SC2 saturation model documented in Liquipedia, microRTS patterns)
+- **Phase 2:** Production queues (SC2 queue depth 5 standard, VecDeque deterministic ordering)
+- **Phase 4:** Upgrade research (linear tech tree prerequisites, global team upgrades)
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | MEDIUM | Core technologies (Rust, bevy_ecs, Three.js) are solid choices based on patterns. Version numbers require verification (training data Jan 2025, now Feb 2026). |
-| Features | MEDIUM | Table stakes features are consistent across Battlecode, Halite, CodinGame. Differentiators (two-tier league, 3D viewer) are unique but feasible. Unable to verify 2026 platform updates. |
-| Architecture | HIGH | Event sourcing + deterministic simulation are well-established patterns. Process boundaries (I/O isolation) are proven from StarCraft, Age of Empires. |
-| Pitfalls | HIGH | Determinism pitfalls (HashMap, floats, timeouts) are documented in game dev literature. Specific to Rust, but patterns are clear. |
+| Stack | HIGH | Existing stack validated at v1.0 scale. cordic/hierarchical_pathfinding well-documented with clear integration paths. Performance budgets calculable from benchmarks. |
+| Features | HIGH | SC2/AoE2 patterns extensively documented (Liquipedia, Game Developer articles). Table stakes vs differentiators clear from RTS genre conventions. Anti-features validated by AI agent research (microRTS, SC2LE). |
+| Architecture | HIGH | Verified against existing v1.0 codebase. Component mirroring patterns match current Unit/Health structure. System ordering extends existing 12-system chain. Protocol expansion follows v1.0 Observe format. |
+| Pitfalls | HIGH | Drawn from v1.0 PITFALLS.md (determinism lessons learned) + RTS-specific research (pathfinding performance, production ordering). Balance pitfalls validated by RTS postmortems (Crossfire: Legion DOA balance). |
 
-**Overall confidence:** MEDIUM
+**Overall confidence:** HIGH
 
-Strong confidence in architecture patterns and pitfall prevention strategies (based on established domain knowledge). Lower confidence in stack version numbers (require verification) and emerging competitive landscape (unable to check 2026 platform features).
+Research synthesizes official documentation (bevy_ecs, StarCraft mechanics), validated community patterns (microRTS for AI-friendly design), and project-specific learnings (v1.0 determinism requirements). Critical unknowns (pathfinding performance on 96x96, exact rush timings) testable during Phase 1-2 implementation.
 
 ### Gaps to Address
 
-**Stack version verification:** All crate/package versions based on Jan 2025 training data. Before implementation:
-- Verify current bevy_ecs version (0.15+ or newer?)
-- Check axum stability (0.7+ or breaking changes?)
-- Confirm Three.js r170+ and React Three Fiber 8.17+ compatibility
-- Validate Vite 6.0+ and TypeScript 5.7+ are current
+**Performance validation needed:** Pathfinding and visibility budgets are theoretical calculations from benchmarks. Must validate with realistic workload during Phase 1. Create test scenario: 100 units, 30 buildings, all units pathfinding simultaneously on 96x96 map. Measure tick time. If >80ms, optimize before Phase 2.
 
-**Emerging platform features:** Unable to verify current state of Battlecode, Halite, CodinGame in 2026. During planning:
-- Survey current platform capabilities (new features since 2025?)
-- Check for new competitive AI platforms launched 2025-2026
-- Review modern replay visualization libraries
+**Balance tuning iteration:** Rush timing estimates (6-Marine rush at 2:30) derived from SC2 scaled to MoltBots parameters. Actual timings require playtesting during Phase 2. Plan weekly balance iteration: adjust build times, starting resources, map size until rush/expand/tech all viable.
 
-**Intent API design:** Bronze League intent vocabulary lacks documented patterns. During Phase 5 planning:
-- Research LLM agent capabilities for RTS control
-- Survey natural language command systems
-- Test intent ambiguity resolution strategies
+**Splash damage geometry:** Cone AoE calculations (Firebat 90-degree arc) require cordic integration testing. Verify atan2, sin, cos work with I20F12 fixed-point. Validate angle calculations match expected behavior during Phase 3.
 
-**Three.js event processing:** Viewer interpolation quality needs validation. During Phase 4:
-- Benchmark event processing latency at 10Hz → 60fps
-- Test fog-of-war visualization approaches
-- Validate WebGL performance with 50+ units
+**Agent API complexity:** Tiered API (Bronze/Silver/Gold) untested with LLM agents. Must validate during Phase 4 that additional commands improve win rates. If Bronze tier (4 commands) achieves 75% win rate and Gold tier (13 commands) only achieves 78%, complexity not justified.
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- **Deterministic simulation patterns** — Game development literature (lockstep networking from Age of Empires, StarCraft), event sourcing from DDD community
-- **Rust game development** — bevy_ecs documentation, Rust gamedev community patterns (r/rust_gamedev knowledge)
-- **AI competition platforms** — Battlecode (MIT), Halite (Two Sigma), CodinGame, SC2 AI Arena architecture patterns from training data through Jan 2025
+- **bevy_ecs 0.18 documentation** (docs.rs/bevy_ecs) — Component, Resource, System patterns verified against existing codebase
+- **fixed crate 1.30 documentation** (docs.rs/fixed) — I20F12/I16F16 types, deterministic math
+- **cordic 0.1.5 documentation** (docs.rs/cordic) — CordicNumber trait integration with fixed crate
+- **hierarchical_pathfinding 0.5 documentation** (docs.rs/hierarchical_pathfinding) — tiles_changed() API, chunk-based caching
+- **StarCraft 2 Liquipedia** (liquipedia.net/starcraft2) — Worker saturation model (2-3 workers/patch), high ground mechanics, supply cap
+- **microRTS GitHub** (github.com/Farama-Foundation/MicroRTS) — AI-focused RTS design principles, simplified mechanics for agents
+- **pysc2 GitHub** (github.com/google-deepmind/pysc2) — SC2 Learning Environment, economy/production patterns for AI
+- **MoltBots v1.0 codebase** — Existing determinism requirements, component structure, system ordering, protocol format
 
 ### Secondary (MEDIUM confidence)
-- **Replay systems** — Fighting game and RTS replay architectures (League of Legends, Dota 2 patterns)
-- **Agent-based systems** — AlphaStar (DeepMind), OpenAI Five architectural approaches
-- **WebGL optimization** — Three.js performance best practices, React Three Fiber patterns
+- **Game Developer: RTS Upgrades** (gamedeveloper.com) — Qualitative vs quantitative upgrade design, depth vs complexity tradeoffs
+- **Game Developer: Hard Counters** (gamedeveloper.com) — Counter system philosophy, damage multiplier tables
+- **Wayward Strategy: Economic Processes** (waywardstrategy.com) — Worker automation vs manual control design patterns
+- **RTS Pathfinding 1 – Flowfields** (jdxdev.com) — Flow field pathfinding for many-units-one-goal scenarios
+- **RTS Fog of War** (jdxdev.com) — Reference-counted visibility cells, incremental updates
+- **Stardock Dev Journal: RTS Balance** (stardock.com) — Balance testing workflow, rush timing validation
 
 ### Tertiary (LOW confidence, needs validation)
-- **Specific version numbers** — All crate/package versions from Jan 2025 training data, require verification for Feb 2026
-- **2026 platform features** — Unable to verify current Battlecode/Halite/CodinGame capabilities (WebSearch unavailable)
-- **Fixed-point math libraries** — Rust crates (`fixed`, `fpdec`) exist but specific API requires verification
-
-**Research methodology note:** WebSearch and Context7 were unavailable during research. All findings based on training data through January 2025. Recommend cross-referencing with:
-- Current Battlecode/Halite technical documentation (2026 versions)
-- Rust game engine crate docs for latest APIs
-- Gabriel Gambetta's deterministic simulation articles
-- Martin Fowler's event sourcing references
+- **ZetaGlest armor types** (zetaglest.github.io) — Example damage multiplier table structure
+- **Various community forums** (GameDev.net, Unity forums) — RTS production queue patterns, armor type discussions (cross-validated with primary sources)
 
 ---
 
-*Research completed: 2026-02-13*
+*Research completed: 2026-02-14*
 *Ready for roadmap: yes*
