@@ -34,26 +34,26 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 - [x] **PROD-01**: Agent can queue unit production at a building (up to 5 units in queue)
 - [x] **PROD-02**: Buildings auto-produce queued units sequentially (timer counts down, unit spawns adjacent when complete)
-- [ ] **PROD-03**: Supply system tracks used/cap per team (starting supply 10 from Town Hall)
-- [ ] **PROD-04**: Town Hall and Supply Depot each provide +10 supply (max cap 100)
-- [ ] **PROD-05**: Production is blocked when supply cap is reached (building idles until supply frees)
-- [ ] **PROD-06**: Agent can set rally point on a production building (produced units auto-move there)
-- [ ] **PROD-07**: Agent can cancel production (75% resource refund, unit removed from queue)
-- [ ] **PROD-08**: Each unit type is produced at its designated building (Workers at Town Hall, Marines/Marauders/Scouts at Barracks, Tanks/Firebats at Armory, Disruptors/Snipers at Tech Lab)
+- [x] **PROD-03**: Supply system tracks used/cap per team (starting supply 10 from Town Hall)
+- [x] **PROD-04**: Town Hall and Supply Depot each provide +10 supply (max cap 100)
+- [x] **PROD-05**: Production is blocked when supply cap is reached (building idles until supply frees)
+- [x] **PROD-06**: Agent can set rally point on a production building (produced units auto-move there)
+- [x] **PROD-07**: Agent can cancel production (75% resource refund, unit removed from queue)
+- [x] **PROD-08**: Each unit type is produced at its designated building (Workers at Town Hall, Marines/Marauders/Scouts at Barracks, Tanks/Firebats at Armory, Disruptors/Snipers at Tech Lab)
 
 ### Units
 
-- [ ] **UNIT-01**: 9 unit types exist with distinct stats: Worker, Marine, Marauder, Tank, Firebat, Scout, Disruptor, Sniper
-- [ ] **UNIT-02**: Each unit has an armor class (Light or Armored) and a damage type (Normal, Concussive, Explosive, Fire, or Piercing)
-- [ ] **UNIT-03**: Dead units are permanently removed (no free respawns)
-- [ ] **UNIT-04**: Worker can harvest resources, construct buildings, and fight (weak melee)
-- [ ] **UNIT-05**: Marine is a basic ranged infantry (cheap, fast to produce, Normal damage, Light armor)
-- [ ] **UNIT-06**: Marauder is armored infantry with Concussive damage (strong vs Armored, slow effect on targets)
-- [ ] **UNIT-07**: Tank can toggle Siege Mode (immobile, double damage, extended range, splash damage)
-- [ ] **UNIT-08**: Firebat has cone AoE attack with Fire damage (strong vs Light units)
-- [ ] **UNIT-09**: Scout is fast recon with best vision, can Cloak (invisible) and Detector Ping (reveal cloaked)
-- [ ] **UNIT-10**: Disruptor fires Disruption Nova (AoE burst that ignores armor)
-- [ ] **UNIT-11**: Sniper has extreme range and damage but requires setup time before firing
+- [x] **UNIT-01**: 9 unit types exist with distinct stats: Worker, Marine, Marauder, Tank, Firebat, Scout, Disruptor, Sniper
+- [x] **UNIT-02**: Each unit has an armor class (Light or Armored) and a damage type (Normal, Concussive, Explosive, Fire, or Piercing)
+- [x] **UNIT-03**: Dead units are permanently removed (no free respawns)
+- [x] **UNIT-04**: Worker can harvest resources, construct buildings, and fight (weak melee)
+- [x] **UNIT-05**: Marine is a basic ranged infantry (cheap, fast to produce, Normal damage, Light armor)
+- [x] **UNIT-06**: Marauder is armored infantry with Concussive damage (strong vs Armored, slow effect on targets)
+- [x] **UNIT-07**: Tank can toggle Siege Mode (immobile, double damage, extended range, splash damage)
+- [x] **UNIT-08**: Firebat has cone AoE attack with Fire damage (strong vs Light units)
+- [x] **UNIT-09**: Scout is fast recon with best vision, can Cloak (invisible) and Detector Ping (reveal cloaked)
+- [x] **UNIT-10**: Disruptor fires Disruption Nova (AoE burst that ignores armor)
+- [x] **UNIT-11**: Sniper has extreme range and damage but requires setup time before firing
 
 ### Combat
 
@@ -222,23 +222,23 @@ Updated during roadmap creation.
 | BLDG-10 | Phase 9 | Complete |
 | PROD-01 | Phase 9 | Complete |
 | PROD-02 | Phase 9 | Complete |
-| PROD-03 | Phase 10 | Pending |
-| PROD-04 | Phase 10 | Pending |
-| PROD-05 | Phase 10 | Pending |
-| PROD-06 | Phase 10 | Pending |
-| PROD-07 | Phase 10 | Pending |
-| PROD-08 | Phase 10 | Pending |
-| UNIT-01 | Phase 10 | Pending |
-| UNIT-02 | Phase 10 | Pending |
-| UNIT-03 | Phase 10 | Pending |
-| UNIT-04 | Phase 10 | Pending |
-| UNIT-05 | Phase 10 | Pending |
-| UNIT-06 | Phase 10 | Pending |
-| UNIT-07 | Phase 10 | Pending |
-| UNIT-08 | Phase 10 | Pending |
-| UNIT-09 | Phase 10 | Pending |
-| UNIT-10 | Phase 10 | Pending |
-| UNIT-11 | Phase 10 | Pending |
+| PROD-03 | Phase 10 | Complete |
+| PROD-04 | Phase 10 | Complete |
+| PROD-05 | Phase 10 | Complete |
+| PROD-06 | Phase 10 | Complete |
+| PROD-07 | Phase 10 | Complete |
+| PROD-08 | Phase 10 | Complete |
+| UNIT-01 | Phase 10 | Complete |
+| UNIT-02 | Phase 10 | Complete |
+| UNIT-03 | Phase 10 | Complete |
+| UNIT-04 | Phase 10 | Complete |
+| UNIT-05 | Phase 10 | Complete |
+| UNIT-06 | Phase 10 | Complete |
+| UNIT-07 | Phase 10 | Complete |
+| UNIT-08 | Phase 10 | Complete |
+| UNIT-09 | Phase 10 | Complete |
+| UNIT-10 | Phase 10 | Complete |
+| UNIT-11 | Phase 10 | Complete |
 | CMBT-01 | Phase 11 | Pending |
 | CMBT-02 | Phase 11 | Pending |
 | CMBT-03 | Phase 11 | Pending |

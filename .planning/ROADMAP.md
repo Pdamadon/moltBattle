@@ -36,7 +36,7 @@ The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full r
 
 - [x] **Phase 8: Economy Foundation** - Workers harvest minerals and gas to fund RTS gameplay
 - [x] **Phase 9: Buildings & Construction** - Agents construct buildings to unlock production and tech
-- [ ] **Phase 10: Production & Unit Types** - Buildings produce 9 distinct unit types with supply system
+- [x] **Phase 10: Production & Unit Types** - Buildings produce 9 distinct unit types with supply system
 - [ ] **Phase 11: Combat System** - Damage types and armor classes create counter-play
 - [ ] **Phase 12: Upgrades & Tech** - Research unlocks weapons, armor, and advanced abilities
 - [ ] **Phase 13: Map Expansion & Terrain** - 96x96 map with high ground, expansions, and control points
@@ -103,10 +103,10 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 10-01-PLAN.md — Expand UnitType enum (8 variants), ArmorClass/DamageType enums, balance.ron with all unit stats + building produces
-- [ ] 10-02-PLAN.md — Supply system (helpers, permanent death, building destruction adjusts supply cap)
-- [ ] 10-03-PLAN.md — Supply-gated production, unit-specific build times, CancelProduction action
-- [ ] 10-04-PLAN.md — Rally points on production buildings (SetRallyPoint action, auto-move on spawn)
+- [x] 10-01-PLAN.md — Expand UnitType enum (8 variants), ArmorClass/DamageType enums, balance.ron with all unit stats + building produces
+- [x] 10-02-PLAN.md — Supply system (helpers, permanent death, building destruction adjusts supply cap)
+- [x] 10-03-PLAN.md — Supply-gated production, unit-specific build times, CancelProduction action
+- [x] 10-04-PLAN.md — Rally points on production buildings (SetRallyPoint action, auto-move on spawn)
 
 ### Phase 11: Combat System
 **Goal**: Damage types and armor classes create strategic counter-play
@@ -245,7 +245,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 |-------|-----------|----------------|--------|-----------|
 | 8. Economy Foundation | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 9. Buildings & Construction | v2.0 | 4/4 | Complete | 2026-02-14 |
-| 10. Production & Unit Types | v2.0 | 0/4 | Not started | - |
+| 10. Production & Unit Types | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 11. Combat System | v2.0 | 0/TBD | Not started | - |
 | 12. Upgrades & Tech | v2.0 | 0/TBD | Not started | - |
 | 13. Map Expansion & Terrain | v2.0 | 0/TBD | Not started | - |
@@ -256,4 +256,4 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
 
 ---
-*Last updated: 2026-02-14 — Phase 9 complete*
+*Last updated: 2026-02-14 — Phase 10 complete*
