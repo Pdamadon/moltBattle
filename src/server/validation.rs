@@ -128,12 +128,24 @@ pub fn validate_action(
     _current_tick: u64,
     world: &mut World,
 ) -> Result<(), ValidationError> {
+    // Produce and CancelBuild target buildings, not units - validated separately
+    match action {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } => {
+            return Ok(()); // Skip validation for now - will be implemented in dedicated function
+        }
+        _ => {}
+    }
+
     // Extract unit_id from action
     let unit_id = match action {
         UnitAction::Move { unit_id, .. } => unit_id,
         UnitAction::Attack { unit_id, .. } => unit_id,
         UnitAction::UseTactic { unit_id, .. } => unit_id,
         UnitAction::Hold { unit_id } => unit_id,
+        UnitAction::Build { unit_id, .. } => unit_id,
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } => {
+            unreachable!("Already handled above")
+        }
     };
 
     // Find the unit entity
@@ -204,6 +216,13 @@ pub fn validate_action(
         UnitAction::Hold { .. } => {
             // Hold is always valid if unit exists and is owned
         }
+        UnitAction::Build { .. } => {
+            // Build validation happens in validate_build_action (Task 2)
+            // For now, just verify unit exists, alive, owned (already done above)
+        }
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } => {
+            unreachable!("Already handled at start of function")
+        }
     }
 
     Ok(())
@@ -248,15 +267,19 @@ pub fn validate_action_batch(
     // Check for duplicate unit IDs
     let mut seen_units = std::collections::HashSet::new();
     for (idx, action) in actions.iter().enumerate() {
-        let unit_id = match action {
-            UnitAction::Move { unit_id, .. } => unit_id,
-            UnitAction::Attack { unit_id, .. } => unit_id,
-            UnitAction::UseTactic { unit_id, .. } => unit_id,
-            UnitAction::Hold { unit_id } => unit_id,
+        let unit_id_opt = match action {
+            UnitAction::Move { unit_id, .. } => Some(*unit_id),
+            UnitAction::Attack { unit_id, .. } => Some(*unit_id),
+            UnitAction::UseTactic { unit_id, .. } => Some(*unit_id),
+            UnitAction::Hold { unit_id } => Some(*unit_id),
+            UnitAction::Build { unit_id, .. } => Some(*unit_id),
+            UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } => None, // No unit_id
         };
 
-        if !seen_units.insert(*unit_id) {
-            errors.push((idx, ValidationError::DuplicateUnitAction { unit_id: *unit_id }));
+        if let Some(unit_id) = unit_id_opt {
+            if !seen_units.insert(unit_id) {
+                errors.push((idx, ValidationError::DuplicateUnitAction { unit_id }));
+            }
         }
     }
 

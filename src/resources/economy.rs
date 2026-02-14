@@ -41,6 +41,26 @@ impl TeamResources {
     pub fn get_gas(&self, team: u8) -> i32 {
         self.gas[team as usize].to_num::<i32>()
     }
+
+    /// Spend minerals if team has enough. Returns true if successful.
+    pub fn spend_minerals(&mut self, team: u8, amount: u32) -> bool {
+        if self.get_minerals(team) >= amount as i32 {
+            self.minerals[team as usize] -= Minerals::from_num(amount);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Spend gas if team has enough. Returns true if successful.
+    pub fn spend_gas(&mut self, team: u8, amount: u32) -> bool {
+        if self.get_gas(team) >= amount as i32 {
+            self.gas[team as usize] -= Gas::from_num(amount);
+            true
+        } else {
+            false
+        }
+    }
 }
 
 impl Default for TeamResources {
@@ -79,5 +99,56 @@ mod tests {
         res.add_gas(1, 25);
         assert_eq!(res.get_gas(0), 0);   // Team 0 unchanged
         assert_eq!(res.get_gas(1), 25);
+    }
+
+    #[test]
+    fn test_spend_minerals_sufficient() {
+        let mut res = TeamResources::default();
+        assert_eq!(res.get_minerals(0), 100);
+
+        let success = res.spend_minerals(0, 50);
+        assert!(success, "Should successfully spend 50 minerals");
+        assert_eq!(res.get_minerals(0), 50, "50 minerals remaining");
+    }
+
+    #[test]
+    fn test_spend_minerals_insufficient() {
+        let mut res = TeamResources::default();
+        assert_eq!(res.get_minerals(0), 100);
+
+        let success = res.spend_minerals(0, 150);
+        assert!(!success, "Should fail to spend 150 minerals when only 100 available");
+        assert_eq!(res.get_minerals(0), 100, "Minerals unchanged after failed spend");
+    }
+
+    #[test]
+    fn test_spend_minerals_exact() {
+        let mut res = TeamResources::default();
+        assert_eq!(res.get_minerals(0), 100);
+
+        let success = res.spend_minerals(0, 100);
+        assert!(success, "Should spend exact amount");
+        assert_eq!(res.get_minerals(0), 0, "All minerals spent");
+    }
+
+    #[test]
+    fn test_spend_gas_sufficient() {
+        let mut res = TeamResources::default();
+        res.add_gas(0, 100);
+        assert_eq!(res.get_gas(0), 100);
+
+        let success = res.spend_gas(0, 25);
+        assert!(success, "Should successfully spend 25 gas");
+        assert_eq!(res.get_gas(0), 75, "75 gas remaining");
+    }
+
+    #[test]
+    fn test_spend_gas_insufficient() {
+        let mut res = TeamResources::default();
+        assert_eq!(res.get_gas(0), 0);
+
+        let success = res.spend_gas(0, 50);
+        assert!(!success, "Should fail to spend gas when none available");
+        assert_eq!(res.get_gas(0), 0, "Gas unchanged after failed spend");
     }
 }

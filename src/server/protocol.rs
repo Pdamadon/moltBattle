@@ -87,6 +87,22 @@ pub enum UnitAction {
     },
     /// Unit holds position (explicit NOOP)
     Hold { unit_id: UnitId },
+    /// Worker constructs a building at grid position
+    Build {
+        unit_id: UnitId,
+        building_type: String,
+        position_x: u16,
+        position_y: u16,
+    },
+    /// Queue unit production at a building
+    Produce {
+        building_id: u16,
+        unit_type: String,
+    },
+    /// Cancel building under construction (worker freed, 75% refund)
+    CancelBuild {
+        building_id: u16,
+    },
 }
 
 /// Initial unit data sent at match start
@@ -239,5 +255,54 @@ mod tests {
             let json2 = serde_json::to_string(&deserialized).unwrap();
             assert_eq!(json, json2);
         }
+    }
+
+    #[test]
+    fn test_build_action_json() {
+        let action = UnitAction::Build {
+            unit_id: UnitId::new(0, 5),
+            building_type: "Barracks".to_string(),
+            position_x: 10,
+            position_y: 15,
+        };
+
+        let json = serde_json::to_string(&action).unwrap();
+        assert!(json.contains(r#""type":"build""#));
+        assert!(json.contains(r#""building_type":"Barracks""#));
+        assert!(json.contains(r#""position_x":10"#));
+        assert!(json.contains(r#""position_y":15"#));
+
+        let deserialized: UnitAction = serde_json::from_str(&json).unwrap();
+        assert_eq!(deserialized, action);
+    }
+
+    #[test]
+    fn test_produce_action_json() {
+        let action = UnitAction::Produce {
+            building_id: 42,
+            unit_type: "Tank".to_string(),
+        };
+
+        let json = serde_json::to_string(&action).unwrap();
+        assert!(json.contains(r#""type":"produce""#));
+        assert!(json.contains(r#""building_id":42"#));
+        assert!(json.contains(r#""unit_type":"Tank""#));
+
+        let deserialized: UnitAction = serde_json::from_str(&json).unwrap();
+        assert_eq!(deserialized, action);
+    }
+
+    #[test]
+    fn test_cancel_build_action_json() {
+        let action = UnitAction::CancelBuild {
+            building_id: 7,
+        };
+
+        let json = serde_json::to_string(&action).unwrap();
+        assert!(json.contains(r#""type":"cancel_build""#));
+        assert!(json.contains(r#""building_id":7"#));
+
+        let deserialized: UnitAction = serde_json::from_str(&json).unwrap();
+        assert_eq!(deserialized, action);
     }
 }

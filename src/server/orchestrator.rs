@@ -437,6 +437,24 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                 world.entity_mut(entity).remove::<MovementTarget>();
             }
         }
+
+        UnitAction::Build { unit_id, building_type, position_x, position_y } => {
+            // Build action implementation will be added in construction mechanics system (plan 09-03)
+            // For now, just log it
+            tracing::debug!("Build for unit {:?}: {} at ({}, {})", unit_id, building_type, position_x, position_y);
+        }
+
+        UnitAction::Produce { building_id, unit_type } => {
+            // Production queue implementation will be added in plan 09-04
+            // For now, just log it
+            tracing::debug!("Produce at building {}: {}", building_id, unit_type);
+        }
+
+        UnitAction::CancelBuild { building_id } => {
+            // Cancel construction implementation will be added in plan 09-03
+            // For now, just log it
+            tracing::debug!("CancelBuild for building {}", building_id);
+        }
     }
 }
 
