@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 4 of 7 (3D Viewer + Event Streaming) — IN PROGRESS
-Plan: 2 of 3 complete
+Plan: 3 of 7 complete
 Status: In progress
-Last activity: 2026-02-14 — Completed 04-02-PLAN.md
+Last activity: 2026-02-14 — Completed 04-03-PLAN.md
 
-Progress: [████████████████████░] 89% (17 of 19 plans complete across phases 1-4)
+Progress: [████████████████████░] 90% (18 of 20 plans complete across phases 1-4)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 17
-- Average duration: 9.9 min
-- Total execution time: 2.96 hours
+- Total plans completed: 18
+- Average duration: 9.6 min
+- Total execution time: 2.89 hours
 
 **By Phase:**
 
@@ -30,11 +30,11 @@ Progress: [████████████████████░] 89% 
 | 01    | 7     | 54m    | 7.7m     |
 | 02    | 5     | 91m    | 18.2m    |
 | 03    | 3     | 17m    | 5.7m     |
-| 04    | 2     | 8m     | 4.0m     |
+| 04    | 3     | 11m    | 3.7m     |
 
 **Recent Trend:**
-- Last 5 plans: 03-01 (4m), 03-02 (8m), 03-03 (5m), 04-01 (2m), 04-02 (6m)
-- Trend: Phase 4 maintaining excellent velocity - viewer infrastructure clean and fast
+- Last 5 plans: 03-02 (8m), 03-03 (5m), 04-01 (2m), 04-02 (6m), 04-03 (3m)
+- Trend: Phase 4 maintaining excellent velocity - data pipeline clean and fast
 
 *Updated after each plan completion*
 
@@ -47,6 +47,10 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 04-03 | 150ms render delay for interpolation buffer | Balances network jitter buffer (prevents stuttering) with acceptable spectator latency |
+| 04-03 | Units indexed by 'team_index' key | ${unit.unit_id.team}_${unit.unit_id.index} enables O(1) lookups in store and interpolator |
+| 04-03 | Linear interpolation for 10Hz snapshots | Sufficient for grid-based movement, simpler than cubic/hermite |
+| 04-03 | Clamped alpha (0-1) in interpolation | Prevents extrapolation beyond latest snapshot, avoids predicting future positions |
 | 04-02 | team=255 represents full view in build_observation | Need special team value for spectators/replay that bypasses fog-of-war; shows all units, energy=0 |
 | 04-02 | Spectator identified by UUID, not channel address | Raw pointer comparison across await violates Send trait; UUID enables clean thread-safe cleanup |
 | 04-02 | Spectator perspective via first message | WebSocket upgrade doesn't support query params easily; JSON message pattern flexible and extensible |
@@ -157,13 +161,17 @@ None yet.
 **Phase 4 Status: IN PROGRESS**
 - ✅ Plan 01 complete: Viewer foundation with Vite + React + R3F, TypeScript protocol types, 64x64 grid scene
 - ✅ Plan 02 complete: ResourceNodeSnapshot in observations, /spectate endpoint, replay-export CLI
+- ✅ Plan 03 complete: WebSocket client, Zustand stores, interpolation buffer (10Hz to 60fps)
 - Frontend project scaffolded with modern tooling
 - TypeScript types match Rust ServerMessage protocol exactly
 - 3D battlefield renders with OrbitControls
 - Spectator endpoint at /spectate with full/team perspective support
 - Resource nodes included in all Observe messages
 - replay-export CLI converts .mbreplay to viewer JSON
-- Next: Plan 03 (Viewer UI integration with live/replay modes)
+- Data pipeline ready: WebSocket → Store → Interpolator
+- gameStore indexes units by team_index, CPs/resource nodes by id
+- InterpolationBuffer lerps positions with 150ms render delay
+- Next: Plan 04 (3D unit rendering with meshes, health bars)
 
 **Blockers:** None
 
@@ -174,10 +182,10 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Completed 04-02-PLAN.md
+Stopped at: Completed 04-03-PLAN.md
 Resume file: None
-Next up: Plan 04-03 (Viewer UI integration with live/replay modes)
+Next up: Plan 04-04 (3D unit rendering with meshes, health bars, interpolated positions)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Plan 04-02 complete*
+*Last updated: 2026-02-14 — Plan 04-03 complete*
