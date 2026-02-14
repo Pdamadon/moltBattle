@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-14)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 8 - Economy Foundation (v2.0 RTS Expansion)
+**Current focus:** Phase 9 - Buildings & Construction (v2.0 RTS Expansion)
 
 ## Current Position
 
-Phase: 8 of 18 (Economy Foundation)
-Plan: 4 of 4 in current phase
-Status: Phase complete
-Last activity: 2026-02-14 — Completed 08-04-PLAN.md (Map Initialization & Integration)
+Phase: 9 of 18 (Buildings & Construction)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-02-14 — Phase 8 (Economy Foundation) verified and complete
 
-Progress: [████░░░░░░] 100% (of Phase 8)
+Progress: [█░░░░░░░░░] 9% (of v2.0 milestone — 1/11 phases)
 
 ## Performance Metrics
 
@@ -115,10 +115,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Completed 08-04-PLAN.md (Phase 8 complete)
+Stopped at: Phase 8 verified and complete
 Resume file: None
-Next up: Phase 9 - Building Placement & Construction
+Next up: /gsd:discuss-phase 9 or /gsd:plan-phase 9
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Completed 08-04 (Map Initialization & Integration) — Phase 8 COMPLETE*
+*Last updated: 2026-02-14 — Phase 8 (Economy Foundation) verified and complete*

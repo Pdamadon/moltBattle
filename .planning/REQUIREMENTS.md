@@ -9,13 +9,13 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Economy
 
-- [ ] **ECON-01**: Worker unit can harvest minerals from mineral patches (auto-gather when adjacent, auto-return to nearest Town Hall)
-- [ ] **ECON-02**: Worker unit can harvest gas from Refinery (auto-gather, 3 workers per Refinery optimal)
-- [ ] **ECON-03**: Mineral patches are finite (1500 per patch) and deplete after sufficient harvesting
-- [ ] **ECON-04**: Gas geysers are infinite but require a Refinery building constructed on top
-- [ ] **ECON-05**: Workers auto-switch to nearest available mineral patch when their current patch depletes
-- [ ] **ECON-06**: Match starts with 100 minerals, 0 gas, 6 workers, and 1 Town Hall per team
-- [ ] **ECON-07**: Worker saturation follows diminishing returns (2 workers/mineral patch optimal, 3 workers/gas optimal)
+- [x] **ECON-01**: Worker unit can harvest minerals from mineral patches (auto-gather when adjacent, auto-return to nearest Town Hall)
+- [x] **ECON-02**: Worker unit can harvest gas from Refinery (auto-gather, 3 workers per Refinery optimal)
+- [x] **ECON-03**: Mineral patches are finite (1500 per patch) and deplete after sufficient harvesting
+- [x] **ECON-04**: Gas geysers are infinite but require a Refinery building constructed on top
+- [x] **ECON-05**: Workers auto-switch to nearest available mineral patch when their current patch depletes
+- [x] **ECON-06**: Match starts with 100 minerals, 0 gas, 6 workers, and 1 Town Hall per team
+- [x] **ECON-07**: Worker saturation follows diminishing returns (2 workers/mineral patch optimal, 3 workers/gas optimal)
 
 ### Buildings
 
@@ -149,8 +149,8 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Balance & Config
 
-- [ ] **BAL-01**: All unit stats, building costs, damage multipliers defined in a central balance config (not hardcoded)
-- [ ] **BAL-02**: Balance config can be modified without code changes (data-driven)
+- [x] **BAL-01**: All unit stats, building costs, damage multipliers defined in a central balance config (not hardcoded)
+- [x] **BAL-02**: Balance config can be modified without code changes (data-driven)
 
 ## v3.0+ Requirements
 
@@ -201,15 +201,15 @@ Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| ECON-01 | Phase 8 | Pending |
-| ECON-02 | Phase 8 | Pending |
-| ECON-03 | Phase 8 | Pending |
-| ECON-04 | Phase 8 | Pending |
-| ECON-05 | Phase 8 | Pending |
-| ECON-06 | Phase 8 | Pending |
-| ECON-07 | Phase 8 | Pending |
-| BAL-01 | Phase 8 | Pending |
-| BAL-02 | Phase 8 | Pending |
+| ECON-01 | Phase 8 | Complete |
+| ECON-02 | Phase 8 | Complete |
+| ECON-03 | Phase 8 | Complete |
+| ECON-04 | Phase 8 | Complete |
+| ECON-05 | Phase 8 | Complete |
+| ECON-06 | Phase 8 | Complete |
+| ECON-07 | Phase 8 | Complete |
+| BAL-01 | Phase 8 | Complete |
+| BAL-02 | Phase 8 | Complete |
 | BLDG-01 | Phase 9 | Pending |
 | BLDG-02 | Phase 9 | Pending |
 | BLDG-03 | Phase 9 | Pending |
