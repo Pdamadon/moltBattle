@@ -237,14 +237,14 @@ mod tests {
 
         // 4 items - can queue
         let queue_4 = ProductionQueue {
-            queue: vec!["Tank".to_string(), "Scout".to_string(), "Tank".to_string(), "Skirmisher".to_string()],
+            queue: vec!["Tank".to_string(), "Scout".to_string(), "Tank".to_string(), "Marine".to_string()],
             current_timer: None,
         };
         assert!(queue_4.can_queue());
 
         // 5 items - cannot queue
         let queue_5 = ProductionQueue {
-            queue: vec!["Tank".to_string(), "Scout".to_string(), "Tank".to_string(), "Skirmisher".to_string(), "Disruptor".to_string()],
+            queue: vec!["Tank".to_string(), "Scout".to_string(), "Tank".to_string(), "Marine".to_string(), "Disruptor".to_string()],
             current_timer: None,
         };
         assert!(!queue_5.can_queue());

@@ -1,12 +1,12 @@
-use bevy_ecs::prelude::{Commands, Entity, Query, ResMut, With, Without};
-use crate::components::unit::{Alive, AttackState, Dead, Health, MovementTarget, Unit};
+use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
+use crate::components::unit::{Alive, AttackState, Health, Unit, UnitType};
 use crate::math::combat::{Dmg, Hp};
 use crate::math::position::FixedPos;
+use crate::resources::balance::BalanceConfig;
+use crate::resources::economy::TeamResources;
 use crate::resources::events::EventLog;
-use crate::simulation::rng::SimRng;
 use crate::systems::tactics::{OverchargeBuff, ReinforceBuff};
 use crate::types::event::GameEvent;
-use rand_chacha::rand_core::Rng;
 
 /// Combat system - handles targeting, damage, and cooldowns
 pub fn combat_system(
@@ -89,85 +89,39 @@ pub fn combat_system(
     }
 }
 
-/// Death system - removes Alive, adds Dead when health reaches zero
+/// Death system - permanently despawns dead units and frees supply
 pub fn death_system(
     mut commands: Commands,
     query: Query<(Entity, &Unit, &Health), With<Alive>>,
     mut events: ResMut<EventLog>,
+    mut team_resources: ResMut<TeamResources>,
+    balance: Res<BalanceConfig>,
 ) {
     for (entity, unit, health) in query.iter() {
         if health.current <= Hp::from_num(0) {
-            let stats = unit.unit_type.stats();
-
-            // Remove Alive component
-            commands.entity(entity).remove::<Alive>();
-
-            // Add Dead component with respawn timer
-            commands.entity(entity).insert(Dead {
-                respawn_timer: stats.respawn_ticks,
-            });
-
-            // Clear MovementTarget if present
-            commands.entity(entity).remove::<MovementTarget>();
+            // Free supply
+            let supply_cost = if unit.unit_type == UnitType::Worker {
+                balance.worker.cost.supply
+            } else {
+                balance.units.get(unit.unit_type.balance_key())
+                    .map(|c| c.cost.supply)
+                    .unwrap_or(1)
+            };
+            team_resources.free_supply(unit.team.0, supply_cost);
 
             // Emit UnitDied event (LOD1) with no killer for now
             events.emit(GameEvent::UnitDied {
                 unit_id: unit.id,
                 killer_id: None,
             });
+
+            // Permanently despawn (no respawn in v2.0)
+            commands.entity(entity).despawn();
         }
     }
 }
 
-/// Respawn system - handles respawn timer and revival
-pub fn respawn_system(
-    mut commands: Commands,
-    mut query: Query<(Entity, &Unit, &mut Dead, &mut Health, &mut AttackState, &mut FixedPos), Without<Alive>>,
-    mut rng: ResMut<SimRng>,
-    mut events: ResMut<EventLog>,
-) {
-    for (entity, unit, mut dead, mut health, mut attack_state, mut pos) in query.iter_mut() {
-        // Decrement respawn timer
-        dead.respawn_timer = dead.respawn_timer.saturating_sub(1);
-
-        if dead.respawn_timer == 0 {
-            // Remove Dead component
-            commands.entity(entity).remove::<Dead>();
-
-            // Add Alive component
-            commands.entity(entity).insert(Alive);
-
-            // Reset health to max
-            let stats = unit.unit_type.stats();
-            health.current = stats.max_health;
-            health.max = stats.max_health;
-
-            // Reset attack cooldown
-            attack_state.cooldown_remaining = 0;
-
-            // Set position to team spawn point with small RNG offset
-            let base_spawn = if unit.team.0 == 0 {
-                (5, 5)
-            } else {
-                (59, 59)
-            };
-
-            let offset_x = (rng.rng.next_u32() % 3) as i32;
-            let offset_y = (rng.rng.next_u32() % 3) as i32;
-
-            let spawn_x = base_spawn.0 + offset_x;
-            let spawn_y = base_spawn.1 + offset_y;
-
-            *pos = FixedPos::new(spawn_x as i32, spawn_y as i32);
-
-            // Emit UnitRespawned event (LOD1)
-            events.emit(GameEvent::UnitRespawned {
-                unit_id: unit.id,
-                pos: (spawn_x as u16, spawn_y as u16),
-            });
-        }
-    }
-}
+// REMOVED: respawn_system — v2.0 has permanent death, no respawns
 
 #[cfg(test)]
 mod tests {
@@ -184,6 +138,8 @@ mod tests {
         world.insert_resource(EventLog::new());
         world.insert_resource(GameMap::new(64, 64));
         world.insert_resource(SimRng::new(42));
+        world.insert_resource(TeamResources::default());
+        world.insert_resource(BalanceConfig::load());
         world
     }
 
@@ -361,26 +317,22 @@ mod tests {
         world.run_system_once(death_system).unwrap();
         world.flush();
 
-        // Verify Alive component removed
-        {
-            let mut query = world.query::<(&Unit, &Alive)>();
-            let alive_count = query.iter(&world).filter(|(u, _)| u.id == unit_id).count();
-            assert_eq!(alive_count, 0, "Alive component should be removed");
-        }
-
-        // Verify Dead component added
-        {
-            let mut query = world.query::<(&Unit, &Dead)>();
-            let dead_units: Vec<_> = query.iter(&world).filter(|(u, _)| u.id == unit_id).collect();
-            assert_eq!(dead_units.len(), 1, "Dead component should be added");
-        }
+        // Verify entity is despawned (not just Alive removed)
+        assert!(world.get_entity(entity).is_err(), "Entity should be despawned");
     }
 
     #[test]
-    fn test_unit_respawns_after_timer() {
+    fn test_death_frees_supply() {
         let mut world = create_test_world();
 
-        // Spawn and kill a unit
+        // Set initial supply state
+        {
+            let mut team_resources = world.resource_mut::<TeamResources>();
+            team_resources.supply_used[0] = 10;
+            team_resources.supply_cap[0] = 20;
+        }
+
+        // Spawn a Scout (supply cost should be 1 from balance config)
         let unit_id = UnitId::new(0, 0);
         spawn_unit(&mut world.commands(), UnitType::Scout, unit_id, TeamId::new(0), FixedPos::new(10, 10));
         world.flush();
@@ -390,40 +342,30 @@ mod tests {
             query.iter(&world).find(|(_, u)| u.id == unit_id).unwrap().0
         };
 
-        // Kill the unit
-        world.commands().entity(entity).remove::<Alive>();
-        world.commands().entity(entity).insert(Dead {
-            respawn_timer: UnitType::Scout.stats().respawn_ticks,
-        });
+        // Set HP to 0
         {
             let mut query = world.query::<&mut Health>();
             let mut health = query.get_mut(&mut world, entity).unwrap();
             health.current = Hp::from_num(0);
         }
+
+        // Get supply cost from balance config
+        let supply_cost = {
+            let balance = world.resource::<BalanceConfig>();
+            balance.units.get("Scout").unwrap().cost.supply
+        };
+
+        // Run death system
+        world.run_system_once(death_system).unwrap();
         world.flush();
 
-        // Run respawn system for respawn_ticks iterations
-        let respawn_ticks = UnitType::Scout.stats().respawn_ticks;
-        for _ in 0..respawn_ticks {
-            world.run_system_once(respawn_system).unwrap();
-            world.flush();
-        }
-
-        // Verify Alive component added
+        // Verify supply was freed
         {
-            let mut query = world.query::<(&Unit, &Alive)>();
-            let alive_count = query.iter(&world).filter(|(u, _)| u.id == unit_id).count();
-            assert_eq!(alive_count, 1, "Unit should be alive after respawn");
-        }
-
-        // Verify health restored
-        {
-            let mut query = world.query::<(&Unit, &Health)>();
-            let (_, health) = query.iter(&world).find(|(u, _)| u.id == unit_id).unwrap();
+            let team_resources = world.resource::<TeamResources>();
             assert_eq!(
-                health.current,
-                health.max,
-                "Health should be restored to max"
+                team_resources.supply_used[0],
+                10 - supply_cost,
+                "Supply should be freed when unit dies"
             );
         }
     }

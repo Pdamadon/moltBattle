@@ -101,11 +101,14 @@ pub fn production_system(
                 if let Some((spawn_x, spawn_y)) = spawn_pos {
                     // Parse unit type
                     let unit_type = match unit_type_str.as_str() {
-                        "Tank" => UnitType::Tank,
-                        "Skirmisher" => UnitType::Skirmisher,
-                        "Disruptor" => UnitType::Disruptor,
-                        "Scout" => UnitType::Scout,
                         "Worker" => UnitType::Worker,
+                        "Marine" => UnitType::Marine,
+                        "Marauder" => UnitType::Marauder,
+                        "Tank" => UnitType::Tank,
+                        "Firebat" => UnitType::Firebat,
+                        "Scout" => UnitType::Scout,
+                        "Disruptor" => UnitType::Disruptor,
+                        "Sniper" => UnitType::Sniper,
                         _ => {
                             // Unknown unit type - skip and remove from queue
                             queue.queue.remove(0);
@@ -441,7 +444,7 @@ mod tests {
                 vision_radius: 5,
             },
             ProductionQueue {
-                queue: vec!["Tank".to_string(), "Scout".to_string(), "Skirmisher".to_string()],
+                queue: vec!["Tank".to_string(), "Scout".to_string(), "Marine".to_string()],
                 current_timer: Some(1),
             },
             FixedPos::new(10, 10),

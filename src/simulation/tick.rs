@@ -6,7 +6,7 @@ use crate::resources::game_state::MatchState;
 use crate::systems::economy::{depletion_system, worker_reassignment_system};
 use crate::systems::fog::fog_system;
 use crate::systems::movement::movement_system;
-use crate::systems::combat::{combat_system, death_system, respawn_system};
+use crate::systems::combat::{combat_system, death_system};
 use crate::systems::objectives::{capture_system, vp_generation_system};
 use crate::systems::resources::{channeling_system, resource_respawn_system};
 use crate::systems::tactics::{buff_tick_system, cooldown_tick_system};
@@ -126,8 +126,7 @@ impl Simulation {
                 movement_system.after(fog_system),
                 combat_system.after(movement_system),
                 death_system.after(combat_system),
-                respawn_system.after(death_system),
-                capture_system.after(respawn_system),
+                capture_system.after(death_system),
                 vp_generation_system.after(capture_system),
                 channeling_system.after(vp_generation_system),
                 resource_respawn_system.after(channeling_system),

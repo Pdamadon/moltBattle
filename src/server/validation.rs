@@ -544,7 +544,7 @@ pub fn validate_produce_action(
             }
         }
         BuildingType::Barracks | BuildingType::Armory | BuildingType::TechLab => {
-            if !["Tank", "Skirmisher", "Disruptor", "Scout"].contains(&unit_type_str) {
+            if !["Marine", "Marauder", "Tank", "Firebat", "Scout", "Disruptor", "Sniper"].contains(&unit_type_str) {
                 return Err(ValidationError::InvalidPlacement {
                     reason: format!("{} cannot produce {}", building.building_type.balance_key(), unit_type_str),
                 });
@@ -696,7 +696,7 @@ mod tests {
         );
         spawn_unit(
             &mut commands,
-            UnitType::Skirmisher,
+            UnitType::Marine,
             UnitId::new(0, 1),
             TeamId::new(0),
             FixedPos::new(15, 15),

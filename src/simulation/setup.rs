@@ -129,8 +129,8 @@ pub fn setup_match(world: &mut World, seed: u64) {
         TeamId::new(0),
         &[
             (UnitType::Tank, 5, 30),       // Tank at (5, 30)
-            (UnitType::Skirmisher, 5, 32),  // Skirmisher at (5, 32)
-            (UnitType::Skirmisher, 5, 34),  // Skirmisher at (5, 34)
+            (UnitType::Marine, 5, 32),  // Marine at (5, 32)
+            (UnitType::Marine, 5, 34),  // Marine at (5, 34)
             (UnitType::Disruptor, 3, 32),   // Disruptor at (3, 32)
             (UnitType::Scout, 7, 32),       // Scout at (7, 32)
         ],
@@ -142,8 +142,8 @@ pub fn setup_match(world: &mut World, seed: u64) {
         TeamId::new(1),
         &[
             (UnitType::Tank, 59, 30),       // Tank at (59, 30)
-            (UnitType::Skirmisher, 59, 32),  // Skirmisher at (59, 32)
-            (UnitType::Skirmisher, 59, 34),  // Skirmisher at (59, 34)
+            (UnitType::Marine, 59, 32),  // Marine at (59, 32)
+            (UnitType::Marine, 59, 34),  // Marine at (59, 34)
             (UnitType::Disruptor, 61, 32),   // Disruptor at (61, 32)
             (UnitType::Scout, 57, 32),       // Scout at (57, 32)
         ],

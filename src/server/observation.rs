@@ -45,11 +45,14 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
             let is_alive = alive.is_some();
 
             let unit_type = match unit.unit_type {
-                crate::components::unit::UnitType::Tank => "tank",
-                crate::components::unit::UnitType::Skirmisher => "skirmisher",
-                crate::components::unit::UnitType::Disruptor => "disruptor",
-                crate::components::unit::UnitType::Scout => "scout",
                 crate::components::unit::UnitType::Worker => "worker",
+                crate::components::unit::UnitType::Marine => "marine",
+                crate::components::unit::UnitType::Marauder => "marauder",
+                crate::components::unit::UnitType::Tank => "tank",
+                crate::components::unit::UnitType::Firebat => "firebat",
+                crate::components::unit::UnitType::Scout => "scout",
+                crate::components::unit::UnitType::Disruptor => "disruptor",
+                crate::components::unit::UnitType::Sniper => "sniper",
             };
 
             units.push(UnitSnapshot {

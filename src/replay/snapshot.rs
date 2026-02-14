@@ -54,7 +54,7 @@ impl From<&MatchState> for MatchStateData {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub struct UnitStateData {
     pub unit_id: UnitId,
-    pub unit_type: u8, // 0=Tank, 1=Skirmisher, 2=Disruptor, 3=Scout
+    pub unit_type: u8, // 0=Worker, 1=Marine, 2=Marauder, 3=Tank, 4=Firebat, 5=Scout, 6=Disruptor, 7=Sniper
     pub team: u8,
     pub x: i32,
     pub y: i32,
@@ -130,11 +130,14 @@ pub fn serialize_world_state(world: &mut World) -> WorldStateData {
 
     for (unit, pos, health, attack, alive, dead, movement) in query.iter(world) {
         let unit_type_id = match unit.unit_type {
-            crate::components::unit::UnitType::Tank => 0,
-            crate::components::unit::UnitType::Skirmisher => 1,
-            crate::components::unit::UnitType::Disruptor => 2,
-            crate::components::unit::UnitType::Scout => 3,
-            crate::components::unit::UnitType::Worker => 4,
+            crate::components::unit::UnitType::Worker => 0,
+            crate::components::unit::UnitType::Marine => 1,
+            crate::components::unit::UnitType::Marauder => 2,
+            crate::components::unit::UnitType::Tank => 3,
+            crate::components::unit::UnitType::Firebat => 4,
+            crate::components::unit::UnitType::Scout => 5,
+            crate::components::unit::UnitType::Disruptor => 6,
+            crate::components::unit::UnitType::Sniper => 7,
         };
 
         let unit_data = UnitStateData {
