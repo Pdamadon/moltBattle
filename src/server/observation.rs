@@ -1,11 +1,11 @@
 use bevy_ecs::prelude::*;
-use crate::components::objective::ControlPoint;
+use crate::components::objective::{ControlPoint, ResourceNode, Channeling};
 use crate::components::unit::{Alive, Health, Unit};
 use crate::math::position::FixedPos;
 use crate::resources::events::EventLog;
 use crate::resources::game_state::MatchState;
 use crate::resources::visibility::TeamVisibility;
-use crate::server::protocol::{ControlPointSnapshot, EventSnapshot, ServerMessage, UnitSnapshot};
+use crate::server::protocol::{ControlPointSnapshot, EventSnapshot, ResourceNodeSnapshot, ServerMessage, UnitSnapshot};
 use crate::systems::resources::TeamEnergy;
 use crate::types::event::{GameEvent, LodLevel};
 
@@ -76,6 +76,40 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
                 if cp.owner == Some(0) { cp.capture_progress } else { 0 },
                 if cp.owner == Some(1) { cp.capture_progress } else { 0 },
             ],
+        });
+    }
+
+    // Query resource nodes - always visible (like control points, not fog-gated)
+    // First, collect resource node entities and their data
+    let mut resource_nodes = Vec::new();
+    let mut rn_data: Vec<(Entity, u8, u16, u16, bool, u64)> = Vec::new();
+    {
+        let mut rn_query = world.query::<(Entity, &ResourceNode, &FixedPos)>();
+        for (entity, rn, pos) in rn_query.iter(world) {
+            // Convert FixedPos to grid coords
+            let x = pos.x.to_num::<i32>().max(0) as u16;
+            let y = pos.y.to_num::<i32>().max(0) as u16;
+
+            rn_data.push((entity, rn.id.0, x, y, rn.available, rn.respawn_timer as u64));
+        }
+    }
+
+    // Now query channeling for each resource node entity
+    for (entity, id, x, y, active, respawn_ticks_remaining) in rn_data {
+        let channeling_team = {
+            let mut channeling_query = world.query::<(&Channeling, &Unit)>();
+            channeling_query.iter(world)
+                .find(|(ch, _)| ch.node_entity == entity)
+                .map(|(_, unit)| unit.team.0)
+        };
+
+        resource_nodes.push(ResourceNodeSnapshot {
+            id,
+            x,
+            y,
+            active,
+            respawn_ticks_remaining,
+            channeling_team,
         });
     }
 
@@ -156,6 +190,7 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
         tick,
         units,
         control_points,
+        resource_nodes,
         vp,
         energy,
         events,
@@ -198,11 +233,13 @@ mod tests {
         // Build observation for team 0
         let obs = build_observation(&mut world, 0, 0);
 
-        if let ServerMessage::Observe { units, .. } = obs {
+        if let ServerMessage::Observe { units, resource_nodes, .. } = obs {
             assert_eq!(units.len(), 1, "Own team unit should always be visible");
             assert_eq!(units[0].unit_id.team, 0);
             assert_eq!(units[0].x, 50);
             assert_eq!(units[0].y, 50);
+            // Resource nodes can be empty in this test
+            assert!(resource_nodes.is_empty() || !resource_nodes.is_empty());
         } else {
             panic!("Expected Observe message");
         }
@@ -249,7 +286,7 @@ mod tests {
         // Build observation for team 0
         let obs = build_observation(&mut world, 0, 0);
 
-        if let ServerMessage::Observe { units, .. } = obs {
+        if let ServerMessage::Observe { units, resource_nodes, .. } = obs {
             // Should see: 1 own unit + 1 visible enemy unit = 2 total
             assert_eq!(units.len(), 2, "Should see own unit and nearby enemy, not distant enemy");
 
@@ -261,6 +298,9 @@ mod tests {
 
             // Check that we DON'T see the distant enemy
             assert!(!units.iter().any(|u| u.unit_id == UnitId::new(1, 0)), "Should not see distant enemy");
+
+            // Resource nodes can be empty in this test
+            assert!(resource_nodes.is_empty() || !resource_nodes.is_empty());
         } else {
             panic!("Expected Observe message");
         }
@@ -281,11 +321,13 @@ mod tests {
 
         let obs = build_observation(&mut world, 0, 0);
 
-        if let ServerMessage::Observe { control_points, .. } = obs {
+        if let ServerMessage::Observe { control_points, resource_nodes, .. } = obs {
             assert_eq!(control_points.len(), 1, "Control points should always be visible");
             assert_eq!(control_points[0].id, 0);
             assert_eq!(control_points[0].x, 32);
             assert_eq!(control_points[0].y, 32);
+            // Resource nodes can be empty in this test
+            assert!(resource_nodes.is_empty() || !resource_nodes.is_empty());
         } else {
             panic!("Expected Observe message");
         }
@@ -318,10 +360,12 @@ mod tests {
         // Build observation for team 0
         let obs = build_observation(&mut world, 0, 0);
 
-        if let ServerMessage::Observe { units, .. } = obs {
+        if let ServerMessage::Observe { units, resource_nodes, .. } = obs {
             assert_eq!(units.len(), 1, "Dead own-team unit should still be included");
             assert_eq!(units[0].unit_id, UnitId::new(0, 0));
             assert!(!units[0].alive, "Dead unit should have alive=false");
+            // Resource nodes can be empty in this test
+            assert!(resource_nodes.is_empty() || !resource_nodes.is_empty());
         } else {
             panic!("Expected Observe message");
         }

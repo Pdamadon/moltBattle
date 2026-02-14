@@ -42,6 +42,7 @@ pub enum ServerMessage {
         tick: u64,
         units: Vec<UnitSnapshot>,
         control_points: Vec<ControlPointSnapshot>,
+        resource_nodes: Vec<ResourceNodeSnapshot>,
         vp: [u32; 2],
         energy: u32,
         events: Vec<EventSnapshot>,
@@ -118,6 +119,17 @@ pub struct ControlPointSnapshot {
     pub y: u16,
     pub owner: Option<u8>,
     pub capture_progress: [i32; 2],
+}
+
+/// Resource node state
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ResourceNodeSnapshot {
+    pub id: u8,
+    pub x: u16,
+    pub y: u16,
+    pub active: bool,
+    pub respawn_ticks_remaining: u64,
+    pub channeling_team: Option<u8>,
 }
 
 /// Simplified event for agents (LOD1 filtered)
