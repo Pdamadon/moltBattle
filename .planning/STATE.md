@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 8 of 18 (Economy Foundation)
-Plan: 3 of 4 in current phase
-Status: In progress
-Last activity: 2026-02-14 — Completed 08-03-PLAN.md (Worker AI & Economy Systems)
+Plan: 4 of 4 in current phase
+Status: Phase complete
+Last activity: 2026-02-14 — Completed 08-04-PLAN.md (Map Initialization & Integration)
 
-Progress: [███░░░░░░░] 75% (of Phase 8)
+Progress: [████░░░░░░] 100% (of Phase 8)
 
 ## Performance Metrics
 
@@ -33,20 +33,21 @@ Progress: [███░░░░░░░] 75% (of Phase 8)
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 3
-- Average duration: 3.5 min
-- Total execution time: 0.18 hours
+- Total plans completed: 4
+- Average duration: 4.0 min
+- Total execution time: 0.27 hours
 
 **By Phase (v2.0):**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
-| 08    | 3     | 11m    | 3.7m     |
+| 08    | 4     | 16m    | 4.0m     |
 
 **Recent Trend:**
 - v2.0 execution started
-- Plans 08-01 to 08-03: 2min, 3min, 5.5min
+- Plans 08-01 to 08-04: 2min, 3min, 5.5min, 5min
 - Trend: Consistent fast execution (2-6min per plan)
+- Phase 8 complete
 
 *Will update after each plan completion*
 
@@ -81,6 +82,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 08-03 | depleted flag on MineralPatch | Prevents duplicate depletion events |
 | 08-03 | Workers lose cargo if TownHall destroyed | No orphaned resources |
 | 08-03 | Gas geysers use refinery_built boolean | Simpler filtering than separate component query |
+| 08-04 | TownHall positions at (5,32) and (59,32) | Symmetric placement on 64x64 map |
+| 08-04 | Workers start at UnitId index 5 | Avoids collision with 5 combat units (indices 0-4) |
+| 08-04 | Economy systems run after v1.0 systems | worker_ai → depletion → reassignment, before win_check |
+| 08-04 | BuildingId uses single u16 (not team+index) | Different ID convention than UnitId |
 
 ### Pending Todos
 
@@ -88,22 +93,32 @@ Key architectural decisions from v1.0 that carry forward:
 
 ### Blockers/Concerns
 
-**Phase 8 readiness:**
-- Research recommends early performance budgeting (pathfinding on 96x96 with dynamic obstacles)
-- Balance DOA risk: rush timing must be playtested before building all features
-- Replay format versioning (v2.0 incompatible with v1.0) must be addressed in Phase 8
+**Phase 8 (Economy Foundation):**
+- ✅ COMPLETE - All requirements met (ECON-01 through ECON-07)
+- ✅ Workers auto-harvest from tick 1
+- ✅ Mineral patches deplete and trigger reassignment
+- ✅ All v1.0 systems still functional
 
 **Phase 9 readiness:**
 - Building placement validation requires pathfinding integration (buildings as dynamic obstacles)
 - Production queue non-determinism mitigation (sort by building ID before processing)
+- TownHall entities now available for queries
+- TeamResources available for cost checking
+- GasGeyser entities available for Refinery construction
+
+**Future concerns:**
+- Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
+- Performance budgeting needed for pathfinding on 96x96 with dynamic obstacles
+- Balance DOA risk: rush timing must be playtested before building all features
+- Replay format versioning (v2.0 incompatible with v1.0) must be addressed before Phase 18
 
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Completed 08-03-PLAN.md
+Stopped at: Completed 08-04-PLAN.md (Phase 8 complete)
 Resume file: None
-Next up: Execute 08-04-PLAN.md (Map Initialization)
+Next up: Phase 9 - Building Placement & Construction
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Completed 08-03 (Worker AI & Economy Systems)*
+*Last updated: 2026-02-14 — Completed 08-04 (Map Initialization & Integration) — Phase 8 COMPLETE*
