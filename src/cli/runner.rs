@@ -4,15 +4,23 @@ use crate::server::websocket::{ws_handler, AppState, MatchRequest};
 use axum::{routing::get, Router};
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 use tokio::sync::{mpsc, Mutex};
 
 /// Run a local match between two dummy agents
 pub async fn run_local_match(
     port: u16,
+    replay_out: Option<PathBuf>,
 ) -> Result<MatchResult, Box<dyn std::error::Error + Send + Sync>> {
     tracing::info!("Starting local match on port {}", port);
+
+    // Note: replay_out is accepted but not yet implemented for local matches
+    // Local matches use the orchestrator loop which auto-names replay files by match_id
+    // TODO: Add direct MatchOrchestrator creation for local matches to support custom replay path
+    if replay_out.is_some() {
+        tracing::warn!("--replay-out flag is not yet supported for local matches (coming in future plan)");
+    }
 
     // Create match request channel
     let (match_tx, match_rx) = mpsc::channel::<MatchRequest>(32);
@@ -26,7 +34,7 @@ pub async fn run_local_match(
     });
 
     // Spawn orchestrator loop with no tick delay (fast mode for local matches)
-    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None));
+    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None, None));
 
     // Build router with WebSocket route
     let app = Router::new()

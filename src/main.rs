@@ -26,6 +26,9 @@ enum Commands {
     Match {
         #[arg(long, default_value_t = 3031)]
         port: u16,
+        /// Optional path to save replay file
+        #[arg(long)]
+        replay_out: Option<std::path::PathBuf>,
     },
 }
 
@@ -47,8 +50,8 @@ async fn main() {
         Commands::Serve { port } => {
             run_server(port).await;
         }
-        Commands::Match { port } => {
-            run_match(port).await;
+        Commands::Match { port, replay_out } => {
+            run_match(port, replay_out).await;
         }
     }
 }
@@ -89,8 +92,8 @@ async fn run_server(port: u16) {
         .expect("Server error");
 }
 
-async fn run_match(port: u16) {
-    match run_local_match(port).await {
+async fn run_match(port: u16, replay_out: Option<std::path::PathBuf>) {
+    match run_local_match(port, replay_out).await {
         Ok(_result) => {
             // Result already printed by run_local_match
             std::process::exit(0);
