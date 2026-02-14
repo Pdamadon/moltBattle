@@ -1,0 +1,391 @@
+use crate::components::unit::{Alive, MovementTarget, Unit};
+use crate::math::position::FixedPos;
+use crate::resources::game_state::{MatchState, WinReason};
+use crate::resources::map::GameMap;
+use crate::server::observation::build_observation;
+use crate::server::protocol::{ServerMessage, UnitAction, UnitInfo};
+use crate::server::websocket::{AppState, MatchRequest};
+use crate::simulation::tick::Simulation;
+use bevy_ecs::prelude::*;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::mpsc;
+use tokio::time::{interval, timeout};
+
+/// Match orchestrator - bridges async WebSocket layer with sync simulation
+pub struct MatchOrchestrator {
+    sim: Simulation,
+    agents: [(String, mpsc::Sender<ServerMessage>); 2],
+    command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
+    match_id: String,
+    timeout_counts: [u32; 2], // Track consecutive timeouts per team
+}
+
+impl MatchOrchestrator {
+    /// Create new orchestrator with simulation and agent channels
+    pub fn new(
+        seed: u64,
+        agents: [(String, mpsc::Sender<ServerMessage>); 2],
+        command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
+    ) -> Self {
+        let match_id = uuid::Uuid::new_v4().to_string();
+        let sim = Simulation::new_with_setup(seed);
+
+        Self {
+            sim,
+            agents,
+            command_rx,
+            match_id,
+            timeout_counts: [0, 0],
+        }
+    }
+
+    /// Run the match orchestration loop
+    pub async fn run(mut self) {
+        tracing::info!("Match {} starting with seed {}", self.match_id, 0);
+
+        // Send MatchStart to both agents
+        self.send_match_start().await;
+
+        // Send initial observation (tick 0 state)
+        self.send_observations(0).await;
+
+        // Create 100ms tick interval
+        let mut tick_interval = interval(Duration::from_millis(100));
+
+        loop {
+            tick_interval.tick().await;
+
+            // Collect commands with 50ms timeout
+            let commands = self.collect_commands_with_timeout().await;
+
+            // Check for consecutive timeouts (forfeit after 3)
+            if let Some(forfeiting_team) = self.check_timeout_forfeits() {
+                self.forfeit_match(forfeiting_team).await;
+                break;
+            }
+
+            // Apply commands to simulation
+            self.apply_commands(&commands);
+
+            // Run simulation tick
+            self.sim.tick();
+
+            let current_tick = self.sim.current_tick();
+
+            // Send observations to both agents
+            self.send_observations(current_tick).await;
+
+            // Check if match ended
+            if self.sim.is_match_ended() {
+                self.send_match_end().await;
+                break;
+            }
+        }
+
+        tracing::info!("Match {} completed", self.match_id);
+    }
+
+    /// Send MatchStart message to both agents
+    async fn send_match_start(&mut self) {
+        // Query initial unit positions for each team
+        let team0_units = self.get_team_units(0);
+        let team1_units = self.get_team_units(1);
+
+        // Send to team 0
+        let msg0 = ServerMessage::MatchStart {
+            match_id: self.match_id.clone(),
+            team: 0,
+            map_width: 64,
+            map_height: 64,
+            units: team0_units,
+        };
+
+        // Send to team 1
+        let msg1 = ServerMessage::MatchStart {
+            match_id: self.match_id.clone(),
+            team: 1,
+            map_width: 64,
+            map_height: 64,
+            units: team1_units,
+        };
+
+        let _ = self.agents[0].1.send(msg0).await;
+        let _ = self.agents[1].1.send(msg1).await;
+
+        tracing::info!("MatchStart sent to both agents");
+    }
+
+    /// Get UnitInfo for all units on a team
+    fn get_team_units(&mut self, team: u8) -> Vec<UnitInfo> {
+        let mut units = Vec::new();
+        let world = self.sim.world_mut();
+
+        let mut query = world.query::<(&Unit, &FixedPos)>();
+        for (unit, pos) in query.iter(world) {
+            if unit.team.0 == team {
+                let unit_type = match unit.unit_type {
+                    crate::components::unit::UnitType::Tank => "tank",
+                    crate::components::unit::UnitType::Skirmisher => "skirmisher",
+                    crate::components::unit::UnitType::Disruptor => "disruptor",
+                    crate::components::unit::UnitType::Scout => "scout",
+                };
+
+                units.push(UnitInfo {
+                    unit_id: unit.id,
+                    unit_type: unit_type.to_string(),
+                    team,
+                    x: pos.x.to_num::<i32>().max(0) as u16,
+                    y: pos.y.to_num::<i32>().max(0) as u16,
+                });
+            }
+        }
+
+        units
+    }
+
+    /// Collect commands from agents with 50ms timeout
+    async fn collect_commands_with_timeout(&mut self) -> Vec<(u8, Vec<UnitAction>)> {
+        let mut commands = Vec::new();
+        let mut received_teams = [false, false];
+
+        // Try to collect commands from both teams within 50ms total
+        let result = timeout(Duration::from_millis(50), async {
+            while commands.len() < 2 {
+                if let Some((team, actions)) = self.command_rx.recv().await {
+                    if team < 2 && !received_teams[team as usize] {
+                        commands.push((team, actions));
+                        received_teams[team as usize] = true;
+                    }
+                }
+            }
+        })
+        .await;
+
+        // Update timeout counts
+        if result.is_err() {
+            // Timeout occurred - check which teams didn't respond
+            for team_idx in 0..2 {
+                if !received_teams[team_idx] {
+                    self.timeout_counts[team_idx] += 1;
+                    tracing::warn!("Team {} timeout (count: {})", team_idx, self.timeout_counts[team_idx]);
+                } else {
+                    // Reset timeout count on successful response
+                    self.timeout_counts[team_idx] = 0;
+                }
+            }
+        } else {
+            // Both teams responded in time
+            self.timeout_counts = [0, 0];
+        }
+
+        commands
+    }
+
+    /// Check if any team has 3 consecutive timeouts
+    fn check_timeout_forfeits(&self) -> Option<u8> {
+        if self.timeout_counts[0] >= 3 {
+            Some(0)
+        } else if self.timeout_counts[1] >= 3 {
+            Some(1)
+        } else {
+            None
+        }
+    }
+
+    /// Forfeit a team due to timeout
+    async fn forfeit_match(&mut self, forfeiting_team: u8) {
+        tracing::warn!("Team {} forfeited due to timeouts", forfeiting_team);
+
+        let world = self.sim.world_mut();
+        let mut match_state = world.get_resource_mut::<MatchState>().unwrap();
+        match_state.forfeit(forfeiting_team);
+
+        self.send_match_end().await;
+    }
+
+    /// Apply agent commands to the simulation
+    fn apply_commands(&mut self, commands: &[(u8, Vec<UnitAction>)]) {
+        let world = self.sim.world_mut();
+
+        for (team, actions) in commands {
+            for action in actions {
+                apply_single_action(world, *team, action);
+            }
+        }
+    }
+
+    /// Send observations to both agents
+    async fn send_observations(&mut self, tick: u64) {
+        let world = self.sim.world_mut();
+
+        let obs0 = build_observation(world, 0, tick);
+        let obs1 = build_observation(world, 1, tick);
+
+        let _ = self.agents[0].1.send(obs0).await;
+        let _ = self.agents[1].1.send(obs1).await;
+    }
+
+    /// Send MatchEnd message to both agents
+    async fn send_match_end(&mut self) {
+        let match_state = self.sim.get_match_state();
+
+        let winner = match_state.winner.unwrap_or(0);
+        let reason = match match_state.win_reason {
+            Some(WinReason::VpThreshold) => "vp_threshold",
+            Some(WinReason::TimeLimit) => "time_limit",
+            Some(WinReason::Forfeit) => "forfeit",
+            None => "unknown",
+        };
+
+        let msg = ServerMessage::MatchEnd {
+            winner,
+            reason: reason.to_string(),
+            final_vp: match_state.vp,
+        };
+
+        let _ = self.agents[0].1.send(msg.clone()).await;
+        let _ = self.agents[1].1.send(msg).await;
+
+        tracing::info!("MatchEnd sent: winner={}, reason={}", winner, reason);
+    }
+}
+
+/// Apply a single action to the ECS world
+fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
+    match action {
+        UnitAction::Move { unit_id, target_x, target_y } => {
+            // Find the entity with this UnitId
+            let mut query = world.query::<(Entity, &Unit, Option<&Alive>)>();
+            let entity_opt = query
+                .iter(world)
+                .find(|(_, unit, _)| unit.id == *unit_id && unit.team.0 == team)
+                .map(|(entity, _, _)| entity);
+
+            if let Some(entity) = entity_opt {
+                // Only move if unit is alive
+                let is_alive = world.get::<Alive>(entity).is_some();
+                if is_alive {
+                    // Calculate path using A*
+                    let map = world.get_resource::<GameMap>().expect("GameMap should exist");
+                    let pos = world.get::<FixedPos>(entity).unwrap();
+                    let start = (
+                        pos.x.to_num::<i32>().max(0) as usize,
+                        pos.y.to_num::<i32>().max(0) as usize,
+                    );
+                    let goal = (*target_x as usize, *target_y as usize);
+
+                    if let Some((path, _cost)) = map.find_path(start, goal) {
+                        // Insert MovementTarget component
+                        world.entity_mut(entity).insert(MovementTarget {
+                            path,
+                            path_index: 1, // Skip start position
+                        });
+                    }
+                }
+            }
+        }
+
+        UnitAction::Attack { unit_id, target_id: _ } => {
+            // Find the attacking unit
+            let mut query = world.query::<(Entity, &Unit, Option<&Alive>)>();
+            let entity_opt = query
+                .iter(world)
+                .find(|(_, unit, _)| unit.id == *unit_id && unit.team.0 == team)
+                .map(|(entity, _, _)| entity);
+
+            if let Some(entity) = entity_opt {
+                // Only attack if unit is alive
+                let is_alive = world.get::<Alive>(entity).is_some();
+                if is_alive {
+                    // Attack logic is handled by combat system
+                    // For now, we just validate the target exists
+                    // The combat system will handle actual targeting
+                    // TODO: Store target_id in a TargetEnemy component when that's added
+                }
+            }
+        }
+
+        UnitAction::UseTactic { unit_id, tactic, target_x, target_y } => {
+            // Find the unit
+            let mut query = world.query::<(Entity, &Unit, Option<&Alive>)>();
+            let entity_opt = query
+                .iter(world)
+                .find(|(_, unit, _)| unit.id == *unit_id && unit.team.0 == team)
+                .map(|(entity, _, _)| entity);
+
+            if let Some(_entity) = entity_opt {
+                // Tactical abilities will be implemented in later plans
+                // For now, just log it
+                tracing::debug!("UseTactic for unit {:?}: {} at ({}, {})", unit_id, tactic, target_x, target_y);
+            }
+        }
+
+        UnitAction::Hold { unit_id } => {
+            // Find the unit and remove MovementTarget if present
+            let mut query = world.query::<(Entity, &Unit)>();
+            let entity_opt = query
+                .iter(world)
+                .find(|(_, unit)| unit.id == *unit_id && unit.team.0 == team)
+                .map(|(entity, _)| entity);
+
+            if let Some(entity) = entity_opt {
+                world.entity_mut(entity).remove::<MovementTarget>();
+            }
+        }
+    }
+}
+
+/// Orchestrator loop that listens for match requests and spawns matches
+pub async fn run_orchestrator_loop(
+    mut match_rx: mpsc::Receiver<MatchRequest>,
+    app_state: Arc<AppState>,
+) {
+    tracing::info!("Match orchestrator loop started");
+
+    while let Some(request) = match_rx.recv().await {
+        tracing::info!("Match request received: {} vs {}", request.agent_a, request.agent_b);
+
+        // Look up both agents in registry
+        let registry = app_state.agent_registry.lock().await;
+        let agent_a_info = registry.get(&request.agent_a).cloned();
+        let agent_b_info = registry.get(&request.agent_b).cloned();
+        drop(registry);
+
+        if agent_a_info.is_none() || agent_b_info.is_none() {
+            tracing::error!("One or both agents not found in registry");
+            continue;
+        }
+
+        let agent_a = agent_a_info.unwrap();
+        let agent_b = agent_b_info.unwrap();
+
+        // Generate seed for this match using timestamp
+        // Note: This is non-deterministic, but that's OK - we WANT different match seeds
+        // The simulation itself will be deterministic given this seed
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos() as u64;
+
+        // Create command channel
+        let (_command_tx, command_rx) = mpsc::channel::<(u8, Vec<UnitAction>)>(32);
+
+        // Create orchestrator
+        let agents = [
+            (agent_a.agent_id.clone(), agent_a.session_tx.clone()),
+            (agent_b.agent_id.clone(), agent_b.session_tx.clone()),
+        ];
+
+        let orchestrator = MatchOrchestrator::new(seed, agents, command_rx);
+
+        // Spawn match in background
+        tokio::spawn(async move {
+            orchestrator.run().await;
+        });
+
+        tracing::info!("Match spawned between {} and {}", agent_a.agent_name, agent_b.agent_name);
+    }
+
+    tracing::info!("Match orchestrator loop terminated");
+}

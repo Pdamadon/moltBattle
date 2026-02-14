@@ -1,5 +1,6 @@
 use axum::{routing::get, Router};
 use clap::Parser;
+use moltbots_sim::server::orchestrator::run_orchestrator_loop;
 use moltbots_sim::server::websocket::{ws_handler, AppState, MatchRequest};
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 use tokio::sync::{mpsc, Mutex};
@@ -30,8 +31,8 @@ async fn main() {
 
     tracing::info!("Initializing MoltBots server...");
 
-    // Create match request channel (receiver not used yet - Plan 03)
-    let (match_tx, mut _match_rx) = mpsc::channel::<MatchRequest>(32);
+    // Create match request channel
+    let (match_tx, match_rx) = mpsc::channel::<MatchRequest>(32);
 
     // Create shared application state
     let app_state = Arc::new(AppState {
@@ -39,6 +40,9 @@ async fn main() {
         match_queue: Arc::new(Mutex::new(Vec::new())),
         match_tx,
     });
+
+    // Spawn orchestrator loop
+    tokio::spawn(run_orchestrator_loop(match_rx, app_state.clone()));
 
     // Build router with WebSocket route
     let app = Router::new()
