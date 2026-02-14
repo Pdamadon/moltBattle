@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 4 of 7 (3D Viewer + Event Streaming) — IN PROGRESS
-Plan: 3 of 7 complete
+Plan: 4 of 7 complete
 Status: In progress
-Last activity: 2026-02-14 — Completed 04-03-PLAN.md
+Last activity: 2026-02-13 — Completed 04-04-PLAN.md
 
-Progress: [████████████████████░] 90% (18 of 20 plans complete across phases 1-4)
+Progress: [████████████████████░] 95% (19 of 20 plans complete across phases 1-4)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 18
-- Average duration: 9.6 min
-- Total execution time: 2.89 hours
+- Total plans completed: 19
+- Average duration: 9.1 min
+- Total execution time: 2.92 hours
 
 **By Phase:**
 
@@ -30,11 +30,11 @@ Progress: [████████████████████░] 90% 
 | 01    | 7     | 54m    | 7.7m     |
 | 02    | 5     | 91m    | 18.2m    |
 | 03    | 3     | 17m    | 5.7m     |
-| 04    | 3     | 11m    | 3.7m     |
+| 04    | 4     | 13m    | 3.3m     |
 
 **Recent Trend:**
-- Last 5 plans: 03-02 (8m), 03-03 (5m), 04-01 (2m), 04-02 (6m), 04-03 (3m)
-- Trend: Phase 4 maintaining excellent velocity - data pipeline clean and fast
+- Last 5 plans: 03-03 (5m), 04-01 (2m), 04-02 (6m), 04-03 (3m), 04-04 (2m)
+- Trend: Phase 4 maintaining exceptional velocity - clean architecture paying dividends
 
 *Updated after each plan completion*
 
@@ -47,6 +47,11 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 04-04 | Instanced meshes group units by type | One InstancedMesh per unit type (tank/skirmisher/disruptor/scout) for efficient rendering vs individual meshes per unit |
+| 04-04 | Type-specific geometries for unit types | Tank=Box(0.7×0.7×0.9), Skirmisher=Box(0.5×0.5×0.7), Disruptor=Octahedron(0.45), Scout=Sphere(0.35) for instant visual recognition |
+| 04-04 | Standard team colors blue/red with gray for dead | Team 0=#3b82f6 (blue), Team 1=#ef4444 (red), dead=#666666 (gray) provides high contrast and clear state indication |
+| 04-04 | Control points show ownership via cylinder color | Cylinder (1.2r, 0.3h) with ring indicator (2.0r) at 0.2 opacity shows capture radius |
+| 04-04 | Resource nodes use emissive glow for active state | Active nodes green (#48bb78) with 0.3 emissive, depleted gray (#4a5568) no emissive, channeling shows team ring |
 | 04-03 | 150ms render delay for interpolation buffer | Balances network jitter buffer (prevents stuttering) with acceptable spectator latency |
 | 04-03 | Units indexed by 'team_index' key | ${unit.unit_id.team}_${unit.unit_id.index} enables O(1) lookups in store and interpolator |
 | 04-03 | Linear interpolation for 10Hz snapshots | Sufficient for grid-based movement, simpler than cubic/hermite |
@@ -162,6 +167,7 @@ None yet.
 - ✅ Plan 01 complete: Viewer foundation with Vite + React + R3F, TypeScript protocol types, 64x64 grid scene
 - ✅ Plan 02 complete: ResourceNodeSnapshot in observations, /spectate endpoint, replay-export CLI
 - ✅ Plan 03 complete: WebSocket client, Zustand stores, interpolation buffer (10Hz to 60fps)
+- ✅ Plan 04 complete: 3D entity rendering with instanced meshes, control points, resource nodes
 - Frontend project scaffolded with modern tooling
 - TypeScript types match Rust ServerMessage protocol exactly
 - 3D battlefield renders with OrbitControls
@@ -171,7 +177,11 @@ None yet.
 - Data pipeline ready: WebSocket → Store → Interpolator
 - gameStore indexes units by team_index, CPs/resource nodes by id
 - InterpolationBuffer lerps positions with 150ms render delay
-- Next: Plan 04 (3D unit rendering with meshes, health bars)
+- Units render with type-specific shapes (box/octahedron/sphere) and team colors (blue/red)
+- Control points show ownership with cylinders and capture rings
+- Resource nodes display active (green emissive) vs depleted (gray) states
+- Instanced mesh rendering optimizes performance
+- Next: Plan 05 (Health bars and UI overlays)
 
 **Blockers:** None
 
@@ -181,10 +191,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-14
-Stopped at: Completed 04-03-PLAN.md
+Last session: 2026-02-13
+Stopped at: Completed 04-04-PLAN.md
 Resume file: None
-Next up: Plan 04-04 (3D unit rendering with meshes, health bars, interpolated positions)
+Next up: Plan 04-05 (Health bars and UI overlays)
 
 ---
 *State initialized: 2026-02-13*
