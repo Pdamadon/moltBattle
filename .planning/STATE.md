@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 9 of 18 (Buildings & Construction)
-Plan: 3 of 4 complete
-Status: In progress
-Last activity: 2026-02-14 — Completed 09-03-PLAN.md
+Plan: 4 of 4 complete
+Status: Phase complete
+Last activity: 2026-02-14 — Completed 09-04-PLAN.md
 
-Progress: [█░░░░░░░░░] 9% (of v2.0 milestone — 1/11 phases)
+Progress: [██░░░░░░░░] 18% (of v2.0 milestone — 2/11 phases)
 
 ## Performance Metrics
 
@@ -33,22 +33,22 @@ Progress: [█░░░░░░░░░] 9% (of v2.0 milestone — 1/11 phases
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 7
-- Average duration: 4.1 min
-- Total execution time: 0.48 hours
+- Total plans completed: 8
+- Average duration: 5.4 min
+- Total execution time: 0.72 hours
 
 **By Phase (v2.0):**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
 | 08    | 4     | 16m    | 4.0m     |
-| 09    | 3     | 13m    | 4.3m     |
+| 09    | 4     | 26m    | 6.5m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 09-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min
-- Trend: Consistent fast execution (2-6min per plan)
-- Phase 8 complete, Phase 9 in progress (3 of 4 plans complete)
+- Plans 08-01 to 09-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min
+- Trend: Generally fast execution (2-6min), occasional longer plans (13min for integration-heavy tasks)
+- Phase 8 complete, Phase 9 complete ✅
 
 *Will update after each plan completion*
 
@@ -98,6 +98,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 09-03 | Building vision_radius stored in component | Avoids BalanceConfig lookups in hot-path fog_system (runs every tick) |
 | 09-03 | Under-construction buildings provide reduced vision (radius 2) | Construction site awareness without full type-based vision |
 | 09-03 | HP scaling uses i64 intermediate | Prevents fixed-point overflow during construction progress updates |
+| 09-04 | Fixed 50-tick default for all unit production | Unit-specific build times not yet in balance.ron, can be added later |
+| 09-04 | Clockwise spiral search for adjacent spawning | Deterministic scan order ensures reproducibility |
+| 09-04 | NextUnitId counters start at 11 per team | Avoids collision with initial units (5 combat + 6 workers) |
+| 09-04 | Build handler extracts config before spawning | Avoids borrow checker issues by dropping references before mutation |
 | 09-03 | Building vision from CENTER position | (position + footprint/2) for symmetric vision around buildings |
 
 ### Pending Todos
@@ -112,12 +116,17 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ Mineral patches deplete and trigger reassignment
 - ✅ All v1.0 systems still functional
 
-**Phase 9 readiness:**
-- Building placement validation requires pathfinding integration (buildings as dynamic obstacles)
-- Production queue non-determinism mitigation (sort by building ID before processing)
-- TownHall entities now available for queries
-- TeamResources available for cost checking
-- GasGeyser entities available for Refinery construction
+**Phase 9:**
+- ✅ COMPLETE - All requirements met (buildings, construction, production)
+- ✅ Build/Produce/CancelBuild actions fully implemented
+- ✅ All systems wired into tick schedule with deterministic ordering
+- ✅ 158 tests passing (up from 149)
+
+**Phase 10 readiness:**
+- Production system ready for unit-specific build times
+- Unit-to-building production mapping ready for refinement
+- NextUnitId counters ready for dynamic spawning
+- No blockers
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -128,9 +137,9 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Completed 09-03-PLAN.md
+Stopped at: Completed 09-04-PLAN.md
 Resume file: None
-Next up: Continue Phase 9 plan 09-04 (Build Action Handlers)
+Next up: Phase 10 (Unit Roles & Abilities) - ready to begin
 
 ---
 *State initialized: 2026-02-13*
