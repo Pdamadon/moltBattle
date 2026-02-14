@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 9 of 18 (Buildings & Construction)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-02-14 — Phase 8 (Economy Foundation) verified and complete
+Plan: 1 of TBD in current phase
+Status: In progress
+Last activity: 2026-02-14 — Completed 09-01-PLAN.md
 
 Progress: [█░░░░░░░░░] 9% (of v2.0 milestone — 1/11 phases)
 
@@ -33,21 +33,22 @@ Progress: [█░░░░░░░░░] 9% (of v2.0 milestone — 1/11 phases
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 4
-- Average duration: 4.0 min
-- Total execution time: 0.27 hours
+- Total plans completed: 5
+- Average duration: 3.6 min
+- Total execution time: 0.30 hours
 
 **By Phase (v2.0):**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
 | 08    | 4     | 16m    | 4.0m     |
+| 09    | 1     | 2m     | 2.0m     |
 
 **Recent Trend:**
-- v2.0 execution started
-- Plans 08-01 to 08-04: 2min, 3min, 5.5min, 5min
+- v2.0 execution in progress
+- Plans 08-01 to 09-01: 2min, 3min, 5.5min, 5min, 2min
 - Trend: Consistent fast execution (2-6min per plan)
-- Phase 8 complete
+- Phase 8 complete, Phase 9 in progress
 
 *Will update after each plan completion*
 
@@ -86,6 +87,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 08-04 | Workers start at UnitId index 5 | Avoids collision with 5 combat units (indices 0-4) |
 | 08-04 | Economy systems run after v1.0 systems | worker_ai → depletion → reassignment, before win_check |
 | 08-04 | BuildingId uses single u16 (not team+index) | Different ID convention than UnitId |
+| 09-01 | BuildingType enum serde rename_all PascalCase | Matches balance.ron keys automatically |
+| 09-01 | ConstructionState tracks constructor Entity | Foundation for multi-worker construction |
+| 09-01 | ProductionQueue max 5 items | Standard RTS depth for strategic queue management |
+| 09-01 | TownHall/Refinery dual identity preserved | Marker components for economy queries + Building component for construction |
 
 ### Pending Todos
 
@@ -115,10 +120,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Phase 8 verified and complete
+Stopped at: Completed 09-01-PLAN.md
 Resume file: None
-Next up: /gsd:discuss-phase 9 or /gsd:plan-phase 9
+Next up: Continue Phase 9 plans
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Phase 8 (Economy Foundation) verified and complete*
+*Last updated: 2026-02-14 — Completed 09-01-PLAN.md (Building Types & Balance)*
