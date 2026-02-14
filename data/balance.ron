@@ -1,0 +1,98 @@
+(
+    worker: (
+        cost: (minerals: 50, gas: 0, supply: 1),
+        stats: (
+            max_health: 40,
+            move_speed_thousandths: 500,
+            vision_radius: 4,
+            harvest_amount: 5,
+            harvest_duration: 10,
+            deposit_duration: 4,
+            gas_harvest_amount: 4,
+            gas_harvest_duration: 12,
+        ),
+    ),
+    units: {
+        "Tank": (
+            cost: (minerals: 150, gas: 50, supply: 3),
+            stats: (
+                max_health: 200,
+                move_speed_thousandths: 300,
+                attack_damage: 25,
+                attack_range: 3,
+                attack_cooldown: 10,
+                vision_radius: 5,
+            ),
+        ),
+        "Skirmisher": (
+            cost: (minerals: 75, gas: 0, supply: 1),
+            stats: (
+                max_health: 100,
+                move_speed_thousandths: 600,
+                attack_damage: 15,
+                attack_range: 5,
+                attack_cooldown: 7,
+                vision_radius: 6,
+            ),
+        ),
+        "Disruptor": (
+            cost: (minerals: 100, gas: 75, supply: 2),
+            stats: (
+                max_health: 120,
+                move_speed_thousandths: 400,
+                attack_damage: 35,
+                attack_range: 4,
+                attack_cooldown: 15,
+                vision_radius: 4,
+            ),
+        ),
+        "Scout": (
+            cost: (minerals: 50, gas: 0, supply: 1),
+            stats: (
+                max_health: 80,
+                move_speed_thousandths: 800,
+                attack_damage: 10,
+                attack_range: 3,
+                attack_cooldown: 5,
+                vision_radius: 8,
+            ),
+        ),
+    },
+    buildings: {
+        "TownHall": (
+            cost: (minerals: 400, gas: 0, supply: 0),
+            stats: (
+                max_health: 1500,
+                vision_radius: 8,
+                provides_supply: 10,
+            ),
+        ),
+        "Refinery": (
+            cost: (minerals: 75, gas: 0, supply: 0),
+            stats: (
+                max_health: 500,
+                vision_radius: 3,
+                provides_supply: 0,
+            ),
+        ),
+    },
+    resource_nodes: (
+        mineral_patch: (
+            total_minerals: 1500,
+            optimal_workers: 2,
+            max_workers: 3,
+        ),
+        gas_geyser: (
+            optimal_workers: 3,
+            requires_refinery: true,
+        ),
+    ),
+    starting_conditions: (
+        minerals: 100,
+        gas: 0,
+        workers: 6,
+        town_halls: 1,
+        mineral_patches_per_base: 6,
+        gas_geysers_per_base: 1,
+    ),
+)
