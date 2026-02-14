@@ -67,6 +67,8 @@ pub struct BuildingStatsConfig {
     pub max_health: u32,
     pub vision_radius: u32,
     pub provides_supply: u32,
+    pub build_time: u32,
+    pub footprint: (u32, u32),
 }
 
 #[derive(Deserialize, Debug, Clone)]

@@ -65,6 +65,38 @@
                 max_health: 1500,
                 vision_radius: 8,
                 provides_supply: 10,
+                build_time: 100,
+                footprint: (3, 3),
+            ),
+        ),
+        "Barracks": (
+            cost: (minerals: 150, gas: 0, supply: 0),
+            stats: (
+                max_health: 1000,
+                vision_radius: 5,
+                provides_supply: 0,
+                build_time: 60,
+                footprint: (3, 2),
+            ),
+        ),
+        "Armory": (
+            cost: (minerals: 200, gas: 50, supply: 0),
+            stats: (
+                max_health: 1000,
+                vision_radius: 5,
+                provides_supply: 0,
+                build_time: 80,
+                footprint: (3, 2),
+            ),
+        ),
+        "TechLab": (
+            cost: (minerals: 200, gas: 100, supply: 0),
+            stats: (
+                max_health: 800,
+                vision_radius: 5,
+                provides_supply: 0,
+                build_time: 100,
+                footprint: (3, 2),
             ),
         ),
         "Refinery": (
@@ -73,6 +105,38 @@
                 max_health: 500,
                 vision_radius: 3,
                 provides_supply: 0,
+                build_time: 40,
+                footprint: (2, 2),
+            ),
+        ),
+        "Turret": (
+            cost: (minerals: 100, gas: 0, supply: 0),
+            stats: (
+                max_health: 400,
+                vision_radius: 5,
+                provides_supply: 0,
+                build_time: 40,
+                footprint: (2, 2),
+            ),
+        ),
+        "SupplyDepot": (
+            cost: (minerals: 100, gas: 0, supply: 0),
+            stats: (
+                max_health: 500,
+                vision_radius: 5,
+                provides_supply: 10,
+                build_time: 50,
+                footprint: (2, 2),
+            ),
+        ),
+        "Watchtower": (
+            cost: (minerals: 75, gas: 0, supply: 0),
+            stats: (
+                max_health: 300,
+                vision_radius: 10,
+                provides_supply: 0,
+                build_time: 30,
+                footprint: (2, 2),
             ),
         ),
     },
