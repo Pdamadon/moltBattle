@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-02-13)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 2: Agent API & Orchestration
+**Current focus:** Phase 3: Replay System
 
 ## Current Position
 
-Phase: 2 of 7 (Agent API & Orchestration)
-Plan: 5 of 5 in current phase
-Status: Phase complete ✅
-Last activity: 2026-02-14 — Completed 02-05-PLAN.md (Integration Testing)
+Phase: 3 of 7 (Replay System)
+Plan: 1 of 4 in current phase
+Status: In progress
+Last activity: 2026-02-14 — Completed 03-01-PLAN.md (Replay Foundation)
 
-Progress: [██████████] 100% (12 of 12 plans complete across all phases)
+Progress: [█████████████░░░░░░░░] 65% (13 of 20 plans complete across all phases)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 12
-- Average duration: 13.3 min
-- Total execution time: 2.63 hours
+- Total plans completed: 13
+- Average duration: 12.2 min
+- Total execution time: 2.70 hours
 
 **By Phase:**
 
@@ -29,10 +29,11 @@ Progress: [██████████] 100% (12 of 12 plans complete across 
 |-------|-------|--------|----------|
 | 01    | 7     | 54m    | 7.7m     |
 | 02    | 5     | 91m    | 18.2m    |
+| 03    | 1     | 4m     | 4.0m     |
 
 **Recent Trend:**
-- Last 5 plans: 02-01 (3m), 02-02 (4m), 02-03 (5m), 02-04 (4m), 02-05 (75m)
-- Trend: Phase 2 completed - final plan took longer due to command flow wiring and integration testing infrastructure
+- Last 5 plans: 02-02 (4m), 02-03 (5m), 02-04 (4m), 02-05 (75m), 03-01 (4m)
+- Trend: Phase 3 started strong - foundation plan completed quickly, built on existing determinism infrastructure
 
 *Updated after each plan completion*
 
@@ -45,6 +46,12 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 03-01 | Sort all ECS collections by ID before serialization | Ensures deterministic hashing - ECS iteration order is non-deterministic |
+| 03-01 | MBRS magic bytes with version field | Fast file format detection without decompressing, supports future format upgrades |
+| 03-01 | WorldStateData as serializable ECS representation | bevy_ecs::World cannot be directly serialized; need custom types for snapshot |
+| 03-01 | Serialize fixed-point as raw i32 bits | Ensures exact reproduction of fixed-point values via .to_bits() |
+| 03-01 | zstd level 3 for replay compression | Balance of compression ratio and speed; replays aren't written in hot path |
+| 03-01 | Postcard for replay serialization | Deterministic, schema evolution support, smaller size than bincode |
 | 02-05 | Match assignments registry for command routing | Maps agent_id to (match_id, team, command_tx) for routing commands from sessions to correct orchestrator |
 | 02-05 | Lazy state transition from Queued to Playing | Session transitions on first Action message, handles timing between match start and agent readiness |
 | 02-05 | Simple LCG for dummy agent randomness | Avoids std_rng dependency, acceptable for agent-side (not simulation) randomness |
@@ -118,10 +125,12 @@ None yet.
 - ✅ Integration tests validate full agent lifecycle
 - ✅ All 80 Phase 1 tests still passing (zero regressions)
 
-**Phase 3 Ready (Replay System):**
-- EventLog provides LOD-filtered events ready for recording
-- MatchState tracks winner/VP for replay metadata
-- Deterministic simulation verified (100 identical runs from same seed)
+**Phase 3 Status: IN PROGRESS**
+- ✅ Plan 01 complete: Replay file format with postcard, zstd, blake3
+- ✅ ReplayFile save/load with compression working
+- ✅ Deterministic world state hashing verified
+- ✅ StateSnapshot serialization utilities ready
+- 🔄 Next: Plan 02 (Replay Recorder) to capture matches to disk
 
 **Phase 4 Ready (Viewer UI):**
 - WebSocket protocol fully specified and tested
@@ -130,15 +139,15 @@ None yet.
 
 **Blockers:** None
 
-**Concerns:** None - both Phase 1 and Phase 2 complete and validated
+**Concerns:** None - Phases 1-2 complete, Phase 3 Plan 01 complete with zero regressions (87/87 tests passing)
 
 ## Session Continuity
 
-Last session: 2026-02-14 01:38 UTC
-Stopped at: Completed 02-05-PLAN.md (Integration Testing) - Phase 2 complete ✅
+Last session: 2026-02-14 03:29 UTC
+Stopped at: Completed 03-01-PLAN.md (Replay Foundation)
 Resume file: None
-Next up: Phase 3 (Replay System) planning
+Next up: Phase 3 Plan 02 (Replay Recorder)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-13*
+*Last updated: 2026-02-14*
