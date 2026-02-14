@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 10 of 18 (Production & Unit Types)
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-02-14 — Completed Phase 9 (Buildings & Construction)
+Plan: 02 of 04 (Supply System & Permanent Death)
+Status: In progress
+Last activity: 2026-02-14 — Completed 10-02-PLAN.md
 
-Progress: [██░░░░░░░░] 18% (of v2.0 milestone — 2/11 phases)
+Progress: [██░░░░░░░░] 20% (of v2.0 milestone — 2.5/11 phases)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [██░░░░░░░░] 18% (of v2.0 milestone — 2/11 phase
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 8
-- Average duration: 5.4 min
-- Total execution time: 0.72 hours
+- Total plans completed: 9
+- Average duration: 5.3 min
+- Total execution time: 0.80 hours
 
 **By Phase (v2.0):**
 
@@ -43,12 +43,13 @@ Progress: [██░░░░░░░░] 18% (of v2.0 milestone — 2/11 phase
 |-------|-------|--------|----------|
 | 08    | 4     | 16m    | 4.0m     |
 | 09    | 4     | 26m    | 6.5m     |
+| 10    | 1     | 6m     | 6.0m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 09-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min
-- Trend: Generally fast execution (2-6min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete, Phase 9 complete ✅
+- Plans 08-01 to 10-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min
+- Trend: Consistently fast execution (2-6min), occasional longer plans (13min for integration-heavy tasks)
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 in progress
 
 *Will update after each plan completion*
 
@@ -103,6 +104,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 09-04 | NextUnitId counters start at 11 per team | Avoids collision with initial units (5 combat + 6 workers) |
 | 09-04 | Build handler extracts config before spawning | Avoids borrow checker issues by dropping references before mutation |
 | 09-03 | Building vision from CENTER position | (position + footprint/2) for symmetric vision around buildings |
+| 10-02 | MAX_SUPPLY_CAP set to 100 | Hard limit prevents unbounded army growth, standard RTS resource management |
+| 10-02 | supply_used clamped when supply_cap decreases | Prevents deadlock scenario where supply_used > supply_cap blocks production forever |
+| 10-02 | Permanent death (no respawns) | v2.0: units despawned on death, forces economy/production to matter |
+| 10-02 | Supply freed on death | death_system frees supply before despawn to maintain accurate tracking |
 
 ### Pending Todos
 
@@ -122,11 +127,13 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ All systems wired into tick schedule with deterministic ordering
 - ✅ 158 tests passing (up from 149)
 
-**Phase 10 readiness:**
-- Production system ready for unit-specific build times
-- Unit-to-building production mapping ready for refinement
-- NextUnitId counters ready for dynamic spawning
-- No blockers
+**Phase 10 (Production & Unit Types):**
+- ✅ Plan 10-02 COMPLETE - Supply system and permanent death
+- Supply tracking fully functional (add/free/cap management)
+- Unit death frees supply correctly
+- Building lifecycle adjusts supply cap
+- 172 tests passing (up from 169)
+- Ready for unit production integration
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -136,11 +143,11 @@ Key architectural decisions from v1.0 that carry forward:
 
 ## Session Continuity
 
-Last session: 2026-02-14
-Stopped at: Completed Phase 9
+Last session: 2026-02-14T23:14:44Z
+Stopped at: Completed 10-02-PLAN.md
 Resume file: None
-Next up: Plan Phase 10 (Production & Unit Types)
+Next up: Continue Phase 10 (Plans 10-03 and 10-04 remaining)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Completed Phase 9 (Buildings & Construction)*
+*Last updated: 2026-02-14 — Completed 10-02 (Supply System & Permanent Death)*
