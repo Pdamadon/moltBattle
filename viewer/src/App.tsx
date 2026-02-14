@@ -1,6 +1,7 @@
 import Viewer from './components/Viewer';
 import ConnectionPanel from './components/ConnectionPanel';
 import ReplayControls from './components/ReplayControls';
+import HUD from './components/HUD';
 
 export default function App() {
   return (
@@ -13,6 +14,9 @@ export default function App() {
 
       {/* Overlay: Replay Controls - Bottom, visible in replay mode */}
       <ReplayControls />
+
+      {/* Overlay: HUD - Scoreboard and fog-of-war toggle */}
+      <HUD />
     </>
   );
 }

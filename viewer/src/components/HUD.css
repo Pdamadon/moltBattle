@@ -1,0 +1,15 @@
+.hud-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 100;
+}
+
+/* Override pointer-events for interactive elements */
+.hud-container .scoreboard,
+.hud-container .fog-toggle {
+  pointer-events: auto;
+}
