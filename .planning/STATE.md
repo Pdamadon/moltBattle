@@ -10,17 +10,17 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 3 of 7 (Replay System)
-Plan: 1 of 4 in current phase
+Plan: 3 of 4 in current phase
 Status: In progress
-Last activity: 2026-02-14 — Completed 03-01-PLAN.md (Replay Foundation)
+Last activity: 2026-02-14 — Completed 03-03-PLAN.md (Replay Player & Verification)
 
-Progress: [█████████████░░░░░░░░] 65% (13 of 20 plans complete across all phases)
+Progress: [██████████████░░░░░░░] 70% (14 of 20 plans complete across all phases)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13
-- Average duration: 12.2 min
+- Total plans completed: 14
+- Average duration: 11.6 min
 - Total execution time: 2.70 hours
 
 **By Phase:**
@@ -29,11 +29,11 @@ Progress: [█████████████░░░░░░░░] 65% 
 |-------|-------|--------|----------|
 | 01    | 7     | 54m    | 7.7m     |
 | 02    | 5     | 91m    | 18.2m    |
-| 03    | 1     | 4m     | 4.0m     |
+| 03    | 2     | 9m     | 4.5m     |
 
 **Recent Trend:**
-- Last 5 plans: 02-02 (4m), 02-03 (5m), 02-04 (4m), 02-05 (75m), 03-01 (4m)
-- Trend: Phase 3 started strong - foundation plan completed quickly, built on existing determinism infrastructure
+- Last 5 plans: 02-03 (5m), 02-04 (4m), 02-05 (75m), 03-01 (4m), 03-03 (5m)
+- Trend: Phase 3 maintaining excellent velocity - player and verification built quickly on foundation
 
 *Updated after each plan completion*
 
@@ -46,6 +46,10 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 03-03 | Backward seeking via reset + replay from 0 | Simple implementation, acceptable for 7200-tick match (<1 sec in release); snapshot optimization deferred |
+| 03-03 | apply_single_action made public | ReplayPlayer needs to re-apply actions during playback; shared logic with orchestrator |
+| 03-03 | verify_replay checks all snapshots | Hash comparison at every snapshot tick proves determinism at multiple checkpoints |
+| 03-03 | SnapshotCheck with per-snapshot diagnostics | Shows expected vs actual hash for each tick; clear debugging when determinism breaks |
 | 03-01 | Sort all ECS collections by ID before serialization | Ensures deterministic hashing - ECS iteration order is non-deterministic |
 | 03-01 | MBRS magic bytes with version field | Fast file format detection without decompressing, supports future format upgrades |
 | 03-01 | WorldStateData as serializable ECS representation | bevy_ecs::World cannot be directly serialized; need custom types for snapshot |
@@ -127,10 +131,12 @@ None yet.
 
 **Phase 3 Status: IN PROGRESS**
 - ✅ Plan 01 complete: Replay file format with postcard, zstd, blake3
-- ✅ ReplayFile save/load with compression working
-- ✅ Deterministic world state hashing verified
-- ✅ StateSnapshot serialization utilities ready
-- 🔄 Next: Plan 02 (Replay Recorder) to capture matches to disk
+- ✅ Plan 02 complete: ReplayRecorder captures matches to disk (parallel execution with 03-03)
+- ✅ Plan 03 complete: ReplayPlayer re-executes replays, verify_replay proves determinism
+- ✅ ReplayPlayer with snapshot-based seeking (forward and backward)
+- ✅ Verification checks all snapshots, detects tampering
+- ✅ Full roundtrip determinism proof: same seed + actions = same hash
+- 🔄 Next: Plan 04 (remaining replay system features, if any)
 
 **Phase 4 Ready (Viewer UI):**
 - WebSocket protocol fully specified and tested
@@ -139,14 +145,14 @@ None yet.
 
 **Blockers:** None
 
-**Concerns:** None - Phases 1-2 complete, Phase 3 Plan 01 complete with zero regressions (87/87 tests passing)
+**Concerns:** None - Phases 1-2 complete, Phase 3 Plans 01-03 complete with zero regressions (103/103 library tests passing)
 
 ## Session Continuity
 
-Last session: 2026-02-14 03:29 UTC
-Stopped at: Completed 03-01-PLAN.md (Replay Foundation)
+Last session: 2026-02-14 03:06 UTC
+Stopped at: Completed 03-03-PLAN.md (Replay Player & Verification)
 Resume file: None
-Next up: Phase 3 Plan 02 (Replay Recorder)
+Next up: Phase 3 Plan 04 (if exists) or Phase 4 (Viewer UI)
 
 ---
 *State initialized: 2026-02-13*
