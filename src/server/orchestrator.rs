@@ -682,6 +682,72 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                 tracing::warn!("Building {} not found", building_id);
             }
         }
+
+        UnitAction::CancelProduction { building_id, queue_index } => {
+            // Validate first
+            if let Err(err) = crate::server::validation::validate_cancel_production(*building_id, *queue_index, team, world) {
+                tracing::warn!("CancelProduction validation failed: {:?}", err);
+                return;
+            }
+
+            // Get unit type and compute refund in one pass
+            let (unit_type_str, queue_slot) = {
+                let mut query = world.query::<(&Building, &ProductionQueue)>();
+                if let Some((_, queue)) = query.iter(world).find(|(b, _)| b.id.0 == *building_id) {
+                    let slot = if *queue_index == 0 && queue.current_timer.is_some() {
+                        // Cancel currently producing
+                        0
+                    } else if queue.current_timer.is_some() {
+                        // Cancel queued item (queue_index 1 = queue[0])
+                        *queue_index as usize
+                    } else {
+                        // No current production, so queue_index 1 = queue[0]
+                        (*queue_index - 1) as usize
+                    };
+                    (queue.queue.get(slot).cloned(), slot)
+                } else {
+                    (None, 0)
+                }
+            };
+
+            if let Some(unit_type) = unit_type_str {
+                // Get cost info for refund
+                let (refund_minerals, refund_gas) = {
+                    let balance = world.get_resource::<BalanceConfig>().unwrap();
+                    let (cost_minerals, cost_gas) = if unit_type == "Worker" {
+                        (balance.worker.cost.minerals, balance.worker.cost.gas)
+                    } else if let Some(config) = balance.units.get(&unit_type) {
+                        (config.cost.minerals, config.cost.gas)
+                    } else {
+                        (0, 0)
+                    };
+                    ((cost_minerals * 3) / 4, (cost_gas * 3) / 4)
+                };
+
+                // Refund resources (75%)
+                {
+                    let mut resources = world.get_resource_mut::<TeamResources>().unwrap();
+                    resources.add_minerals(team, refund_minerals);
+                    resources.add_gas(team, refund_gas);
+                }
+
+                // Remove from queue
+                let mut query = world.query::<(&Building, &mut ProductionQueue)>();
+                for (building, mut queue) in query.iter_mut(world) {
+                    if building.id.0 == *building_id {
+                        if *queue_index == 0 && queue.current_timer.is_some() {
+                            // Cancel currently producing
+                            queue.queue.remove(0);
+                            queue.current_timer = None;
+                        } else {
+                            // Remove from queue
+                            queue.queue.remove(queue_slot);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
     }
 }
 

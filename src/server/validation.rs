@@ -37,6 +37,7 @@ pub enum ValidationError {
     BuildingNotFound { building_id: u16 },
     BuildingNotOwned { building_id: u16, agent_team: u8 },
     NotUnderConstruction { building_id: u16 },
+    InsufficientSupply { used: u32, cap: u32, need: u32 },
 }
 
 impl ValidationError {
@@ -156,6 +157,10 @@ impl ValidationError {
                 "not_under_construction",
                 format!("Building {} is not under construction and cannot be cancelled", building_id),
             ),
+            ValidationError::InsufficientSupply { used, cap, need } => (
+                "insufficient_supply",
+                format!("Need {} supply but only have {}/{} available", need, cap - used, cap),
+            ),
         };
 
         ServerMessage::Error {
@@ -185,9 +190,9 @@ pub fn validate_action(
     _current_tick: u64,
     world: &mut World,
 ) -> Result<(), ValidationError> {
-    // Produce and CancelBuild target buildings, not units - validated separately
+    // Produce, CancelBuild, and CancelProduction target buildings, not units - validated separately
     match action {
-        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } => {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } => {
             return Ok(()); // Skip validation for now - will be implemented in dedicated function
         }
         _ => {}
@@ -200,7 +205,7 @@ pub fn validate_action(
         UnitAction::UseTactic { unit_id, .. } => unit_id,
         UnitAction::Hold { unit_id } => unit_id,
         UnitAction::Build { unit_id, .. } => unit_id,
-        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } => {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } => {
             unreachable!("Already handled above")
         }
     };
@@ -277,7 +282,7 @@ pub fn validate_action(
             // Build validation happens in validate_build_action (Task 2)
             // For now, just verify unit exists, alive, owned (already done above)
         }
-        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } => {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } => {
             unreachable!("Already handled at start of function")
         }
     }
@@ -330,7 +335,7 @@ pub fn validate_action_batch(
             UnitAction::UseTactic { unit_id, .. } => Some(*unit_id),
             UnitAction::Hold { unit_id } => Some(*unit_id),
             UnitAction::Build { unit_id, .. } => Some(*unit_id),
-            UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } => None, // No unit_id
+            UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } => None, // No unit_id
         };
 
         if let Some(unit_id) = unit_id_opt {
@@ -533,51 +538,54 @@ pub fn validate_produce_action(
         }
     }
 
-    // 6. Validate unit type for this building
-    // Simple mapping: TownHall produces Worker, others produce combat units
-    match building.building_type {
-        BuildingType::TownHall => {
-            if unit_type_str != "Worker" {
-                return Err(ValidationError::InvalidPlacement {
-                    reason: format!("TownHall can only produce Workers, not {}", unit_type_str),
-                });
-            }
-        }
-        BuildingType::Barracks | BuildingType::Armory | BuildingType::TechLab => {
-            if !["Marine", "Marauder", "Tank", "Firebat", "Scout", "Disruptor", "Sniper"].contains(&unit_type_str) {
-                return Err(ValidationError::InvalidPlacement {
-                    reason: format!("{} cannot produce {}", building.building_type.balance_key(), unit_type_str),
-                });
-            }
-        }
-        _ => {
-            return Err(ValidationError::InvalidPlacement {
-                reason: format!("{:?} cannot produce units", building.building_type),
-            });
-        }
+    // 6. Get building config from balance
+    let building_config = balance.buildings.get(building.building_type.balance_key())
+        .ok_or_else(|| ValidationError::InvalidPlacement {
+            reason: format!("Unknown building type {:?}", building.building_type),
+        })?;
+
+    // Check if this building can produce the requested unit type
+    if !building_config.stats.produces.contains(&unit_type_str.to_string()) {
+        return Err(ValidationError::InvalidPlacement {
+            reason: format!("{} cannot produce {}", building.building_type.balance_key(), unit_type_str),
+        });
     }
 
     // 7. Check resources
-    let unit_config = balance.units.get(unit_type_str).ok_or_else(|| {
-        ValidationError::InvalidPlacement {
-            reason: format!("Unknown unit type: {}", unit_type_str),
-        }
-    })?;
+    let (cost_minerals, cost_gas, cost_supply) = if unit_type_str == "Worker" {
+        (balance.worker.cost.minerals, balance.worker.cost.gas, balance.worker.cost.supply)
+    } else {
+        let unit_config = balance.units.get(unit_type_str).ok_or_else(|| {
+            ValidationError::InvalidPlacement {
+                reason: format!("Unknown unit type: {}", unit_type_str),
+            }
+        })?;
+        (unit_config.cost.minerals, unit_config.cost.gas, unit_config.cost.supply)
+    };
 
     let minerals = team_resources.get_minerals(team);
     let gas = team_resources.get_gas(team);
 
-    if minerals < unit_config.cost.minerals as i32 {
+    if minerals < cost_minerals as i32 {
         return Err(ValidationError::InsufficientMinerals {
             have: minerals,
-            need: unit_config.cost.minerals,
+            need: cost_minerals,
         });
     }
 
-    if gas < unit_config.cost.gas as i32 {
+    if gas < cost_gas as i32 {
         return Err(ValidationError::InsufficientGas {
             have: gas,
-            need: unit_config.cost.gas,
+            need: cost_gas,
+        });
+    }
+
+    // 8. Check supply
+    if !team_resources.has_supply(team, cost_supply) {
+        return Err(ValidationError::InsufficientSupply {
+            used: team_resources.supply_used[team as usize],
+            cap: team_resources.supply_cap[team as usize],
+            need: cost_supply,
         });
     }
 
@@ -671,6 +679,70 @@ pub fn validate_cancel_build(
 
     // 8. Despawn building entity
     world.entity_mut(building_entity).despawn();
+
+    Ok(())
+}
+
+/// Validate a CancelProduction action
+pub fn validate_cancel_production(
+    building_id: u16,
+    queue_index: u16,
+    team: u8,
+    world: &mut World,
+) -> Result<(), ValidationError> {
+    use crate::components::building::ProductionQueue;
+
+    // 1. Find building by BuildingId
+    let mut building_query = world.query::<(&Building, Option<&ProductionQueue>)>();
+    let building_result = building_query
+        .iter(world)
+        .find(|(b, _)| b.id.0 == building_id);
+
+    let (building, production_queue) = match building_result {
+        Some(result) => result,
+        None => return Err(ValidationError::BuildingNotFound { building_id }),
+    };
+
+    // 2. Check ownership
+    if building.team.0 != team {
+        return Err(ValidationError::BuildingNotOwned {
+            building_id,
+            agent_team: team,
+        });
+    }
+
+    // 3. Check building has production queue
+    let queue = production_queue.ok_or_else(|| ValidationError::InvalidPlacement {
+        reason: format!("Building {} cannot produce units", building_id),
+    })?;
+
+    // 4. Check queue index is valid
+    // queue_index 0 = currently producing (if current_timer is Some)
+    // queue_index 1-4 = queued items
+    let total_items = queue.queue.len();
+
+    if queue_index == 0 {
+        // Cancel currently producing item
+        if queue.current_timer.is_none() || total_items == 0 {
+            return Err(ValidationError::InvalidPlacement {
+                reason: format!("Building {} is not currently producing anything", building_id),
+            });
+        }
+    } else {
+        // Cancel queued item (index 1 = queue[0], index 2 = queue[1], etc.)
+        // But if current_timer is Some, queue[0] is being produced
+        let queue_slot = if queue.current_timer.is_some() {
+            queue_index as usize  // queue_index 1 = queue[0], 2 = queue[1], etc.
+        } else {
+            (queue_index - 1) as usize  // queue_index 1 = queue[0], 2 = queue[1], etc.
+        };
+
+        if queue_slot >= total_items {
+            return Err(ValidationError::InvalidPlacement {
+                reason: format!("Building {} queue index {} is out of bounds", building_id, queue_index),
+            });
+        }
+    }
 
     Ok(())
 }
@@ -1290,6 +1362,103 @@ mod tests {
                 assert!(reason.contains("not walkable"));
             }
             _ => panic!("Expected InvalidPlacement error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_produce_action_correct_building_mapping() {
+        use crate::components::building::{Building, BuildingType, ProductionQueue};
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let mut resources = TeamResources::default();
+        resources.add_minerals(0, 500);  // Plenty of resources
+        resources.add_gas(0, 500);
+
+        // Spawn a Barracks for team 0
+        world.spawn((
+            Building {
+                id: crate::types::ids::BuildingId::new(0),
+                building_type: BuildingType::Barracks,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (3, 2),
+                vision_radius: 5,
+            },
+            ProductionQueue {
+                queue: vec![],
+                current_timer: None,
+            },
+        ));
+        world.flush();
+
+        // Test Marine at Barracks (should succeed)
+        let result = validate_produce_action(0, "Marine", 0, &mut world, &balance, &resources);
+        assert!(result.is_ok(), "Barracks should produce Marine");
+
+        // Test Scout at Barracks (should succeed)
+        let result = validate_produce_action(0, "Scout", 0, &mut world, &balance, &resources);
+        assert!(result.is_ok(), "Barracks should produce Scout");
+
+        // Test Tank at Barracks (should fail - Armory only)
+        let result = validate_produce_action(0, "Tank", 0, &mut world, &balance, &resources);
+        assert!(result.is_err(), "Barracks should NOT produce Tank");
+        match result.unwrap_err() {
+            ValidationError::InvalidPlacement { reason } => {
+                assert!(reason.contains("cannot produce Tank"));
+            }
+            _ => panic!("Expected InvalidPlacement error"),
+        }
+
+        // Test Disruptor at Barracks (should fail - TechLab only)
+        let result = validate_produce_action(0, "Disruptor", 0, &mut world, &balance, &resources);
+        assert!(result.is_err(), "Barracks should NOT produce Disruptor");
+    }
+
+    #[test]
+    fn test_validate_produce_action_supply_check() {
+        use crate::components::building::{Building, BuildingType, ProductionQueue};
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let mut resources = TeamResources::new(500, 500, 0, 10);  // 10 supply cap
+        resources.supply_used[0] = 9;  // 9/10 used
+
+        // Spawn a Barracks
+        world.spawn((
+            Building {
+                id: crate::types::ids::BuildingId::new(0),
+                building_type: BuildingType::Barracks,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (3, 2),
+                vision_radius: 5,
+            },
+            ProductionQueue {
+                queue: vec![],
+                current_timer: None,
+            },
+        ));
+        world.flush();
+
+        // Test Marine (costs 1 supply) - should succeed (9 + 1 = 10)
+        let result = validate_produce_action(0, "Marine", 0, &mut world, &balance, &resources);
+        assert!(result.is_ok(), "Should be able to produce Marine with 1 supply remaining");
+
+        // Test Marauder (costs 2 supply) - should fail (9 + 2 = 11 > 10)
+        let result = validate_produce_action(0, "Marauder", 0, &mut world, &balance, &resources);
+        assert!(result.is_err(), "Should NOT be able to produce Marauder (needs 2 supply)");
+        match result.unwrap_err() {
+            ValidationError::InsufficientSupply { used, cap, need } => {
+                assert_eq!(used, 9);
+                assert_eq!(cap, 10);
+                assert_eq!(need, 2);
+            }
+            _ => panic!("Expected InsufficientSupply error"),
         }
     }
 }

@@ -103,6 +103,11 @@ pub enum UnitAction {
     CancelBuild {
         building_id: u16,
     },
+    /// Cancel unit production (refund 75% of cost)
+    CancelProduction {
+        building_id: u16,
+        queue_index: u16,  // 0 = currently producing, 1-4 = queued
+    },
 }
 
 /// Initial unit data sent at match start
