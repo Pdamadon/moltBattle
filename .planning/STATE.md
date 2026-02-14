@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 10 of 18 (Production & Unit Types)
-Plan: 02 of 04 (Supply System & Permanent Death)
+Plan: 03 of 04 (Supply-Gated Production)
 Status: In progress
-Last activity: 2026-02-14 — Completed 10-02-PLAN.md
+Last activity: 2026-02-14 — Completed 10-03-PLAN.md
 
-Progress: [██░░░░░░░░] 20% (of v2.0 milestone — 2.5/11 phases)
+Progress: [██░░░░░░░░] 23% (of v2.0 milestone — 2.75/11 phases)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [██░░░░░░░░] 20% (of v2.0 milestone — 2.5/11 pha
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 10
-- Average duration: 5.5 min
-- Total execution time: 0.92 hours
+- Total plans completed: 11
+- Average duration: 5.6 min
+- Total execution time: 1.05 hours
 
 **By Phase (v2.0):**
 
@@ -43,11 +43,11 @@ Progress: [██░░░░░░░░] 20% (of v2.0 milestone — 2.5/11 pha
 |-------|-------|--------|----------|
 | 08    | 4     | 16m    | 4.0m     |
 | 09    | 4     | 26m    | 6.5m     |
-| 10    | 2     | 14m    | 7.0m     |
+| 10    | 3     | 22m    | 7.3m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 10-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min
+- Plans 08-01 to 10-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min
 - Trend: Consistently fast execution (2-7.5min), occasional longer plans (13min for integration-heavy tasks)
 - Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 in progress (2/4 plans done)
 
@@ -115,6 +115,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 10-02 | supply_used clamped when supply_cap decreases | Prevents deadlock scenario where supply_used > supply_cap blocks production forever |
 | 10-02 | Permanent death (no respawns) | v2.0: units despawned on death, forces economy/production to matter |
 | 10-02 | Supply freed on death | death_system frees supply before despawn to maintain accurate tracking |
+| 10-03 | spawn_unit() returns Entity ID | Enables adding components post-spawn (needed for Worker economy components) |
+| 10-03 | Supply blocking retries next tick | Timer stays at 0, allows automatic unblocking when supply freed |
+| 10-03 | CancelProduction queue_index semantics | 0=currently producing, 1-4=queued, accounts for current_timer state |
+| 10-03 | Supply NOT refunded on production cancellation | Not consumed until unit spawns, only minerals/gas refunded at 75% |
 
 ### Pending Todos
 
@@ -135,12 +139,14 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ 158 tests passing (up from 149)
 
 **Phase 10 (Production & Unit Types):**
-- ✅ Plan 10-02 COMPLETE - Supply system and permanent death
-- Supply tracking fully functional (add/free/cap management)
-- Unit death frees supply correctly
-- Building lifecycle adjusts supply cap
-- 172 tests passing (up from 169)
-- Ready for unit production integration
+- ✅ Plan 10-03 COMPLETE - Supply-gated production
+- Production blocks at supply cap, retries next tick when freed
+- Unit-specific build times from balance.ron (80-300 ticks)
+- Building-to-unit mappings driven by produces field
+- CancelProduction action with 75% refund
+- Workers produced from buildings get economy components
+- 176 tests passing (up from 172)
+- Ready for Plan 10-04 (final production plan)
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -150,11 +156,11 @@ Key architectural decisions from v1.0 that carry forward:
 
 ## Session Continuity
 
-Last session: 2026-02-14T23:15:00Z
-Stopped at: Completed 10-01-PLAN.md and 10-02-PLAN.md
+Last session: 2026-02-14T23:27:30Z
+Stopped at: Completed 10-03-PLAN.md
 Resume file: None
-Next up: Continue Phase 10 (Plans 10-03 and 10-04 remaining)
+Next up: Phase 10 Plan 10-04 (final production plan)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Completed 10-01 (Unit Types) and 10-02 (Supply & Permanent Death)*
+*Last updated: 2026-02-14 — Completed 10-03 (Supply-Gated Production)*
