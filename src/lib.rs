@@ -6,3 +6,4 @@ pub mod components;
 pub mod systems;
 pub mod server;
 pub mod cli;
+pub mod replay;
