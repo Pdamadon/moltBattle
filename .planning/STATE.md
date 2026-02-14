@@ -9,19 +9,19 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 
 ## Current Position
 
-Phase: 3 of 7 (Replay System) — COMPLETE
-Plan: 3 of 3 complete
-Status: Phase complete
-Last activity: 2026-02-14 — Phase 3 complete (all 3 plans executed, verified)
+Phase: 4 of 7 (3D Viewer + Event Streaming) — IN PROGRESS
+Plan: 1 of 3 complete
+Status: In progress
+Last activity: 2026-02-14 — Completed 04-01-PLAN.md
 
-Progress: [████████████████████░] 80% (15 of 15 plans complete across phases 1-3; phases 4-7 not yet planned)
+Progress: [████████████████████░] 84% (16 of 19 plans complete across phases 1-4)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 15
-- Average duration: 11.3 min
-- Total execution time: 2.85 hours
+- Total plans completed: 16
+- Average duration: 10.3 min
+- Total execution time: 2.88 hours
 
 **By Phase:**
 
@@ -30,10 +30,11 @@ Progress: [████████████████████░] 80% 
 | 01    | 7     | 54m    | 7.7m     |
 | 02    | 5     | 91m    | 18.2m    |
 | 03    | 3     | 17m    | 5.7m     |
+| 04    | 1     | 2m     | 2.0m     |
 
 **Recent Trend:**
-- Last 5 plans: 02-04 (4m), 02-05 (75m), 03-01 (4m), 03-02 (8m), 03-03 (5m)
-- Trend: Phase 3 maintaining excellent velocity - recorder integration smooth despite task overlap
+- Last 5 plans: 02-05 (75m), 03-01 (4m), 03-02 (8m), 03-03 (5m), 04-01 (2m)
+- Trend: Phase 4 excellent start - frontend scaffolding fast and clean
 
 *Updated after each plan completion*
 
@@ -46,6 +47,10 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 04-01 | TypeScript types mirror Rust protocol exactly (manual mirroring, not auto-generated) | Keeps build simple, types are stable, manual sync ensures understanding |
+| 04-01 | React 19 for latest features and performance | Latest stable with R3F 9 compatibility |
+| 04-01 | Grid positioned at [32, 0, 32] to center 64x64 battlefield | Aligns with 0-based indexing, camera target centered |
+| 04-01 | OrbitControls maxPolarAngle prevents camera from going underground | Better UX, prevents confusing inverted views |
 | 03-03 | Backward seeking via reset + replay from 0 | Simple implementation, acceptable for 7200-tick match (<1 sec in release); snapshot optimization deferred |
 | 03-03 | apply_single_action made public | ReplayPlayer needs to re-apply actions during playback; shared logic with orchestrator |
 | 03-03 | verify_replay checks all snapshots | Hash comparison at every snapshot tick proves determinism at multiple checkpoints |
@@ -144,22 +149,24 @@ None yet.
 - ✅ Phase verified: 21/21 must-haves confirmed against codebase
 - ✅ All 111 tests passing (103 lib + 5 determinism + 3 integration)
 
-**Phase 4 Ready (Viewer UI):**
-- WebSocket protocol fully specified and tested
-- Observation format includes units, control points, VP, events
-- Fog-of-war filtering implemented
+**Phase 4 Status: IN PROGRESS**
+- ✅ Plan 01 complete: Viewer foundation with Vite + React + R3F, TypeScript protocol types, 64x64 grid scene
+- Frontend project scaffolded with modern tooling
+- TypeScript types match Rust ServerMessage protocol exactly
+- 3D battlefield renders with OrbitControls
+- Next: Plan 02 (Spectator WebSocket integration)
 
 **Blockers:** None
 
-**Concerns:** None - Phases 1-3 complete with zero regressions (111 tests passing)
+**Concerns:** None - Clean foundation for viewer implementation
 
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Phase 3 complete
+Stopped at: Completed 04-01-PLAN.md
 Resume file: None
-Next up: Phase 4 (3D Viewer + Event Streaming)
+Next up: Plan 04-02 (Spectator WebSocket Integration)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Phase 3 complete*
+*Last updated: 2026-02-14 — Plan 04-01 complete*
