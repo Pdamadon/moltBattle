@@ -11,6 +11,8 @@ use crate::systems::objectives::{capture_system, vp_generation_system};
 use crate::systems::resources::{channeling_system, resource_respawn_system};
 use crate::systems::tactics::{buff_tick_system, cooldown_tick_system};
 use crate::systems::worker_ai::worker_ai_system;
+use crate::systems::construction::{construction_system, building_destruction_system, turret_attack_system};
+use crate::systems::production::production_system;
 
 /// Logical time counter - increments each tick
 #[derive(Resource, Debug, Clone, Copy)]
@@ -135,8 +137,13 @@ impl Simulation {
                 worker_ai_system.after(cooldown_tick_system),
                 depletion_system.after(worker_ai_system),
                 worker_reassignment_system.after(depletion_system),
+                // Building systems (Phase 9)
+                construction_system.after(worker_reassignment_system),
+                building_destruction_system.after(construction_system),
+                turret_attack_system.after(building_destruction_system),
+                production_system.after(turret_attack_system),
                 // Win check runs last
-                win_check_system.after(worker_reassignment_system),
+                win_check_system.after(production_system),
             )
         );
 
@@ -377,5 +384,174 @@ mod tests {
             "Some minerals should have been harvested after 1000 ticks (remaining: {})",
             remaining_total
         );
+    }
+
+    #[test]
+    fn test_building_construction_end_to_end() {
+        use crate::components::building::{Building, BuildingType, ConstructionState};
+        use crate::components::economy::HarvestState;
+        use crate::components::unit::Health;
+        use crate::math::combat::Hp;
+        use crate::math::position::FixedPos;
+        use crate::types::ids::{BuildingId, TeamId};
+
+        let mut sim = Simulation::new_with_setup(42);
+
+        let (worker_entity, building_entity) = {
+            let world = sim.world_mut();
+
+            // Find a worker entity
+            let worker_entity = {
+                let mut query = world.query::<(bevy_ecs::prelude::Entity, &crate::components::economy::Worker)>();
+                query.iter(world).next().unwrap().0
+            };
+
+            // Spawn a building under construction
+            let building_entity = world.spawn((
+                Building {
+                    id: BuildingId(100),
+                    building_type: BuildingType::Barracks,
+                    team: TeamId::new(0),
+                    position: (30, 30),
+                    footprint: (3, 2),
+                    vision_radius: 5,
+                },
+                ConstructionState {
+                    progress: 0,
+                    constructor: worker_entity,
+                    build_rate: 10, // 10% per tick, so 10 ticks to complete
+                },
+                Health {
+                    current: Hp::from_num(100),
+                    max: Hp::from_num(1000),
+                },
+                FixedPos::new(30, 30),
+            )).id();
+
+            // Set worker to Building state
+            world.entity_mut(worker_entity).insert(HarvestState::Building { target: building_entity });
+
+            // Register footprint
+            {
+                let mut map = world.resource_mut::<crate::resources::map::GameMap>();
+                map.register_building(30, 30, 3, 2);
+            }
+
+            (worker_entity, building_entity)
+        };
+
+        // Run 10 ticks (should complete construction)
+        for _ in 0..10 {
+            sim.tick();
+        }
+
+        // Verify construction complete
+        let world = sim.world();
+        let has_construction_state = world.get::<ConstructionState>(building_entity).is_some();
+        assert!(!has_construction_state, "ConstructionState should be removed");
+
+        let health = world.get::<Health>(building_entity).unwrap();
+        assert_eq!(health.current, health.max, "Health should be at max");
+
+        let worker_state = world.get::<HarvestState>(worker_entity).unwrap();
+        assert_eq!(*worker_state, HarvestState::Idle, "Worker should be Idle");
+    }
+
+    #[test]
+    fn test_building_destruction_clears_map() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::components::unit::Health;
+        use crate::math::combat::Hp;
+        use crate::math::position::FixedPos;
+        use crate::types::ids::{BuildingId, TeamId};
+
+        let mut sim = Simulation::new_with_setup(42);
+
+        {
+            let world = sim.world_mut();
+
+            // Register a building footprint
+            {
+                let mut map = world.resource_mut::<crate::resources::map::GameMap>();
+                map.register_building(25, 25, 3, 2);
+            }
+
+            // Spawn a completed building with 0 HP
+            let _building = world.spawn((
+                Building {
+                    id: BuildingId(101),
+                    building_type: BuildingType::Barracks,
+                    team: TeamId::new(0),
+                    position: (25, 25),
+                    footprint: (3, 2),
+                    vision_radius: 5,
+                },
+                Health {
+                    current: Hp::from_num(0),
+                    max: Hp::from_num(1000),
+                },
+                FixedPos::new(25, 25),
+            )).id();
+        }
+
+        // Run 1 tick (should destroy building)
+        sim.tick();
+
+        // Verify footprint is walkable
+        let map = sim.world().resource::<crate::resources::map::GameMap>();
+        assert!(map.is_walkable(25, 25), "Footprint should be walkable after destruction");
+    }
+
+    #[test]
+    fn test_production_spawns_unit() {
+        use crate::components::building::{Building, BuildingType, ProductionQueue};
+        use crate::components::unit::{Health, Unit};
+        use crate::math::combat::Hp;
+        use crate::math::position::FixedPos;
+        use crate::types::ids::{BuildingId, TeamId};
+
+        let mut sim = Simulation::new_with_setup(42);
+
+        let units_before = {
+            let world = sim.world_mut();
+
+            // Spawn a completed Barracks with production queue
+            let _building = world.spawn((
+                Building {
+                    id: BuildingId(102),
+                    building_type: BuildingType::Barracks,
+                    team: TeamId::new(0),
+                    position: (35, 35),
+                    footprint: (3, 2),
+                    vision_radius: 5,
+                },
+                ProductionQueue {
+                    queue: vec!["Tank".to_string()],
+                    current_timer: Some(2), // 2 ticks remaining
+                },
+                Health {
+                    current: Hp::from_num(1000),
+                    max: Hp::from_num(1000),
+                },
+                FixedPos::new(35, 35),
+            )).id();
+
+            // Count units before
+            let mut query = world.query::<&Unit>();
+            query.iter(world).count()
+        };
+
+        // Run 3 ticks (2->1->0->spawn)
+        for _ in 0..3 {
+            sim.tick();
+        }
+
+        // Verify a new unit was spawned
+        let units_after = {
+            let mut query = sim.world_mut().query::<&Unit>();
+            query.iter(sim.world()).count()
+        };
+
+        assert_eq!(units_after, units_before + 1, "A new unit should be spawned");
     }
 }
