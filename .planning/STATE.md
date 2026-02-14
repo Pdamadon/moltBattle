@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-13)
 ## Current Position
 
 Phase: 4 of 7 (3D Viewer + Event Streaming) — IN PROGRESS
-Plan: 5 of 7 complete
+Plan: 6 of 7 complete
 Status: In progress
-Last activity: 2026-02-14 — Completed 04-05-PLAN.md
+Last activity: 2026-02-14 — Completed 04-06-PLAN.md
 
-Progress: [████████████████████░] 95% (20 of 21 plans complete across phases 1-4)
+Progress: [████████████████████░] 95% (21 of 22 plans complete across phases 1-4)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 20
-- Average duration: 8.8 min
-- Total execution time: 2.93 hours
+- Total plans completed: 21
+- Average duration: 8.5 min
+- Total execution time: 2.96 hours
 
 **By Phase:**
 
@@ -30,10 +30,10 @@ Progress: [████████████████████░] 95% 
 | 01    | 7     | 54m    | 7.7m     |
 | 02    | 5     | 91m    | 18.2m    |
 | 03    | 3     | 17m    | 5.7m     |
-| 04    | 5     | 15m    | 3.0m     |
+| 04    | 6     | 17m    | 2.8m     |
 
 **Recent Trend:**
-- Last 5 plans: 04-01 (2m), 04-02 (6m), 04-03 (3m), 04-04 (2m), 04-05 (2m)
+- Last 5 plans: 04-02 (6m), 04-03 (3m), 04-04 (2m), 04-05 (2m), 04-06 (2m)
 - Trend: Phase 4 maintaining exceptional velocity - clean architecture paying dividends
 
 *Updated after each plan completion*
@@ -47,6 +47,11 @@ Recent decisions affecting current work:
 
 | Phase | Decision | Rationale |
 |-------|----------|-----------|
+| 04-06 | Drei Html for health bars | DOM-based health bars simplest for 10 units; can optimize to sprite-based later if needed |
+| 04-06 | HP color thresholds (green >50%, yellow 25-50%, red <25%) | Clear visual health state at a glance; standard gaming convention |
+| 04-06 | Perspective change via reconnect | Server filters per-connection; reconnecting is simpler than dynamic filtering |
+| 04-06 | Replay full view only (Phase 4) | Team perspective filtering requires separate per-team replay exports; deferred optimization |
+| 04-06 | Team colors in scoreboard (blue/red) | Matches unit rendering colors for visual consistency and instant team recognition |
 | 04-05 | Replay snapshot-based playback | Replay advances through snapshots (not individual ticks); replay-export produces periodic snapshots (every 100 ticks), playback iterates at configurable speed |
 | 04-05 | Shared rendering pipeline for live and replay | Replay feeds data through same store.updateFromObservation as WebSocket; zero rendering code duplication |
 | 04-05 | RAF-based playback loop | ReplayPlayer uses requestAnimationFrame independent of R3F useFrame; precise control over speed/pause |
@@ -173,6 +178,7 @@ None yet.
 - ✅ Plan 03 complete: WebSocket client, Zustand stores, interpolation buffer (10Hz to 60fps)
 - ✅ Plan 04 complete: 3D entity rendering with instanced meshes, control points, resource nodes
 - ✅ Plan 05 complete: Replay playback with timeline scrubber, speed controls, connection panel
+- ✅ Plan 06 complete: HUD overlays with fog-of-war toggle, health bars, scoreboard
 - Frontend project scaffolded with modern tooling
 - TypeScript types match Rust ServerMessage protocol exactly
 - 3D battlefield renders with OrbitControls
@@ -188,21 +194,24 @@ None yet.
 - Instanced mesh rendering optimizes performance
 - Replay playback loads JSON files, plays at 0.5x-4x speed, supports timeline seeking
 - Connection panel provides mode selection (live spectating vs replay)
-- Next: Plan 06 (spectator broadcasting from orchestrator)
+- HUD overlay system with scoreboard (VP, tick, winner), health bars (HP-based colors), fog-of-war toggle
+- Perspective switching (Full/Team A/Team B) via WebSocket reconnect
+- Drei Html component for 3D health bar overlays above units
+- Next: Plan 07 (spectator broadcasting from orchestrator)
 
 **Blockers:** None
 
 **Concerns:**
-- Spectator broadcasting from orchestrator not yet implemented (infrastructure ready, deferred until viewer needs it)
+- Spectator broadcasting from orchestrator not yet implemented (viewer HUD complete, ready for live integration)
 - All 103 library tests passing, zero regressions
 
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Completed 04-05-PLAN.md
+Stopped at: Completed 04-06-PLAN.md
 Resume file: None
-Next up: Plan 04-06 (spectator broadcasting from orchestrator)
+Next up: Plan 04-07 (spectator broadcasting from orchestrator)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Plan 04-05 complete*
+*Last updated: 2026-02-14 — Plan 04-06 complete*
