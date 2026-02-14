@@ -5,6 +5,7 @@ use crate::math::position::FixedPos;
 use crate::resources::balance::BalanceConfig;
 use crate::resources::economy::TeamResources;
 use crate::resources::events::EventLog;
+use crate::simulation::rng::SimRng;
 use crate::systems::tactics::{OverchargeBuff, ReinforceBuff};
 use crate::types::event::GameEvent;
 

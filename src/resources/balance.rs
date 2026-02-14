@@ -17,6 +17,7 @@ pub struct UnitStatsConfig {
     pub attack_range: u32,
     pub attack_cooldown: u32,
     pub vision_radius: u32,
+    pub build_time: u32,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -29,6 +30,7 @@ pub struct WorkerStatsConfig {
     pub deposit_duration: u32,
     pub gas_harvest_amount: u32,
     pub gas_harvest_duration: u32,
+    pub build_time: u32,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -69,6 +71,7 @@ pub struct BuildingStatsConfig {
     pub provides_supply: u32,
     pub build_time: u32,
     pub footprint: (u32, u32),
+    pub produces: Vec<String>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -128,10 +131,24 @@ mod tests {
         assert!(config.resource_nodes.gas_geyser.requires_refinery, "ECON-04: gas requires refinery");
         assert_eq!(config.worker.stats.harvest_amount, 5);
         assert_eq!(config.worker.stats.harvest_duration, 10);
+        assert_eq!(config.worker.stats.build_time, 100, "Worker build time should be 100 ticks");
+
+        // Verify all 8 unit types exist
+        assert!(config.units.contains_key("Marine"), "Marine must be in balance config");
+        assert!(config.units.contains_key("Marauder"), "Marauder must be in balance config");
         assert!(config.units.contains_key("Tank"), "Tank must be in balance config");
-        assert!(config.units.contains_key("Skirmisher"), "Skirmisher must be in balance config");
-        assert!(config.units.contains_key("Disruptor"), "Disruptor must be in balance config");
+        assert!(config.units.contains_key("Firebat"), "Firebat must be in balance config");
         assert!(config.units.contains_key("Scout"), "Scout must be in balance config");
+        assert!(config.units.contains_key("Disruptor"), "Disruptor must be in balance config");
+        assert!(config.units.contains_key("Sniper"), "Sniper must be in balance config");
+
+        // Verify Skirmisher no longer exists
+        assert!(!config.units.contains_key("Skirmisher"), "Skirmisher should not be in v2.0 config");
+
+        // Verify build_time and produces fields
+        assert_eq!(config.units["Marine"].stats.build_time, 120, "Marine build time should be 120 ticks");
+        assert!(config.buildings["Barracks"].stats.produces.contains(&"Marine".to_string()), "Barracks should produce Marine");
+
         assert!(config.buildings.contains_key("TownHall"), "TownHall must be in config");
         assert!(config.buildings.contains_key("Refinery"), "Refinery must be in config");
     }
