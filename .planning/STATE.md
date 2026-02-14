@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 8 of 18 (Economy Foundation)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-02-14 — v2.0 roadmap created with 11 phases (8-18)
+Plan: 1 of 4 in current phase
+Status: In progress
+Last activity: 2026-02-14 — Completed 08-01-PLAN.md (Balance Configuration Foundation)
 
-Progress: [░░░░░░░░░░] 0% (of v2.0 milestone)
+Progress: [█░░░░░░░░░] 25% (of Phase 8)
 
 ## Performance Metrics
 
@@ -33,12 +33,19 @@ Progress: [░░░░░░░░░░] 0% (of v2.0 milestone)
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 0
-- Average duration: N/A
-- Total execution time: 0.0 hours
+- Total plans completed: 1
+- Average duration: 2.0 min
+- Total execution time: 0.03 hours
+
+**By Phase (v2.0):**
+
+| Phase | Plans | Total  | Avg/Plan |
+|-------|-------|--------|----------|
+| 08    | 1     | 2m     | 2.0m     |
 
 **Recent Trend:**
-- v2.0 just started
+- v2.0 execution started
+- First plan: 2min (very efficient)
 - Trend: Will establish after first few plans
 
 *Will update after each plan completion*
@@ -62,6 +69,9 @@ Key architectural decisions from v1.0 that carry forward:
 | v2.0 | 96x96 map (expanded from 64x64) | Room for base building + expansions |
 | v2.0 | Two resources (minerals + gas) | Gas gates advanced tech |
 | v2.0 | No free respawns | Forces economy, every engagement matters |
+| 08-01 | IndexMap for unit/building configs | Deterministic iteration order for replay consistency |
+| 08-01 | Movement speed as thousandths (u32) | Integer precision without floats |
+| 08-01 | Separate WorkerBalanceConfig from UnitBalanceConfig | Different stat structures (harvest vs combat) |
 
 ### Pending Todos
 
@@ -81,10 +91,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: v2.0 roadmap created, ready to plan Phase 8
+Stopped at: Completed 08-01-PLAN.md
 Resume file: None
-Next up: /gsd:plan-phase 8
+Next up: Execute 08-02-PLAN.md (Economy Resources)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — v2.0 roadmap created*
+*Last updated: 2026-02-14 — Completed 08-01 (Balance Configuration Foundation)*
