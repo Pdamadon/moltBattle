@@ -1,13 +1,20 @@
-use crate::components::unit::{Alive, MovementTarget, Unit};
+use crate::components::unit::{Alive, MovementTarget, Unit, Health};
+use crate::components::building::{Building, BuildingType, ConstructionState, ProductionQueue};
+use crate::components::economy::HarvestState;
 use crate::math::position::FixedPos;
+use crate::math::combat::Hp;
 use crate::replay::ReplayRecorder;
+use crate::resources::balance::BalanceConfig;
+use crate::resources::economy::TeamResources;
+use crate::resources::events::EventLog;
 use crate::resources::game_state::{MatchState, WinReason};
 use crate::resources::map::GameMap;
 use crate::server::observation::build_observation;
 use crate::server::protocol::{ServerMessage, UnitAction, UnitInfo};
-use crate::server::validation::validate_action_batch;
+use crate::server::validation::{validate_action_batch, validate_build_action, validate_produce_action, validate_cancel_build};
 use crate::server::websocket::{AppState, MatchAssignment, MatchRequest};
 use crate::simulation::tick::Simulation;
+use crate::types::ids::BuildingId;
 use bevy_ecs::prelude::*;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -439,21 +446,238 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
         }
 
         UnitAction::Build { unit_id, building_type, position_x, position_y } => {
-            // Build action implementation will be added in construction mechanics system (plan 09-03)
-            // For now, just log it
-            tracing::debug!("Build for unit {:?}: {} at ({}, {})", unit_id, building_type, position_x, position_y);
+            // Get building type enum first
+            let building_type_enum = match building_type.as_str() {
+                "TownHall" => BuildingType::TownHall,
+                "Barracks" => BuildingType::Barracks,
+                "Armory" => BuildingType::Armory,
+                "TechLab" => BuildingType::TechLab,
+                "Refinery" => BuildingType::Refinery,
+                "Turret" => BuildingType::Turret,
+                "SupplyDepot" => BuildingType::SupplyDepot,
+                "Watchtower" => BuildingType::Watchtower,
+                _ => {
+                    tracing::warn!("Unknown building type: {}", building_type);
+                    return;
+                }
+            };
+
+            // Get building config info
+            let (build_time, max_hp, footprint, vision_radius, cost_minerals, cost_gas) = {
+                let balance = world.get_resource::<BalanceConfig>().unwrap();
+                let building_config = balance.buildings.get(building_type_enum.balance_key()).unwrap();
+                (
+                    building_config.stats.build_time,
+                    building_config.stats.max_health,
+                    building_config.stats.footprint,
+                    building_config.stats.vision_radius,
+                    building_config.cost.minerals,
+                    building_config.cost.gas,
+                )
+            };
+
+            // Deduct resources
+            {
+                let mut resources = world.get_resource_mut::<TeamResources>().unwrap();
+                resources.spend_minerals(team, cost_minerals);
+                resources.spend_gas(team, cost_gas);
+            }
+
+            // Get next building ID
+            // Simple counter approach - count existing buildings
+            let next_building_id = {
+                let mut query = world.query::<&Building>();
+                let count = query.iter(world).count() as u16;
+                count
+            };
+
+            // Calculate build_rate
+            let build_rate = if build_time > 0 { 100 / build_time } else { 100 };
+
+            // Calculate initial HP (10% of max)
+            let initial_hp = (max_hp * 10) / 100;
+
+            // Spawn building entity
+            let building_entity = world.spawn((
+                Building {
+                    id: BuildingId::new(next_building_id),
+                    building_type: building_type_enum,
+                    team: crate::types::ids::TeamId::new(team),
+                    position: (*position_x as usize, *position_y as usize),
+                    footprint: (footprint.0 as usize, footprint.1 as usize),
+                    vision_radius,
+                },
+                ConstructionState {
+                    progress: 0,
+                    constructor: Entity::PLACEHOLDER, // Will be set below
+                    build_rate,
+                },
+                Health {
+                    current: Hp::from_num(initial_hp),
+                    max: Hp::from_num(max_hp),
+                },
+                FixedPos::new(*position_x as i32, *position_y as i32),
+            )).id();
+
+            // Add ProductionQueue for production-capable buildings
+            if building_type_enum.can_produce() {
+                world.entity_mut(building_entity).insert(ProductionQueue::default());
+            }
+
+            // Update ConstructionState with actual worker entity
+            let worker_entity = {
+                let mut query = world.query::<(Entity, &Unit)>();
+                query.iter(world).find(|(_, unit)| unit.id == *unit_id).map(|(e, _)| e)
+            };
+
+            if let Some(worker_entity) = worker_entity {
+                // Update ConstructionState with actual worker
+                if let Some(mut construction) = world.get_mut::<ConstructionState>(building_entity) {
+                    construction.constructor = worker_entity;
+                }
+
+                // Set worker to Building state
+                if let Some(mut harvest_state) = world.get_mut::<HarvestState>(worker_entity) {
+                    *harvest_state = HarvestState::Building { target: building_entity };
+                }
+            }
+
+            // Register building footprint on map
+            {
+                let mut map = world.get_resource_mut::<GameMap>().unwrap();
+                map.register_building(
+                    *position_x as usize,
+                    *position_y as usize,
+                    footprint.0 as usize,
+                    footprint.1 as usize,
+                );
+            }
+
+            // Emit BuildingStarted event
+            {
+                let mut events = world.get_resource_mut::<EventLog>().unwrap();
+                events.emit(crate::types::event::GameEvent::BuildingStarted {
+                    building_id: next_building_id,
+                    building_type: building_type.clone(),
+                    team,
+                    position: (*position_x, *position_y),
+                });
+            }
         }
 
         UnitAction::Produce { building_id, unit_type } => {
-            // Production queue implementation will be added in plan 09-04
-            // For now, just log it
-            tracing::debug!("Produce at building {}: {}", building_id, unit_type);
+            // Get unit cost
+            let (cost_minerals, cost_gas) = {
+                let balance = world.get_resource::<BalanceConfig>().unwrap();
+                if let Some(unit_config) = balance.units.get(unit_type) {
+                    (unit_config.cost.minerals, unit_config.cost.gas)
+                } else if unit_type == "Worker" {
+                    (balance.worker.cost.minerals, balance.worker.cost.gas)
+                } else {
+                    tracing::warn!("Unknown unit type: {}", unit_type);
+                    return;
+                }
+            };
+
+            // Deduct resources
+            {
+                let mut resources = world.get_resource_mut::<TeamResources>().unwrap();
+                resources.spend_minerals(team, cost_minerals);
+                resources.spend_gas(team, cost_gas);
+            }
+
+            // Find building and add to production queue
+            let mut building_query = world.query::<(&Building, &mut ProductionQueue)>();
+            for (building, mut queue) in building_query.iter_mut(world) {
+                if building.id.0 == *building_id {
+                    queue.queue.push(unit_type.clone());
+                    break;
+                }
+            }
         }
 
         UnitAction::CancelBuild { building_id } => {
-            // Cancel construction implementation will be added in plan 09-03
-            // For now, just log it
-            tracing::debug!("CancelBuild for building {}", building_id);
+            // Find the building and its info
+            let building_info = {
+                let mut query = world.query::<(&Building, Option<&ConstructionState>)>();
+                query.iter(world)
+                    .find(|(b, _)| b.id.0 == *building_id)
+                    .map(|(b, cs)| (b.building_type, b.team, b.position, b.footprint, cs.is_some()))
+            };
+
+            if let Some((building_type, building_team, position, footprint, is_under_construction)) = building_info {
+                if building_team.0 != team {
+                    tracing::warn!("Building {} not owned by team {}", building_id, team);
+                    return;
+                }
+
+                if !is_under_construction {
+                    tracing::warn!("Building {} is not under construction", building_id);
+                    return;
+                }
+
+                // Get cost info for refund
+                let (refund_minerals, refund_gas) = {
+                    let balance = world.get_resource::<BalanceConfig>().unwrap();
+                    if let Some(config) = balance.buildings.get(building_type.balance_key()) {
+                        ((config.cost.minerals * 3) / 4, (config.cost.gas * 3) / 4)
+                    } else {
+                        (0, 0)
+                    }
+                };
+
+                // Refund resources
+                {
+                    let mut resources = world.get_resource_mut::<TeamResources>().unwrap();
+                    resources.add_minerals(team, refund_minerals);
+                    resources.add_gas(team, refund_gas);
+                }
+
+                // Set worker to Idle (if exists)
+                let constructor_entity = {
+                    let mut query = world.query::<(Entity, &Building, &ConstructionState)>();
+                    query.iter(world)
+                        .find(|(_, b, _)| b.id.0 == *building_id)
+                        .map(|(_, _, cs)| cs.constructor)
+                };
+
+                if let Some(worker_entity) = constructor_entity {
+                    if let Some(mut harvest_state) = world.get_mut::<HarvestState>(worker_entity) {
+                        *harvest_state = HarvestState::Idle;
+                    }
+                }
+
+                // Deregister footprint
+                {
+                    let mut map = world.get_resource_mut::<GameMap>().unwrap();
+                    map.deregister_building(position.0, position.1, footprint.0, footprint.1);
+                }
+
+                // Emit event
+                {
+                    let mut events = world.get_resource_mut::<EventLog>().unwrap();
+                    events.emit(crate::types::event::GameEvent::BuildingDestroyed {
+                        building_id: *building_id,
+                        building_type: format!("{:?}", building_type),
+                        team,
+                        position: (position.0 as u16, position.1 as u16),
+                    });
+                }
+
+                // Despawn building
+                let building_entity = {
+                    let mut query = world.query::<(Entity, &Building)>();
+                    query.iter(world)
+                        .find(|(_, b)| b.id.0 == *building_id)
+                        .map(|(e, _)| e)
+                };
+
+                if let Some(entity) = building_entity {
+                    world.entity_mut(entity).despawn();
+                }
+            } else {
+                tracing::warn!("Building {} not found", building_id);
+            }
         }
     }
 }

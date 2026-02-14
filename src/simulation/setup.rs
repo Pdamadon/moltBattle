@@ -13,6 +13,7 @@ use crate::resources::visibility::TeamVisibility;
 use crate::simulation::rng::SimRng;
 use crate::simulation::tick::{MatchConfig, TickCounter};
 use crate::systems::objectives::spawn_control_points;
+use crate::systems::production::NextUnitId;
 use crate::systems::resources::{spawn_resource_nodes, TeamEnergy};
 use crate::systems::tactics::TacticCooldowns;
 use crate::types::event::GameEvent;
@@ -47,6 +48,9 @@ pub fn setup_match(world: &mut World, seed: u64) {
         balance.starting_conditions.workers,
         balance.starting_conditions.town_halls * balance.buildings["TownHall"].stats.provides_supply,
     ));
+
+    // Insert NextUnitId counters (11 = 5 combat + 6 workers per team)
+    world.insert_resource(NextUnitId { next_index: [11, 11] });
 
     // Insert BalanceConfig as resource for systems to use
     world.insert_resource(balance.clone());

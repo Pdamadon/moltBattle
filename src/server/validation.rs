@@ -484,6 +484,197 @@ pub fn validate_build_action(
     Ok(())
 }
 
+/// Validate a Produce action with full checks
+pub fn validate_produce_action(
+    building_id: u16,
+    unit_type_str: &str,
+    team: u8,
+    world: &mut World,
+    balance: &BalanceConfig,
+    team_resources: &TeamResources,
+) -> Result<(), ValidationError> {
+    use crate::components::building::{ProductionQueue, ConstructionState};
+
+    // 1. Find building by BuildingId
+    let mut building_query = world.query::<(&Building, Option<&ConstructionState>, Option<&ProductionQueue>)>();
+    let building_result = building_query
+        .iter(world)
+        .find(|(b, _, _)| b.id.0 == building_id);
+
+    let (building, construction_state, production_queue) = match building_result {
+        Some(result) => result,
+        None => return Err(ValidationError::BuildingNotFound { building_id }),
+    };
+
+    // 2. Check ownership
+    if building.team.0 != team {
+        return Err(ValidationError::BuildingNotOwned {
+            building_id,
+            agent_team: team,
+        });
+    }
+
+    // 3. Check building is completed (no ConstructionState)
+    if construction_state.is_some() {
+        return Err(ValidationError::NotUnderConstruction { building_id });
+    }
+
+    // 4. Check building can produce
+    if !building.building_type.can_produce() {
+        return Err(ValidationError::InvalidPlacement {
+            reason: format!("Building type {:?} cannot produce units", building.building_type),
+        });
+    }
+
+    // 5. Check queue not full (< 5)
+    if let Some(queue) = production_queue {
+        if queue.queue.len() >= 5 {
+            return Err(ValidationError::QueueFull { building_id });
+        }
+    }
+
+    // 6. Validate unit type for this building
+    // Simple mapping: TownHall produces Worker, others produce combat units
+    match building.building_type {
+        BuildingType::TownHall => {
+            if unit_type_str != "Worker" {
+                return Err(ValidationError::InvalidPlacement {
+                    reason: format!("TownHall can only produce Workers, not {}", unit_type_str),
+                });
+            }
+        }
+        BuildingType::Barracks | BuildingType::Armory | BuildingType::TechLab => {
+            if !["Tank", "Skirmisher", "Disruptor", "Scout"].contains(&unit_type_str) {
+                return Err(ValidationError::InvalidPlacement {
+                    reason: format!("{} cannot produce {}", building.building_type.balance_key(), unit_type_str),
+                });
+            }
+        }
+        _ => {
+            return Err(ValidationError::InvalidPlacement {
+                reason: format!("{:?} cannot produce units", building.building_type),
+            });
+        }
+    }
+
+    // 7. Check resources
+    let unit_config = balance.units.get(unit_type_str).ok_or_else(|| {
+        ValidationError::InvalidPlacement {
+            reason: format!("Unknown unit type: {}", unit_type_str),
+        }
+    })?;
+
+    let minerals = team_resources.get_minerals(team);
+    let gas = team_resources.get_gas(team);
+
+    if minerals < unit_config.cost.minerals as i32 {
+        return Err(ValidationError::InsufficientMinerals {
+            have: minerals,
+            need: unit_config.cost.minerals,
+        });
+    }
+
+    if gas < unit_config.cost.gas as i32 {
+        return Err(ValidationError::InsufficientGas {
+            have: gas,
+            need: unit_config.cost.gas,
+        });
+    }
+
+    Ok(())
+}
+
+/// Validate a CancelBuild action
+/// On success, handles: refund 75% resources, set worker to Idle, deregister footprint, despawn building
+pub fn validate_cancel_build(
+    building_id: u16,
+    team: u8,
+    world: &mut World,
+    balance: &BalanceConfig,
+    team_resources: &mut TeamResources,
+    map: &mut GameMap,
+    events: &mut crate::resources::events::EventLog,
+) -> Result<(), ValidationError> {
+    use crate::components::building::ConstructionState;
+    use crate::components::economy::HarvestState;
+    use bevy_ecs::prelude::Entity;
+
+    // 1. Find building by BuildingId and extract needed data
+    let (building_entity, building_type, building_team, position, footprint, constructor, building_id_val) = {
+        let mut building_query = world.query::<(Entity, &Building, Option<&ConstructionState>)>();
+        let building_result = building_query
+            .iter(world)
+            .find(|(_, b, _)| b.id.0 == building_id);
+
+        let (entity, building, construction_state) = match building_result {
+            Some(result) => result,
+            None => return Err(ValidationError::BuildingNotFound { building_id }),
+        };
+
+        // 2. Check ownership
+        if building.team.0 != team {
+            return Err(ValidationError::BuildingNotOwned {
+                building_id,
+                agent_team: team,
+            });
+        }
+
+        // 3. Check building IS under construction
+        let construction = construction_state.ok_or(ValidationError::NotUnderConstruction { building_id })?;
+
+        // Extract all data we need (copy/clone what we need)
+        (
+            entity,
+            building.building_type,
+            building.team,
+            building.position,
+            building.footprint,
+            construction.constructor,
+            building.id.0,
+        )
+    }; // Drop the query here
+
+    // 4. Refund 75% of resources
+    let building_config = balance.buildings.get(building_type.balance_key()).ok_or_else(|| {
+        ValidationError::InvalidBuildingType {
+            received: format!("{:?}", building_type),
+        }
+    })?;
+
+    let refund_minerals = (building_config.cost.minerals * 3) / 4;
+    let refund_gas = (building_config.cost.gas * 3) / 4;
+
+    team_resources.add_minerals(team, refund_minerals);
+    team_resources.add_gas(team, refund_gas);
+
+    // 5. Set worker to Idle
+    let mut worker_query = world.query::<&mut HarvestState>();
+    if let Ok(mut worker_state) = worker_query.get_mut(world, constructor) {
+        *worker_state = HarvestState::Idle;
+    }
+
+    // 6. Deregister footprint from map
+    map.deregister_building(
+        position.0,
+        position.1,
+        footprint.0,
+        footprint.1,
+    );
+
+    // 7. Emit BuildingDestroyed event
+    events.emit(crate::types::event::GameEvent::BuildingDestroyed {
+        building_id: building_id_val,
+        building_type: format!("{:?}", building_type),
+        team: building_team.0,
+        position: (position.0 as u16, position.1 as u16),
+    });
+
+    // 8. Despawn building entity
+    world.entity_mut(building_entity).despawn();
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

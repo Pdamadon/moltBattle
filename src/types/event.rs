@@ -119,6 +119,13 @@ pub enum GameEvent {
         team: u8,
         position: (u16, u16),
     },
+    UnitProduced {
+        unit_id: UnitId,
+        unit_type: String,
+        building_id: u16,
+        team: u8,
+        position: (u16, u16),
+    },
 
     // LOD2 events (summary)
     MatchStarted {
@@ -163,7 +170,8 @@ impl GameEvent {
             | GameEvent::MineralPatchDepleted { .. }
             | GameEvent::WorkerReassigned { .. }
             | GameEvent::BuildingComplete { .. }
-            | GameEvent::BuildingDestroyed { .. } => LodLevel::Lod1,
+            | GameEvent::BuildingDestroyed { .. }
+            | GameEvent::UnitProduced { .. } => LodLevel::Lod1,
 
             // LOD2 events
             GameEvent::MatchStarted { .. }
