@@ -4,8 +4,8 @@ use pathfinding::prelude::astar;
 /// Grid-based game map with pathfinding support
 #[derive(Resource)]
 pub struct GameMap {
-    width: usize,
-    height: usize,
+    pub width: usize,
+    pub height: usize,
     /// Flat array indexed by y * width + x, true = walkable
     walkable: Vec<bool>,
 }
@@ -37,6 +37,35 @@ impl GameMap {
     pub fn set_obstacle(&mut self, x: usize, y: usize) {
         if self.in_bounds(x, y) {
             self.walkable[y * self.width + x] = false;
+        }
+    }
+
+    /// Mark a cell as walkable (restore after obstacle removal)
+    pub fn set_walkable(&mut self, x: usize, y: usize) {
+        if self.in_bounds(x, y) {
+            self.walkable[y * self.width + x] = true;
+        }
+    }
+
+    /// Mark a rectangular footprint as non-walkable (building placed)
+    pub fn register_building(&mut self, top_left_x: usize, top_left_y: usize, width: usize, height: usize) {
+        for dy in 0..height {
+            for dx in 0..width {
+                self.set_obstacle(top_left_x + dx, top_left_y + dy);
+            }
+        }
+    }
+
+    /// Restore walkability for a building footprint (building destroyed)
+    pub fn deregister_building(&mut self, top_left_x: usize, top_left_y: usize, width: usize, height: usize) {
+        for dy in 0..height {
+            for dx in 0..width {
+                let x = top_left_x + dx;
+                let y = top_left_y + dy;
+                if self.in_bounds(x, y) {
+                    self.walkable[y * self.width + x] = true;
+                }
+            }
         }
     }
 
@@ -176,5 +205,74 @@ mod tests {
         // Verify corner neighbors are correct
         assert!(corner_neighbors.contains(&(1, 0)), "Corner should have right neighbor");
         assert!(corner_neighbors.contains(&(0, 1)), "Corner should have down neighbor");
+    }
+
+    #[test]
+    fn test_register_building_blocks_pathfinding() {
+        let mut map = GameMap::new(10, 10);
+
+        // All cells initially walkable
+        assert!(map.is_walkable(5, 5));
+        assert!(map.is_walkable(6, 5));
+        assert!(map.is_walkable(5, 6));
+        assert!(map.is_walkable(6, 6));
+
+        // Register a 2x2 building at (5, 5)
+        map.register_building(5, 5, 2, 2);
+
+        // All footprint cells now blocked
+        assert!(!map.is_walkable(5, 5));
+        assert!(!map.is_walkable(6, 5));
+        assert!(!map.is_walkable(5, 6));
+        assert!(!map.is_walkable(6, 6));
+
+        // Adjacent cells still walkable
+        assert!(map.is_walkable(4, 5));
+        assert!(map.is_walkable(7, 5));
+        assert!(map.is_walkable(5, 4));
+        assert!(map.is_walkable(5, 7));
+    }
+
+    #[test]
+    fn test_deregister_building_restores_walkability() {
+        let mut map = GameMap::new(10, 10);
+
+        // Register then deregister building
+        map.register_building(3, 3, 3, 2);
+        assert!(!map.is_walkable(3, 3));
+        assert!(!map.is_walkable(4, 3));
+        assert!(!map.is_walkable(5, 3));
+        assert!(!map.is_walkable(3, 4));
+
+        map.deregister_building(3, 3, 3, 2);
+
+        // All cells walkable again
+        assert!(map.is_walkable(3, 3));
+        assert!(map.is_walkable(4, 3));
+        assert!(map.is_walkable(5, 3));
+        assert!(map.is_walkable(3, 4));
+        assert!(map.is_walkable(4, 4));
+        assert!(map.is_walkable(5, 4));
+    }
+
+    #[test]
+    fn test_building_blocks_pathfinding_through_footprint() {
+        let mut map = GameMap::new(10, 10);
+
+        // Place a 3x3 building in the center
+        map.register_building(4, 4, 3, 3);
+
+        // Path from left to right must go around
+        let result = map.find_path((2, 5), (8, 5));
+        assert!(result.is_some(), "Path should exist around building");
+
+        let (path, _) = result.unwrap();
+
+        // Verify no path point crosses through building footprint
+        for &(x, y) in &path {
+            let in_building_x = x >= 4 && x <= 6;
+            let in_building_y = y >= 4 && y <= 6;
+            assert!(!(in_building_x && in_building_y), "Path should not cross building at ({}, {})", x, y);
+        }
     }
 }

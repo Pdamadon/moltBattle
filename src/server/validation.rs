@@ -1,4 +1,8 @@
-use crate::components::unit::{Alive, Unit};
+use crate::components::building::{Building, BuildingType};
+use crate::components::unit::{Alive, Unit, UnitType};
+use crate::resources::balance::BalanceConfig;
+use crate::resources::economy::TeamResources;
+use crate::resources::map::GameMap;
 use crate::server::protocol::{ServerMessage, UnitAction};
 use crate::types::ids::UnitId;
 use bevy_ecs::prelude::*;
@@ -23,6 +27,16 @@ pub enum ValidationError {
     DuplicateUnitAction { unit_id: UnitId },
     TargetOutOfBounds { x: u16, y: u16, map_width: u16, map_height: u16 },
     InvalidTargetUnit { target_id: UnitId },
+    InsufficientMinerals { have: i32, need: u32 },
+    InsufficientGas { have: i32, need: u32 },
+    InvalidBuildingType { received: String },
+    PrerequisiteNotMet { building: String, requires: String },
+    InvalidPlacement { reason: String },
+    NotAWorker { unit_id: UnitId },
+    QueueFull { building_id: u16 },
+    BuildingNotFound { building_id: u16 },
+    BuildingNotOwned { building_id: u16, agent_team: u8 },
+    NotUnderConstruction { building_id: u16 },
 }
 
 impl ValidationError {
@@ -98,6 +112,49 @@ impl ValidationError {
                     "Target unit (team={}, index={}) is invalid (does not exist or is not an enemy)",
                     target_id.team, target_id.index
                 ),
+            ),
+            ValidationError::InsufficientMinerals { have, need } => (
+                "insufficient_minerals",
+                format!("Need {} minerals but only have {}", need, have),
+            ),
+            ValidationError::InsufficientGas { have, need } => (
+                "insufficient_gas",
+                format!("Need {} gas but only have {}", need, have),
+            ),
+            ValidationError::InvalidBuildingType { received } => (
+                "invalid_building_type",
+                format!("Unknown building type '{}'", received),
+            ),
+            ValidationError::PrerequisiteNotMet { building, requires } => (
+                "prerequisite_not_met",
+                format!("Building '{}' requires '{}' to be built first", building, requires),
+            ),
+            ValidationError::InvalidPlacement { reason } => (
+                "invalid_placement",
+                format!("Cannot place building: {}", reason),
+            ),
+            ValidationError::NotAWorker { unit_id } => (
+                "not_a_worker",
+                format!(
+                    "Unit (team={}, index={}) is not a worker and cannot build",
+                    unit_id.team, unit_id.index
+                ),
+            ),
+            ValidationError::QueueFull { building_id } => (
+                "queue_full",
+                format!("Building {} production queue is full (max 5 units)", building_id),
+            ),
+            ValidationError::BuildingNotFound { building_id } => (
+                "building_not_found",
+                format!("Building {} does not exist", building_id),
+            ),
+            ValidationError::BuildingNotOwned { building_id, agent_team } => (
+                "building_not_owned",
+                format!("Building {} is not owned by team {}", building_id, agent_team),
+            ),
+            ValidationError::NotUnderConstruction { building_id } => (
+                "not_under_construction",
+                format!("Building {} is not under construction and cannot be cancelled", building_id),
             ),
         };
 
@@ -291,6 +348,140 @@ pub fn validate_action_batch(
     }
 
     errors
+}
+
+/// Validate a Build action with full placement checks
+pub fn validate_build_action(
+    unit_id: &UnitId,
+    building_type_str: &str,
+    pos_x: u16,
+    pos_y: u16,
+    team: u8,
+    world: &mut World,
+    map: &GameMap,
+    balance: &BalanceConfig,
+    team_resources: &TeamResources,
+) -> Result<(), ValidationError> {
+    // 1. Verify worker exists, owned, alive
+    let mut query = world.query::<(&Unit, Option<&Alive>)>();
+    let unit_result = query
+        .iter(world)
+        .find(|(unit, _)| unit.id == *unit_id);
+
+    let (unit, alive_opt) = match unit_result {
+        Some(result) => result,
+        None => return Err(ValidationError::UnitNotFound { unit_id: *unit_id }),
+    };
+
+    if unit.team.0 != team {
+        return Err(ValidationError::UnitNotOwned {
+            unit_id: *unit_id,
+            agent_team: team,
+        });
+    }
+
+    if alive_opt.is_none() {
+        return Err(ValidationError::UnitDead { unit_id: *unit_id });
+    }
+
+    // Verify it's a worker
+    if unit.unit_type != UnitType::Worker {
+        return Err(ValidationError::NotAWorker { unit_id: *unit_id });
+    }
+
+    // 2. Parse building type string
+    let building_type = match building_type_str {
+        "TownHall" => BuildingType::TownHall,
+        "Barracks" => BuildingType::Barracks,
+        "Armory" => BuildingType::Armory,
+        "TechLab" => BuildingType::TechLab,
+        "Refinery" => BuildingType::Refinery,
+        "Turret" => BuildingType::Turret,
+        "SupplyDepot" => BuildingType::SupplyDepot,
+        "Watchtower" => BuildingType::Watchtower,
+        _ => return Err(ValidationError::InvalidBuildingType {
+            received: building_type_str.to_string(),
+        }),
+    };
+
+    // 3. Check tech prerequisite
+    if let Some(required) = building_type.prerequisite() {
+        let mut building_query = world.query::<&Building>();
+        let has_prereq = building_query
+            .iter(world)
+            .any(|b| b.team.0 == team && b.building_type == required);
+
+        if !has_prereq {
+            return Err(ValidationError::PrerequisiteNotMet {
+                building: building_type_str.to_string(),
+                requires: required.balance_key().to_string(),
+            });
+        }
+    }
+
+    // 4. Check resources
+    let building_config = balance.buildings.get(building_type.balance_key())
+        .ok_or_else(|| ValidationError::InvalidBuildingType {
+            received: building_type_str.to_string(),
+        })?;
+
+    let minerals = team_resources.get_minerals(team);
+    let gas = team_resources.get_gas(team);
+
+    if minerals < building_config.cost.minerals as i32 {
+        return Err(ValidationError::InsufficientMinerals {
+            have: minerals,
+            need: building_config.cost.minerals,
+        });
+    }
+
+    if gas < building_config.cost.gas as i32 {
+        return Err(ValidationError::InsufficientGas {
+            have: gas,
+            need: building_config.cost.gas,
+        });
+    }
+
+    // 5. Footprint fits within map bounds
+    let footprint_width = building_config.stats.footprint.0 as usize;
+    let footprint_height = building_config.stats.footprint.1 as usize;
+
+    let top_left_x = pos_x as usize;
+    let top_left_y = pos_y as usize;
+
+    if top_left_x + footprint_width > map.width || top_left_y + footprint_height > map.height {
+        return Err(ValidationError::InvalidPlacement {
+            reason: format!(
+                "Building footprint ({}x{}) at ({}, {}) exceeds map bounds",
+                footprint_width, footprint_height, pos_x, pos_y
+            ),
+        });
+    }
+
+    // 6. All footprint cells are walkable (no overlap)
+    for dy in 0..footprint_height {
+        for dx in 0..footprint_width {
+            let cell_x = top_left_x + dx;
+            let cell_y = top_left_y + dy;
+            if !map.is_walkable(cell_x, cell_y) {
+                return Err(ValidationError::InvalidPlacement {
+                    reason: format!(
+                        "Cell ({}, {}) is not walkable (occupied or impassable)",
+                        cell_x, cell_y
+                    ),
+                });
+            }
+        }
+    }
+
+    // 7. Special case: Refinery must be on GasGeyser
+    // For now, we skip this check since GasGeyser component isn't defined yet
+    // This will be implemented when resource nodes are added
+    if building_type == BuildingType::Refinery {
+        // TODO: Check for GasGeyser at position when resource node system is implemented
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
@@ -564,6 +755,12 @@ mod tests {
             ValidationError::DuplicateUnitAction { unit_id: UnitId::new(0, 0) },
             ValidationError::TargetOutOfBounds { x: 99, y: 99, map_width: 64, map_height: 64 },
             ValidationError::InvalidTargetUnit { target_id: UnitId::new(1, 0) },
+            ValidationError::InsufficientMinerals { have: 50, need: 100 },
+            ValidationError::InsufficientGas { have: 0, need: 50 },
+            ValidationError::InvalidBuildingType { received: "Castle".to_string() },
+            ValidationError::PrerequisiteNotMet { building: "Armory".to_string(), requires: "Barracks".to_string() },
+            ValidationError::InvalidPlacement { reason: "occupied".to_string() },
+            ValidationError::NotAWorker { unit_id: UnitId::new(0, 0) },
         ];
 
         for error in errors {
@@ -576,6 +773,328 @@ mod tests {
                 }
                 _ => panic!("Expected Error message"),
             }
+        }
+    }
+
+    #[test]
+    fn test_validate_build_action_valid_placement() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::components::unit::spawn_unit;
+        use crate::math::position::FixedPos;
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let map = GameMap::new(64, 64);
+        let mut resources = TeamResources::default();
+
+        // Give team 0 enough resources for Barracks (150 minerals, 0 gas)
+        resources.add_minerals(0, 50); // Start with 100, add 50 = 150
+
+        // Spawn a worker for team 0
+        let mut commands = world.commands();
+        spawn_unit(
+            &mut commands,
+            UnitType::Worker,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Spawn a TownHall for prerequisite
+        let town_hall = world.spawn(Building {
+            id: crate::types::ids::BuildingId::new(0),
+            building_type: BuildingType::TownHall,
+            team: TeamId::new(0),
+            position: (5, 5),
+            footprint: (3, 3),
+        }).id();
+        world.flush();
+
+        // Valid build action should succeed
+        let result = validate_build_action(
+            &UnitId::new(0, 0),
+            "Barracks",
+            20,
+            20,
+            0,
+            &mut world,
+            &map,
+            &balance,
+            &resources,
+        );
+
+        assert!(result.is_ok(), "Valid build placement should succeed");
+    }
+
+    #[test]
+    fn test_validate_build_action_out_of_bounds() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::components::unit::spawn_unit;
+        use crate::math::position::FixedPos;
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let map = GameMap::new(64, 64);
+        let mut resources = TeamResources::default();
+        resources.add_minerals(0, 50);
+
+        let mut commands = world.commands();
+        spawn_unit(
+            &mut commands,
+            UnitType::Worker,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Spawn TownHall for prerequisite
+        world.spawn(Building {
+            id: crate::types::ids::BuildingId::new(0),
+            building_type: BuildingType::TownHall,
+            team: TeamId::new(0),
+            position: (5, 5),
+            footprint: (3, 3),
+        });
+        world.flush();
+
+        // Try to build at position that would go out of bounds (Barracks is 3x2)
+        let result = validate_build_action(
+            &UnitId::new(0, 0),
+            "Barracks",
+            63,  // 63 + 3 = 66 > 64
+            62,
+            0,
+            &mut world,
+            &map,
+            &balance,
+            &resources,
+        );
+
+        assert!(result.is_err(), "Out of bounds placement should fail");
+        match result.unwrap_err() {
+            ValidationError::InvalidPlacement { reason } => {
+                assert!(reason.contains("exceeds map bounds"));
+            }
+            _ => panic!("Expected InvalidPlacement error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_build_action_insufficient_minerals() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::components::unit::spawn_unit;
+        use crate::math::position::FixedPos;
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let map = GameMap::new(64, 64);
+        let resources = TeamResources::default(); // Start with only 100 minerals
+
+        let mut commands = world.commands();
+        spawn_unit(
+            &mut commands,
+            UnitType::Worker,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Spawn TownHall for prerequisite
+        world.spawn(Building {
+            id: crate::types::ids::BuildingId::new(0),
+            building_type: BuildingType::TownHall,
+            team: TeamId::new(0),
+            position: (5, 5),
+            footprint: (3, 3),
+        });
+        world.flush();
+
+        // Try to build Barracks (costs 150 minerals)
+        let result = validate_build_action(
+            &UnitId::new(0, 0),
+            "Barracks",
+            20,
+            20,
+            0,
+            &mut world,
+            &map,
+            &balance,
+            &resources,
+        );
+
+        assert!(result.is_err(), "Insufficient minerals should fail");
+        match result.unwrap_err() {
+            ValidationError::InsufficientMinerals { have, need } => {
+                assert_eq!(have, 100);
+                assert_eq!(need, 150);
+            }
+            _ => panic!("Expected InsufficientMinerals error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_build_action_prerequisite_missing() {
+        use crate::components::unit::spawn_unit;
+        use crate::math::position::FixedPos;
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let map = GameMap::new(64, 64);
+        let mut resources = TeamResources::default();
+        resources.add_minerals(0, 50); // Enough minerals
+
+        let mut commands = world.commands();
+        spawn_unit(
+            &mut commands,
+            UnitType::Worker,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Try to build Barracks without TownHall
+        let result = validate_build_action(
+            &UnitId::new(0, 0),
+            "Barracks",
+            20,
+            20,
+            0,
+            &mut world,
+            &map,
+            &balance,
+            &resources,
+        );
+
+        assert!(result.is_err(), "Missing prerequisite should fail");
+        match result.unwrap_err() {
+            ValidationError::PrerequisiteNotMet { building, requires } => {
+                assert_eq!(building, "Barracks");
+                assert_eq!(requires, "TownHall");
+            }
+            _ => panic!("Expected PrerequisiteNotMet error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_build_action_not_a_worker() {
+        use crate::components::unit::spawn_unit;
+        use crate::math::position::FixedPos;
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let map = GameMap::new(64, 64);
+        let mut resources = TeamResources::default();
+        resources.add_minerals(0, 50);
+
+        let mut commands = world.commands();
+        // Spawn a Tank, not a Worker
+        spawn_unit(
+            &mut commands,
+            UnitType::Tank,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Try to build with non-worker unit
+        let result = validate_build_action(
+            &UnitId::new(0, 0),
+            "Barracks",
+            20,
+            20,
+            0,
+            &mut world,
+            &map,
+            &balance,
+            &resources,
+        );
+
+        assert!(result.is_err(), "Non-worker unit should not be able to build");
+        match result.unwrap_err() {
+            ValidationError::NotAWorker { unit_id } => {
+                assert_eq!(unit_id, UnitId::new(0, 0));
+            }
+            _ => panic!("Expected NotAWorker error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_build_action_overlapping_obstacle() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::components::unit::spawn_unit;
+        use crate::math::position::FixedPos;
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let mut map = GameMap::new(64, 64);
+        let mut resources = TeamResources::default();
+        resources.add_minerals(0, 50);
+
+        // Block a cell in the footprint
+        map.set_obstacle(21, 21);
+
+        let mut commands = world.commands();
+        spawn_unit(
+            &mut commands,
+            UnitType::Worker,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Spawn TownHall for prerequisite
+        world.spawn(Building {
+            id: crate::types::ids::BuildingId::new(0),
+            building_type: BuildingType::TownHall,
+            team: TeamId::new(0),
+            position: (5, 5),
+            footprint: (3, 3),
+        });
+        world.flush();
+
+        // Try to build Barracks (3x2) at position that overlaps obstacle at (21, 21)
+        let result = validate_build_action(
+            &UnitId::new(0, 0),
+            "Barracks",
+            20,
+            20,
+            0,
+            &mut world,
+            &map,
+            &balance,
+            &resources,
+        );
+
+        assert!(result.is_err(), "Overlapping obstacle should fail");
+        match result.unwrap_err() {
+            ValidationError::InvalidPlacement { reason } => {
+                assert!(reason.contains("not walkable"));
+            }
+            _ => panic!("Expected InvalidPlacement error"),
         }
     }
 }
