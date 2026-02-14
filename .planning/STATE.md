@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 8 of 18 (Economy Foundation)
-Plan: 2 of 4 in current phase
+Plan: 3 of 4 in current phase
 Status: In progress
-Last activity: 2026-02-14 — Completed 08-02-PLAN.md (Economy Resources)
+Last activity: 2026-02-14 — Completed 08-03-PLAN.md (Worker AI & Economy Systems)
 
-Progress: [██░░░░░░░░] 50% (of Phase 8)
+Progress: [███░░░░░░░] 75% (of Phase 8)
 
 ## Performance Metrics
 
@@ -33,20 +33,20 @@ Progress: [██░░░░░░░░] 50% (of Phase 8)
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 2
-- Average duration: 2.5 min
-- Total execution time: 0.08 hours
+- Total plans completed: 3
+- Average duration: 3.5 min
+- Total execution time: 0.18 hours
 
 **By Phase (v2.0):**
 
 | Phase | Plans | Total  | Avg/Plan |
 |-------|-------|--------|----------|
-| 08    | 2     | 5m     | 2.5m     |
+| 08    | 3     | 11m    | 3.7m     |
 
 **Recent Trend:**
 - v2.0 execution started
-- Plans 08-01 to 08-02: 2min, 3min
-- Trend: Consistent fast execution (2-3min per plan)
+- Plans 08-01 to 08-03: 2min, 3min, 5.5min
+- Trend: Consistent fast execution (2-6min per plan)
 
 *Will update after each plan completion*
 
@@ -76,6 +76,11 @@ Key architectural decisions from v1.0 that carry forward:
 | 08-02 | HarvestState uses Entity references for targets | Flexible targeting validated at runtime (Bevy pattern) |
 | 08-02 | TeamResources uses I16F16 for minerals/gas | Deterministic arithmetic across platforms |
 | 08-02 | MineralPatch.harvest() returns actual amount | Handles partial depletion gracefully |
+| 08-03 | Single monolithic worker_ai_system | All 5 state transitions in one system avoids ordering issues |
+| 08-03 | Two-tier saturation sorting | Under-optimal patches first, then by distance |
+| 08-03 | depleted flag on MineralPatch | Prevents duplicate depletion events |
+| 08-03 | Workers lose cargo if TownHall destroyed | No orphaned resources |
+| 08-03 | Gas geysers use refinery_built boolean | Simpler filtering than separate component query |
 
 ### Pending Todos
 
@@ -95,10 +100,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-14
-Stopped at: Completed 08-02-PLAN.md
+Stopped at: Completed 08-03-PLAN.md
 Resume file: None
-Next up: Execute 08-03-PLAN.md (Map Initialization)
+Next up: Execute 08-04-PLAN.md (Map Initialization)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Completed 08-02 (Economy Resources)*
+*Last updated: 2026-02-14 — Completed 08-03 (Worker AI & Economy Systems)*
