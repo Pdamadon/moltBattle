@@ -321,8 +321,8 @@ mod tests {
         // Serialize world state
         let world_data = serialize_world_state(sim.world_mut());
 
-        // Should have units from setup (2 teams * 5 units = 10 units)
-        assert_eq!(world_data.units.len(), 10, "Should have 10 units from setup");
+        // Should have units from setup (2 teams × (5 combat + 6 workers) = 22 units)
+        assert_eq!(world_data.units.len(), 22, "Should have 22 units from setup (10 combat + 12 workers)");
 
         // Units should be sorted by UnitId
         for i in 1..world_data.units.len() {

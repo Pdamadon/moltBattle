@@ -3,12 +3,14 @@ use super::rng::SimRng;
 use super::setup::setup_match;
 use crate::resources::events::EventLog;
 use crate::resources::game_state::MatchState;
+use crate::systems::economy::{depletion_system, worker_reassignment_system};
 use crate::systems::fog::fog_system;
 use crate::systems::movement::movement_system;
 use crate::systems::combat::{combat_system, death_system, respawn_system};
 use crate::systems::objectives::{capture_system, vp_generation_system};
 use crate::systems::resources::{channeling_system, resource_respawn_system};
 use crate::systems::tactics::{buff_tick_system, cooldown_tick_system};
+use crate::systems::worker_ai::worker_ai_system;
 
 /// Logical time counter - increments each tick
 #[derive(Resource, Debug, Clone, Copy)]
@@ -129,7 +131,12 @@ impl Simulation {
                 resource_respawn_system.after(channeling_system),
                 buff_tick_system.after(resource_respawn_system),
                 cooldown_tick_system.after(buff_tick_system),
-                win_check_system.after(cooldown_tick_system),
+                // Economy systems (Phase 8)
+                worker_ai_system.after(cooldown_tick_system),
+                depletion_system.after(worker_ai_system),
+                worker_reassignment_system.after(depletion_system),
+                // Win check runs last
+                win_check_system.after(worker_reassignment_system),
             )
         );
 
@@ -282,5 +289,93 @@ mod tests {
 
         // Different seeds MUST produce different sequences
         assert_ne!(values1, values2, "Different seeds must produce different RNG sequences");
+    }
+
+    #[test]
+    fn test_economy_integration() {
+        use crate::resources::economy::TeamResources;
+        use crate::components::economy::Worker;
+
+        // Create Simulation with full match setup
+        let mut sim = Simulation::new_with_setup(42);
+
+        // Verify initial state
+        {
+            let team_resources = sim.world().resource::<TeamResources>();
+            assert_eq!(team_resources.get_minerals(0), 100, "Team 0 should start with 100 minerals");
+            assert_eq!(team_resources.get_minerals(1), 100, "Team 1 should start with 100 minerals");
+            assert_eq!(team_resources.get_gas(0), 0, "Team 0 should start with 0 gas");
+            assert_eq!(team_resources.get_gas(1), 0, "Team 1 should start with 0 gas");
+        }
+
+        // Count workers
+        {
+            let worker_count = sim.world_mut().query::<&Worker>().iter(sim.world()).count();
+            assert_eq!(worker_count, 12, "Should have 6 workers per team = 12 total");
+        }
+
+        // Run 100 ticks
+        for _ in 0..100 {
+            sim.tick();
+        }
+
+        // Verify minerals increased from 100
+        {
+            let team_resources = sim.world().resource::<TeamResources>();
+            let team0_minerals = team_resources.get_minerals(0);
+            let team1_minerals = team_resources.get_minerals(1);
+
+            assert!(
+                team0_minerals > 100,
+                "Team 0 minerals should increase after 100 ticks (got {})",
+                team0_minerals
+            );
+            assert!(
+                team1_minerals > 100,
+                "Team 1 minerals should increase after 100 ticks (got {})",
+                team1_minerals
+            );
+        }
+    }
+
+    #[test]
+    fn test_mineral_depletion_integration() {
+        use crate::components::economy::MineralPatch;
+
+        // Create Simulation with full match setup
+        let mut sim = Simulation::new_with_setup(42);
+
+        // Sum initial mineral reserves
+        let initial_total = {
+            let mut total = 0u32;
+            let mut query = sim.world_mut().query::<&MineralPatch>();
+            for patch in query.iter(sim.world()) {
+                total += patch.remaining;
+            }
+            total
+        };
+
+        assert_eq!(initial_total, 12 * 1500, "Should have 12 patches × 1500 minerals = 18000 total");
+
+        // Run 1000 ticks
+        for _ in 0..1000 {
+            sim.tick();
+        }
+
+        // Sum remaining minerals
+        let remaining_total = {
+            let mut total = 0u32;
+            let mut query = sim.world_mut().query::<&MineralPatch>();
+            for patch in query.iter(sim.world()) {
+                total += patch.remaining;
+            }
+            total
+        };
+
+        assert!(
+            remaining_total < 18000,
+            "Some minerals should have been harvested after 1000 ticks (remaining: {})",
+            remaining_total
+        );
     }
 }
