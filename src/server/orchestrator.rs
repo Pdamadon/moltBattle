@@ -4,6 +4,7 @@ use crate::resources::game_state::{MatchState, WinReason};
 use crate::resources::map::GameMap;
 use crate::server::observation::build_observation;
 use crate::server::protocol::{ServerMessage, UnitAction, UnitInfo};
+use crate::server::validation::validate_action_batch;
 use crate::server::websocket::{AppState, MatchRequest};
 use crate::simulation::tick::Simulation;
 use bevy_ecs::prelude::*;
@@ -206,11 +207,39 @@ impl MatchOrchestrator {
 
     /// Apply agent commands to the simulation
     fn apply_commands(&mut self, commands: &[(u8, Vec<UnitAction>)]) {
+        let current_tick = self.sim.current_tick();
         let world = self.sim.world_mut();
 
         for (team, actions) in commands {
-            for action in actions {
-                apply_single_action(world, *team, action);
+            // Validate action batch
+            let errors = validate_action_batch(current_tick, actions, *team, current_tick, world);
+
+            // Send errors for invalid actions
+            for (action_idx, error) in &errors {
+                let error_msg = error.to_error_message();
+                tracing::warn!(
+                    "Team {} action {} validation failed: {:?}",
+                    team,
+                    action_idx,
+                    error
+                );
+
+                // Send error to agent
+                let team_idx = *team as usize;
+                if team_idx < 2 {
+                    // Use blocking send since we're in sync context
+                    let _ = self.agents[team_idx].1.try_send(error_msg);
+                }
+            }
+
+            // Apply only valid actions
+            let error_indices: std::collections::HashSet<usize> =
+                errors.iter().map(|(idx, _)| *idx).collect();
+
+            for (idx, action) in actions.iter().enumerate() {
+                if !error_indices.contains(&idx) {
+                    apply_single_action(world, *team, action);
+                }
             }
         }
     }

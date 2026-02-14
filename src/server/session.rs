@@ -1,4 +1,5 @@
 use crate::server::protocol::{ClientMessage, ServerMessage};
+use crate::server::validation::validate_message_size;
 use crate::server::websocket::{AgentInfo, AppState, MatchRequest};
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -39,6 +40,13 @@ impl AgentSession {
 
     /// Handle incoming message from agent
     pub async fn handle_message(&mut self, text: &str) {
+        // Validate message size before parsing
+        if let Err(validation_error) = validate_message_size(text) {
+            let error_msg = validation_error.to_error_message();
+            let _ = self.tx.send(error_msg).await;
+            return;
+        }
+
         // Parse JSON into ClientMessage
         let msg: ClientMessage = match serde_json::from_str(text) {
             Ok(m) => m,
