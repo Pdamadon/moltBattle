@@ -91,10 +91,16 @@ Plans:
   4. Viewer supports fog-of-war perspective toggle (Team A / Team B / Full)
   5. Viewer displays unit health bars, capture progress, and scoreboard overlay
   6. Camera can orbit, zoom, and pan around the battlefield
-**Plans**: TBD
+**Plans**: 7 plans
 
 Plans:
-- [ ] (Plans will be created via /gsd:plan-phase 4)
+- [ ] 04-01-PLAN.md — Viewer project scaffold + TypeScript types + basic 3D scene
+- [ ] 04-02-PLAN.md — Rust spectator WebSocket endpoint + replay-export CLI
+- [ ] 04-03-PLAN.md — Zustand stores + WebSocket client + interpolation system
+- [ ] 04-04-PLAN.md — 3D entity rendering (units, control points, resource nodes)
+- [ ] 04-05-PLAN.md — Replay playback with timeline and speed controls
+- [ ] 04-06-PLAN.md — Fog-of-war toggle + HUD overlays (health bars, scoreboard)
+- [ ] 04-07-PLAN.md — Visual verification checkpoint
 
 ### Phase 5: Web Portal
 **Goal**: User-facing website for browsing matches, viewing leaderboards, and watching replays
@@ -151,11 +157,11 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 1. Deterministic Simulation Core | 7/7 | Complete | 2026-02-13 |
 | 2. Agent API + Orchestration | 5/5 | Complete | 2026-02-14 |
 | 3. Replay System | 3/3 | Complete | 2026-02-14 |
-| 4. 3D Viewer + Event Streaming | 0/TBD | Not started | - |
+| 4. 3D Viewer + Event Streaming | 0/7 | Planned | - |
 | 5. Web Portal | 0/TBD | Not started | - |
 | 6. Competitive Infrastructure | 0/TBD | Not started | - |
 | 7. Developer Experience | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-02-13*
-*Last updated: 2026-02-14 — Phase 3 complete*
+*Last updated: 2026-02-14 — Phase 4 planned (7 plans in 5 waves)*
