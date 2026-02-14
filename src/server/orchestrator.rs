@@ -748,6 +748,33 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                 }
             }
         }
+
+        UnitAction::SetRallyPoint { building_id, target_x, target_y } => {
+            // Validate first (get map width/height without holding reference)
+            let (map_width, map_height) = {
+                let map = world.get_resource::<GameMap>().expect("GameMap should exist");
+                (map.width, map.height)
+            };
+
+            // Create temporary map for validation
+            let temp_map = GameMap::new(map_width, map_height);
+            if let Err(err) = crate::server::validation::validate_set_rally_point(*building_id, *target_x, *target_y, team, world, &temp_map) {
+                tracing::warn!("SetRallyPoint validation failed: {:?}", err);
+                return;
+            }
+
+            // Find building entity and insert/update RallyPoint component
+            let building_entity = {
+                let mut building_query = world.query::<(Entity, &Building)>();
+                building_query.iter(world).find(|(_, b)| b.id.0 == *building_id).map(|(entity, _)| entity)
+            };
+
+            if let Some(entity) = building_entity {
+                world.entity_mut(entity).insert(crate::components::building::RallyPoint {
+                    position: (*target_x as usize, *target_y as usize),
+                });
+            }
+        }
     }
 }
 

@@ -119,6 +119,12 @@ pub struct Refinery {
     pub geyser_entity: Entity,  // Links to GasGeyser entity
 }
 
+/// RallyPoint component — spawned units auto-move to this position
+#[derive(Component, Debug)]
+pub struct RallyPoint {
+    pub position: (usize, usize),
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -108,6 +108,12 @@ pub enum UnitAction {
         building_id: u16,
         queue_index: u16,  // 0 = currently producing, 1-4 = queued
     },
+    /// Set rally point on a production building
+    SetRallyPoint {
+        building_id: u16,
+        target_x: u16,
+        target_y: u16,
+    },
 }
 
 /// Initial unit data sent at match start

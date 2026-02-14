@@ -190,9 +190,9 @@ pub fn validate_action(
     _current_tick: u64,
     world: &mut World,
 ) -> Result<(), ValidationError> {
-    // Produce, CancelBuild, and CancelProduction target buildings, not units - validated separately
+    // Produce, CancelBuild, CancelProduction, and SetRallyPoint target buildings, not units - validated separately
     match action {
-        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } => {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } => {
             return Ok(()); // Skip validation for now - will be implemented in dedicated function
         }
         _ => {}
@@ -205,7 +205,7 @@ pub fn validate_action(
         UnitAction::UseTactic { unit_id, .. } => unit_id,
         UnitAction::Hold { unit_id } => unit_id,
         UnitAction::Build { unit_id, .. } => unit_id,
-        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } => {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } => {
             unreachable!("Already handled above")
         }
     };
@@ -282,7 +282,7 @@ pub fn validate_action(
             // Build validation happens in validate_build_action (Task 2)
             // For now, just verify unit exists, alive, owned (already done above)
         }
-        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } => {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } => {
             unreachable!("Already handled at start of function")
         }
     }
@@ -335,7 +335,7 @@ pub fn validate_action_batch(
             UnitAction::UseTactic { unit_id, .. } => Some(*unit_id),
             UnitAction::Hold { unit_id } => Some(*unit_id),
             UnitAction::Build { unit_id, .. } => Some(*unit_id),
-            UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } => None, // No unit_id
+            UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } => None, // No unit_id
         };
 
         if let Some(unit_id) = unit_id_opt {
@@ -743,6 +743,64 @@ pub fn validate_cancel_production(
             });
         }
     }
+
+    Ok(())
+}
+
+/// Validate a SetRallyPoint action
+pub fn validate_set_rally_point(
+    building_id: u16,
+    target_x: u16,
+    target_y: u16,
+    team: u8,
+    world: &mut World,
+    map: &GameMap,
+) -> Result<(), ValidationError> {
+    use crate::components::building::ConstructionState;
+
+    // 1. Find building by BuildingId
+    let mut building_query = world.query::<(&Building, Option<&ConstructionState>)>();
+    let building_result = building_query
+        .iter(world)
+        .find(|(b, _)| b.id.0 == building_id);
+
+    let (building, construction_state) = match building_result {
+        Some(result) => result,
+        None => return Err(ValidationError::BuildingNotFound { building_id }),
+    };
+
+    // 2. Check ownership
+    if building.team.0 != team {
+        return Err(ValidationError::BuildingNotOwned {
+            building_id,
+            agent_team: team,
+        });
+    }
+
+    // 3. Check building is completed (no ConstructionState)
+    if construction_state.is_some() {
+        return Err(ValidationError::NotUnderConstruction { building_id });
+    }
+
+    // 4. Check building can produce (only production buildings should have rally points)
+    if !building.building_type.can_produce() {
+        return Err(ValidationError::InvalidPlacement {
+            reason: format!("Building type {:?} cannot produce units and cannot have rally points", building.building_type),
+        });
+    }
+
+    // 5. Check target is within map bounds
+    if target_x >= map.width as u16 || target_y >= map.height as u16 {
+        return Err(ValidationError::TargetOutOfBounds {
+            x: target_x,
+            y: target_y,
+            map_width: map.width as u16,
+            map_height: map.height as u16,
+        });
+    }
+
+    // NOTE: Do NOT require target to be walkable — rally point can be set anywhere on map
+    // (units will pathfind as close as possible)
 
     Ok(())
 }
@@ -1459,6 +1517,105 @@ mod tests {
                 assert_eq!(need, 2);
             }
             _ => panic!("Expected InsufficientSupply error"),
+        }
+    }
+
+    #[test]
+    fn test_set_rally_point_valid() {
+        use crate::components::building::{Building, BuildingType, ProductionQueue};
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let map = GameMap::new(64, 64);
+
+        // Spawn a completed Barracks (production building)
+        world.spawn((
+            Building {
+                id: crate::types::ids::BuildingId::new(0),
+                building_type: BuildingType::Barracks,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (3, 2),
+                vision_radius: 5,
+            },
+            ProductionQueue {
+                queue: vec![],
+                current_timer: None,
+            },
+        ));
+        world.flush();
+
+        // Valid rally point should succeed
+        let result = validate_set_rally_point(0, 30, 30, 0, &mut world, &map);
+        assert!(result.is_ok(), "Valid rally point should succeed");
+    }
+
+    #[test]
+    fn test_set_rally_point_non_production_building() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let map = GameMap::new(64, 64);
+
+        // Spawn a completed Turret (non-production building)
+        world.spawn(Building {
+            id: crate::types::ids::BuildingId::new(0),
+            building_type: BuildingType::Turret,
+            team: TeamId::new(0),
+            position: (10, 10),
+            footprint: (2, 2),
+            vision_radius: 10,
+        });
+        world.flush();
+
+        // Try to set rally point on Turret (should fail)
+        let result = validate_set_rally_point(0, 30, 30, 0, &mut world, &map);
+        assert!(result.is_err(), "Rally point on non-production building should fail");
+        match result.unwrap_err() {
+            ValidationError::InvalidPlacement { reason } => {
+                assert!(reason.contains("cannot produce units"));
+            }
+            _ => panic!("Expected InvalidPlacement error"),
+        }
+    }
+
+    #[test]
+    fn test_set_rally_point_out_of_bounds() {
+        use crate::components::building::{Building, BuildingType, ProductionQueue};
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let map = GameMap::new(64, 64);
+
+        // Spawn a completed Barracks
+        world.spawn((
+            Building {
+                id: crate::types::ids::BuildingId::new(0),
+                building_type: BuildingType::Barracks,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (3, 2),
+                vision_radius: 5,
+            },
+            ProductionQueue {
+                queue: vec![],
+                current_timer: None,
+            },
+        ));
+        world.flush();
+
+        // Try to set rally point out of bounds
+        let result = validate_set_rally_point(0, 99, 99, 0, &mut world, &map);
+        assert!(result.is_err(), "Out of bounds rally point should fail");
+        match result.unwrap_err() {
+            ValidationError::TargetOutOfBounds { x, y, map_width, map_height } => {
+                assert_eq!(x, 99);
+                assert_eq!(y, 99);
+                assert_eq!(map_width, 64);
+                assert_eq!(map_height, 64);
+            }
+            _ => panic!("Expected TargetOutOfBounds error"),
         }
     }
 }
