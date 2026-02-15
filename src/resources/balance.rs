@@ -90,6 +90,27 @@ pub struct StartingConditions {
     pub gas_geysers_per_base: u32,
 }
 
+#[derive(Deserialize, Debug, Clone)]
+pub struct UpgradeLevelConfig {
+    pub minerals: u32,
+    pub gas: u32,
+    pub research_time: u32,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct AbilityResearchConfig {
+    pub minerals: u32,
+    pub gas: u32,
+    pub research_time: u32,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct UpgradesConfig {
+    pub weapon: Vec<UpgradeLevelConfig>,
+    pub armor: Vec<UpgradeLevelConfig>,
+    pub abilities: IndexMap<String, AbilityResearchConfig>,
+}
+
 #[derive(Deserialize, Debug, Clone, Resource)]
 pub struct BalanceConfig {
     pub worker: WorkerBalanceConfig,
@@ -97,6 +118,7 @@ pub struct BalanceConfig {
     pub buildings: IndexMap<String, BuildingBalanceConfig>,
     pub resource_nodes: ResourceNodeConfig,
     pub starting_conditions: StartingConditions,
+    pub upgrades: UpgradesConfig,
 }
 
 impl BalanceConfig {
@@ -151,5 +173,35 @@ mod tests {
 
         assert!(config.buildings.contains_key("TownHall"), "TownHall must be in config");
         assert!(config.buildings.contains_key("Refinery"), "Refinery must be in config");
+    }
+
+    #[test]
+    fn test_balance_config_loads_upgrades() {
+        let config = BalanceConfig::load();
+
+        // Verify weapon upgrades (3 levels)
+        assert_eq!(config.upgrades.weapon.len(), 3, "Should have 3 weapon upgrade levels");
+        assert_eq!(config.upgrades.weapon[0].minerals, 100);
+        assert_eq!(config.upgrades.weapon[0].gas, 100);
+        assert_eq!(config.upgrades.weapon[0].research_time, 400);
+        assert_eq!(config.upgrades.weapon[2].minerals, 200);
+        assert_eq!(config.upgrades.weapon[2].research_time, 600);
+
+        // Verify armor upgrades (3 levels)
+        assert_eq!(config.upgrades.armor.len(), 3, "Should have 3 armor upgrade levels");
+        assert_eq!(config.upgrades.armor[0].minerals, 100);
+        assert_eq!(config.upgrades.armor[0].gas, 100);
+        assert_eq!(config.upgrades.armor[2].minerals, 200);
+
+        // Verify ability upgrades
+        assert_eq!(config.upgrades.abilities.len(), 3, "Should have 3 ability upgrades");
+        assert!(config.upgrades.abilities.contains_key("StimPack"));
+        assert!(config.upgrades.abilities.contains_key("SiegeMode"));
+        assert!(config.upgrades.abilities.contains_key("Cloak"));
+
+        assert_eq!(config.upgrades.abilities["StimPack"].minerals, 100);
+        assert_eq!(config.upgrades.abilities["StimPack"].research_time, 300);
+        assert_eq!(config.upgrades.abilities["Cloak"].minerals, 150);
+        assert_eq!(config.upgrades.abilities["Cloak"].research_time, 400);
     }
 }

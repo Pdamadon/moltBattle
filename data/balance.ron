@@ -208,4 +208,21 @@
         mineral_patches_per_base: 6,
         gas_geysers_per_base: 1,
     ),
+    upgrades: (
+        weapon: [
+            (minerals: 100, gas: 100, research_time: 400),
+            (minerals: 150, gas: 150, research_time: 500),
+            (minerals: 200, gas: 200, research_time: 600),
+        ],
+        armor: [
+            (minerals: 100, gas: 100, research_time: 400),
+            (minerals: 150, gas: 150, research_time: 500),
+            (minerals: 200, gas: 200, research_time: 600),
+        ],
+        abilities: {
+            "StimPack": (minerals: 100, gas: 100, research_time: 300),
+            "SiegeMode": (minerals: 100, gas: 100, research_time: 300),
+            "Cloak": (minerals: 150, gas: 150, research_time: 400),
+        },
+    ),
 )
