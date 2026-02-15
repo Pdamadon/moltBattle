@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 12 of 18 (Upgrades & Tech)
-Plan: Not started
-Status: Ready for planning
-Last activity: 2026-02-15 — Phase 11 verified and complete
+Plan: 1 of 4 in phase
+Status: In progress
+Last activity: 2026-02-15 — Completed 12-01-PLAN.md
 
-Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phases)
+Progress: [████░░░░░░] 37% (of v2.0 milestone — 17/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phase
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 16
-- Average duration: 5.8 min
-- Total execution time: 1.56 hours
+- Total plans completed: 17
+- Average duration: 5.7 min
+- Total execution time: 1.63 hours
 
 **By Phase (v2.0):**
 
@@ -45,12 +45,13 @@ Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phase
 | 09    | 4     | 26m    | 6.5m     |
 | 10    | 4     | 27m    | 6.8m     |
 | 11    | 4     | 25m    | 6.3m     |
+| 12    | 1     | 4m     | 4.0m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 11-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min
+- Plans 08-01 to 12-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min
 - Trend: Consistently fast execution (2-9min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 in progress
 
 *Will update after each plan completion*
 
@@ -138,6 +139,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 11-04 | Slowed component insert() overwrites existing | Automatic duration refresh, no explicit refresh logic needed |
 | 11-04 | Speed reduction via fixed-point percentage | base_speed * (100 - slow_pct) / 100 for deterministic cross-platform behavior |
 | 11-04 | ability_cooldown_system after cooldown_tick_system | Groups all cooldown logic, updates before worker_ai decisions |
+| 12-01 | Sequential upgrade ordering (can't research Lv2 before Lv1) | can_research() enforces weapon_level/armor_level prerequisites |
+| 12-01 | Building-specific upgrades: Armory vs TechLab | Armory for weapon/armor (combat stats), TechLab for abilities (special powers) |
+| 12-01 | Research action is building-targeted (no unit_id) | Follows Produce/CancelBuild pattern, validates differently from unit actions |
+| 12-01 | UpgradeType enum with 9 variants | WeaponLv1-3, ArmorLv1-3, StimPack, SiegeMode, Cloak covers all upgrade types |
 
 ### Pending Todos
 
@@ -177,7 +182,15 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ AoE mechanics with deferred damage application
 - ✅ Debuff mechanics with deferred slow application
 - ✅ 218 tests passing (up from 193)
-- Ready for Phase 12 (Fog of war expansion with detection mechanics)
+
+**Phase 12 (Upgrades & Tech):**
+- 🔄 IN PROGRESS - 1/4 plans complete
+- ✅ 12-01: TeamUpgrades resource, UpgradeType enum, Research action, balance.ron upgrade data
+- ✅ Sequential upgrade ordering enforced (can't research Lv2 before Lv1)
+- ✅ Building-specific upgrades: Armory (weapon/armor), TechLab (abilities)
+- ✅ Research action in protocol following building-targeted pattern
+- ✅ 227 tests passing (up from 218)
+- Next: 12-02 (Research System) — research handler, resource deduction, building validation
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -188,10 +201,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Phase 11 verified and complete
+Stopped at: Completed 12-01-PLAN.md
 Resume file: None
-Next up: Phase 12 (Upgrades & Tech) — plan and execute
+Next up: Phase 12 Plan 02 (Research System)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Phase 11 VERIFIED and COMPLETE*
+*Last updated: 2026-02-15 — Completed 12-01 (Upgrades & Tech Foundation)*
