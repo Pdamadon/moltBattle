@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 12 of 18 (Upgrades & Tech)
-Plan: 1 of 4 in phase
+Plan: 3 of 4 in phase
 Status: In progress
-Last activity: 2026-02-15 — Completed 12-01-PLAN.md
+Last activity: 2026-02-15 — Completed 12-03-PLAN.md
 
-Progress: [████░░░░░░] 37% (of v2.0 milestone — 17/46 plans)
+Progress: [████░░░░░░] 39% (of v2.0 milestone — 18/46 plans)
 
 ## Performance Metrics
 
@@ -45,11 +45,11 @@ Progress: [████░░░░░░] 37% (of v2.0 milestone — 17/46 plan
 | 09    | 4     | 26m    | 6.5m     |
 | 10    | 4     | 27m    | 6.8m     |
 | 11    | 4     | 25m    | 6.3m     |
-| 12    | 1     | 4m     | 4.0m     |
+| 12    | 2     | 6m     | 3.0m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 12-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min
+- Plans 08-01 to 12-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 2min
 - Trend: Consistently fast execution (2-9min), occasional longer plans (13min for integration-heavy tasks)
 - Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 in progress
 
@@ -143,6 +143,9 @@ Key architectural decisions from v1.0 that carry forward:
 | 12-01 | Building-specific upgrades: Armory vs TechLab | Armory for weapon/armor (combat stats), TechLab for abilities (special powers) |
 | 12-01 | Research action is building-targeted (no unit_id) | Follows Produce/CancelBuild pattern, validates differently from unit actions |
 | 12-01 | UpgradeType enum with 9 variants | WeaponLv1-3, ArmorLv1-3, StimPack, SiegeMode, Cloak covers all upgrade types |
+| 12-03 | Ability components inserted at spawn in inactive state | is_active: false, all timers: 0, unlock checked at activation time |
+| 12-03 | Scout has dual abilities | Both DetectorPing (from 11-03) and Cloak components attached at spawn |
+| 12-03 | Transform-style abilities use is_transforming flag | SiegeMode blocks attack/move during 20-tick transformation |
 
 ### Pending Todos
 
@@ -184,12 +187,14 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ 218 tests passing (up from 193)
 
 **Phase 12 (Upgrades & Tech):**
-- 🔄 IN PROGRESS - 1/4 plans complete
+- 🔄 IN PROGRESS - 2/4 plans complete
 - ✅ 12-01: TeamUpgrades resource, UpgradeType enum, Research action, balance.ron upgrade data
+- ✅ 12-03: StimPack/SiegeMode/Cloak components attached at spawn (Marine/Tank/Scout)
 - ✅ Sequential upgrade ordering enforced (can't research Lv2 before Lv1)
 - ✅ Building-specific upgrades: Armory (weapon/armor), TechLab (abilities)
 - ✅ Research action in protocol following building-targeted pattern
-- ✅ 227 tests passing (up from 218)
+- ✅ Ability components in inactive state at spawn, unlock checked at activation
+- ✅ 233 tests passing (up from 227)
 - Next: 12-02 (Research System) — research handler, resource deduction, building validation
 
 **Future concerns:**
@@ -201,10 +206,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 12-01-PLAN.md
+Stopped at: Completed 12-03-PLAN.md
 Resume file: None
-Next up: Phase 12 Plan 02 (Research System)
+Next up: Phase 12 Plan 02 (Research System) or 12-04 (Upgrade Effects)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Completed 12-01 (Upgrades & Tech Foundation)*
+*Last updated: 2026-02-15 — Completed 12-03 (Ability Components)*
