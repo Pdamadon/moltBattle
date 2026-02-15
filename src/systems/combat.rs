@@ -1768,5 +1768,380 @@ mod tests {
         let cloak = world.get::<Cloak>(scout).unwrap();
         assert_eq!(cloak.is_active, false, "Cloak should be deactivated on attack");
     }
+
+    // ===== ELEVATION-BASED COMBAT TESTS =====
+
+    #[test]
+    fn test_high_ground_range_bonus() {
+        let mut world = create_test_world();
+
+        // Spawn attacker on high ground (elevation 1) and target on low ground (elevation 0)
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Marine, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(16, 10));
+        world.flush();
+
+        // Set elevation: attacker on high ground (1), target on low ground (0)
+        {
+            let mut map = world.resource_mut::<GameMap>();
+            map.set_elevation(10, 10, 1);
+            map.set_elevation(16, 10, 0);
+        }
+
+        // Get initial target health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Marine range is 5, distance is 6, but with +1 high ground bonus = range 6 → should hit
+        world.run_system_once(combat_system).unwrap();
+
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert!(health.current < initial_health, "High ground attacker should hit target at extended range");
+    }
+
+    #[test]
+    fn test_no_range_bonus_same_elevation() {
+        let mut world = create_test_world();
+
+        // Spawn attacker and target both on low ground (elevation 0)
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Marine, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(16, 10));
+        world.flush();
+
+        // Both at elevation 0 (default)
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Marine range is 5, distance is 6, no elevation bonus → should NOT hit
+        world.run_system_once(combat_system).unwrap();
+
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert_eq!(health.current, initial_health, "Same elevation should have no range bonus");
+    }
+
+    #[test]
+    fn test_low_ground_miss_chance() {
+        let mut world = create_test_world();
+
+        // Spawn attacker on low ground (elevation 0) and target on high ground (elevation 1)
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Marine, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(11, 10));
+        world.flush();
+
+        // Set elevation: attacker on low ground (0), target on high ground (1)
+        {
+            let mut map = world.resource_mut::<GameMap>();
+            map.set_elevation(10, 10, 0);
+            map.set_elevation(11, 10, 1);
+        }
+
+        // Run many ticks and verify some attacks miss (30% chance)
+        let mut miss_count = 0;
+        let mut hit_count = 0;
+
+        for _ in 0..100 {
+            let health_before = {
+                let mut query = world.query::<(&Unit, &Health)>();
+                query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+            };
+
+            // Check event log for AttackMissed before clearing
+            let event_log = world.resource::<EventLog>();
+            let had_miss_event = event_log.all_events().iter().any(|te| matches!(&te.event, GameEvent::AttackMissed { attacker_id: aid, .. } if aid == &attacker_id));
+
+            world.run_system_once(combat_system).unwrap();
+
+            let health_after = {
+                let mut query = world.query::<(&Unit, &Health)>();
+                query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+            };
+
+            if health_after == health_before {
+                miss_count += 1;
+            } else {
+                hit_count += 1;
+            }
+
+            // Reset cooldown for next attack
+            {
+                let mut query = world.query::<(&Unit, &mut AttackState)>();
+                for (unit, mut attack_state) in query.iter_mut(&mut world) {
+                    if unit.id == attacker_id {
+                        attack_state.cooldown_remaining = 0;
+                    }
+                }
+            }
+
+            // Clear event log
+            world.resource_mut::<EventLog>().clear();
+        }
+
+        // With 30% miss chance over 100 attacks, expect ~30 misses (allow 15-45 range for RNG variance)
+        assert!(miss_count > 15, "Should have some misses (expected ~30, got {})", miss_count);
+        assert!(miss_count < 45, "Should have ~30% miss rate, not {} out of 100", miss_count);
+        assert!(hit_count > 55, "Should have some hits (expected ~70, got {})", hit_count);
+    }
+
+    #[test]
+    fn test_high_ground_no_miss() {
+        let mut world = create_test_world();
+
+        // Spawn attacker on high ground (elevation 1) and target on low ground (elevation 0)
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Marine, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(11, 10));
+        world.flush();
+
+        // Set elevation: attacker on high ground (1), target on low ground (0)
+        {
+            let mut map = world.resource_mut::<GameMap>();
+            map.set_elevation(10, 10, 1);
+            map.set_elevation(11, 10, 0);
+        }
+
+        // Run many attacks, verify ZERO misses
+        let mut hit_count = 0;
+
+        for _ in 0..50 {
+            let health_before = {
+                let mut query = world.query::<(&Unit, &Health)>();
+                query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+            };
+
+            world.run_system_once(combat_system).unwrap();
+
+            let health_after = {
+                let mut query = world.query::<(&Unit, &Health)>();
+                query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+            };
+
+            if health_after < health_before {
+                hit_count += 1;
+            }
+
+            // Reset cooldown
+            {
+                let mut query = world.query::<(&Unit, &mut AttackState)>();
+                for (unit, mut attack_state) in query.iter_mut(&mut world) {
+                    if unit.id == attacker_id {
+                        attack_state.cooldown_remaining = 0;
+                    }
+                }
+            }
+        }
+
+        assert_eq!(hit_count, 50, "High ground attacker should never miss");
+    }
+
+    #[test]
+    fn test_same_elevation_no_miss() {
+        let mut world = create_test_world();
+
+        // Spawn attacker and target both on same elevation
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Marine, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(11, 10));
+        world.flush();
+
+        // Both at elevation 0 (default)
+
+        // Run many attacks, verify ZERO misses
+        let mut hit_count = 0;
+
+        for _ in 0..50 {
+            let health_before = {
+                let mut query = world.query::<(&Unit, &Health)>();
+                query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+            };
+
+            world.run_system_once(combat_system).unwrap();
+
+            let health_after = {
+                let mut query = world.query::<(&Unit, &Health)>();
+                query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+            };
+
+            if health_after < health_before {
+                hit_count += 1;
+            }
+
+            // Reset cooldown
+            {
+                let mut query = world.query::<(&Unit, &mut AttackState)>();
+                for (unit, mut attack_state) in query.iter_mut(&mut world) {
+                    if unit.id == attacker_id {
+                        attack_state.cooldown_remaining = 0;
+                    }
+                }
+            }
+        }
+
+        assert_eq!(hit_count, 50, "Same elevation should never miss");
+    }
+
+    #[test]
+    fn test_miss_emits_event() {
+        let mut world = create_test_world();
+
+        // Spawn attacker on low ground (elevation 0) and target on high ground (elevation 1)
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Marine, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(11, 10));
+        world.flush();
+
+        // Set elevation for miss chance
+        {
+            let mut map = world.resource_mut::<GameMap>();
+            map.set_elevation(10, 10, 0);
+            map.set_elevation(11, 10, 1);
+        }
+
+        // Run attacks until we get at least one miss event
+        let mut found_miss_event = false;
+
+        for _ in 0..100 {
+            world.resource_mut::<EventLog>().clear();
+            world.run_system_once(combat_system).unwrap();
+
+            let event_log = world.resource::<EventLog>();
+            if event_log.all_events().iter().any(|te| matches!(&te.event, GameEvent::AttackMissed { attacker_id: aid, target_id: tid } if aid == &attacker_id && tid == &target_id)) {
+                found_miss_event = true;
+                break;
+            }
+
+            // Reset cooldown
+            {
+                let mut query = world.query::<(&Unit, &mut AttackState)>();
+                for (unit, mut attack_state) in query.iter_mut(&mut world) {
+                    if unit.id == attacker_id {
+                        attack_state.cooldown_remaining = 0;
+                    }
+                }
+            }
+        }
+
+        assert!(found_miss_event, "AttackMissed event should be emitted when attack misses");
+    }
+
+    #[test]
+    fn test_miss_still_sets_cooldown() {
+        let mut world = create_test_world();
+
+        // Spawn attacker on low ground and target on high ground
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Marine, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(11, 10));
+        world.flush();
+
+        // Set elevation for miss chance
+        {
+            let mut map = world.resource_mut::<GameMap>();
+            map.set_elevation(10, 10, 0);
+            map.set_elevation(11, 10, 1);
+        }
+
+        // Run attacks until we get a miss
+        for _ in 0..100 {
+            let health_before = {
+                let mut query = world.query::<(&Unit, &Health)>();
+                query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+            };
+
+            world.run_system_once(combat_system).unwrap();
+
+            let health_after = {
+                let mut query = world.query::<(&Unit, &Health)>();
+                query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+            };
+
+            // If health didn't change, it was a miss
+            if health_after == health_before {
+                // Check that cooldown was still set
+                let cooldown = {
+                    let mut query = world.query::<(&Unit, &AttackState)>();
+                    query.iter(&world).find(|(u, _)| u.id == attacker_id).unwrap().1.cooldown_remaining
+                };
+
+                let expected_cooldown = UnitType::Marine.stats().attack_cooldown;
+                assert_eq!(cooldown, expected_cooldown, "Cooldown should be set even on miss");
+                return; // Test passed
+            }
+
+            // Reset cooldown for next attempt
+            {
+                let mut query = world.query::<(&Unit, &mut AttackState)>();
+                for (unit, mut attack_state) in query.iter_mut(&mut world) {
+                    if unit.id == attacker_id {
+                        attack_state.cooldown_remaining = 0;
+                    }
+                }
+            }
+        }
+
+        panic!("Should have gotten at least one miss in 100 attempts");
+    }
+
+    #[test]
+    fn test_firebat_cone_elevation_bonus() {
+        let mut world = create_test_world();
+
+        // Spawn Firebat on high ground (elevation 1) facing east
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        let firebat = spawn_unit(&mut world.commands(), UnitType::Firebat, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(13, 10));
+        world.flush();
+
+        // Set Firebat on high ground
+        {
+            let mut map = world.resource_mut::<GameMap>();
+            map.set_elevation(10, 10, 1);
+            map.set_elevation(13, 10, 0);
+        }
+
+        // Set Firebat velocity to east
+        {
+            let mut query = world.query::<&mut FixedVel>();
+            let mut vel = query.get_mut(&mut world, firebat).unwrap();
+            vel.dx = Vel::from_num(1);
+            vel.dy = Vel::from_num(0);
+        }
+
+        // Get initial health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Firebat range is 2, target at distance 3, but with +1 high ground bonus = range 3 → should hit
+        world.run_system_once(combat_system).unwrap();
+
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert!(health.current < initial_health, "Firebat on high ground should hit target at extended cone range");
+    }
 }
 
