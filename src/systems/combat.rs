@@ -6,11 +6,13 @@ use crate::math::position::{FixedPos, FixedVel, Pos, Vel};
 use crate::resources::balance::BalanceConfig;
 use crate::resources::economy::TeamResources;
 use crate::resources::events::EventLog;
+use crate::resources::map::GameMap;
 use crate::resources::upgrades::TeamUpgrades;
 use crate::simulation::rng::SimRng;
 use crate::systems::tactics::{OverchargeBuff, ReinforceBuff};
 use crate::types::event::GameEvent;
 use crate::types::ids::TeamId;
+use rand::Rng;
 
 /// Derive facing direction from unit velocity
 /// If velocity is zero, default to east (1, 0)
@@ -119,6 +121,8 @@ pub fn combat_system(
     mut targets: Query<(Entity, &Unit, &FixedPos, &mut Health, Option<&ReinforceBuff>), With<Alive>>,
     mut events: ResMut<EventLog>,
     team_upgrades: Res<TeamUpgrades>,
+    map: Res<GameMap>,
+    mut rng: ResMut<SimRng>,
 ) {
     // Collect all unit positions for splash calculations (before mutable borrows)
     let all_unit_data: Vec<(Entity, TeamId, FixedPos)> = targets.iter()
@@ -135,6 +139,11 @@ pub fn combat_system(
     let mut deferred_slows: Vec<(Entity, u32, u32)> = Vec::new();
 
     for (attacker_entity, attacker_unit, attacker_pos, attacker_vel, mut attack_state, overcharge_buff, sniper_setup, concussive_shells, mut stim_pack, mut siege_mode, mut cloak) in attacker_list {
+        // Get attacker elevation for combat bonuses
+        let ax = attacker_pos.x.to_num::<usize>();
+        let ay = attacker_pos.y.to_num::<usize>();
+        let attacker_elev = map.get_elevation(ax, ay);
+
         // Sniper setup gate: Skip if Sniper and not setup
         if attacker_unit.unit_type == UnitType::Sniper {
             if let Some(setup) = sniper_setup {
@@ -168,11 +177,15 @@ pub fn combat_system(
             // Derive facing direction from velocity
             let (facing_dx, facing_dy) = derive_facing(attacker_vel);
 
+            // Apply elevation range bonus for high ground
+            let elevation_range_bonus = if attacker_elev > 0 { Pos::from_num(1) } else { Pos::from_num(0) };
+            let cone_effective_range = attacker_stats.attack_range + elevation_range_bonus;
+
             // Find all enemies in cone
             let cone_targets: Vec<_> = targets.iter_mut()
                 .filter(|(_, target_unit, target_pos, _, _)| {
                     target_unit.team != attacker_unit.team &&
-                    is_in_cone(attacker_pos, facing_dx, facing_dy, target_pos, attacker_stats.attack_range)
+                    is_in_cone(attacker_pos, facing_dx, facing_dy, target_pos, cone_effective_range)
                 })
                 .collect();
 
@@ -196,7 +209,24 @@ pub fn combat_system(
             let damage_type = attacker_unit.unit_type.damage_type();
 
             // Attack each target in cone
-            for (target_entity, target_unit, _target_pos, mut target_health, target_reinforce_buff) in cone_targets {
+            for (target_entity, target_unit, target_pos, mut target_health, target_reinforce_buff) in cone_targets {
+                // Check miss chance for low ground attacker vs high ground target
+                let tx = target_pos.x.to_num::<usize>();
+                let ty = target_pos.y.to_num::<usize>();
+                let target_elev = map.get_elevation(tx, ty);
+
+                if attacker_elev < target_elev {
+                    let roll = rng.rng.gen_range(0u32..100u32);
+                    if roll < 30 {
+                        // Attack missed - emit event and skip damage for this target
+                        events.emit(GameEvent::AttackMissed {
+                            attacker_id: attacker_unit.id,
+                            target_id: target_unit.id,
+                        });
+                        continue; // Skip damage for this target, continue with other cone targets
+                    }
+                }
+
                 // Apply damage type vs armor class multiplier
                 let armor_class = target_unit.unit_type.armor_class();
                 let multiplier = damage_multiplier(damage_type, armor_class);
@@ -263,16 +293,34 @@ pub fn combat_system(
             attacker_stats.attack_range
         };
 
-        let effective_range_sq = effective_range * effective_range;
-
-        // Collect valid targets (enemy team, within range)
+        // Collect valid targets (enemy team, within base range for initial elevation check)
         let mut valid_targets: Vec<_> = targets.iter_mut()
-            .filter(|(_, target_unit, _, _, _)| target_unit.team != attacker_unit.team)
+            .filter(|(_, target_unit, target_pos, _, _)| {
+                if target_unit.team == attacker_unit.team {
+                    return false;
+                }
+
+                // Get target elevation
+                let tx = target_pos.x.to_num::<usize>();
+                let ty = target_pos.y.to_num::<usize>();
+                let target_elev = map.get_elevation(tx, ty);
+
+                // Apply elevation range bonus: +1 if attacker on higher ground
+                let elevation_range_bonus = if attacker_elev > target_elev {
+                    Pos::from_num(1)
+                } else {
+                    Pos::from_num(0)
+                };
+                let final_effective_range = effective_range + elevation_range_bonus;
+                let final_range_sq = final_effective_range * final_effective_range;
+
+                let dist_sq = attacker_pos.distance_squared(target_pos);
+                dist_sq <= final_range_sq
+            })
             .map(|(entity, unit, pos, health, reinforce_buff)| {
                 let dist_sq = attacker_pos.distance_squared(pos);
                 (entity, unit, pos, health, reinforce_buff, dist_sq)
             })
-            .filter(|(_, _, _, _, _, dist_sq)| *dist_sq <= effective_range_sq)
             .collect();
 
         if valid_targets.is_empty() {
@@ -287,6 +335,25 @@ pub fn combat_system(
 
         // Attack the first (closest) target
         let (target_entity, target_unit, target_pos, mut target_health, target_reinforce_buff, _) = valid_targets.remove(0);
+
+        // Get target elevation for miss chance check
+        let tx = target_pos.x.to_num::<usize>();
+        let ty = target_pos.y.to_num::<usize>();
+        let target_elev = map.get_elevation(tx, ty);
+
+        // Check miss chance for low ground attacker vs high ground target
+        if attacker_elev < target_elev {
+            let roll = rng.rng.gen_range(0u32..100u32);
+            if roll < 30 {
+                // Attack missed
+                events.emit(GameEvent::AttackMissed {
+                    attacker_id: attacker_unit.id,
+                    target_id: target_unit.id,
+                });
+                attack_state.cooldown_remaining = attacker_stats.attack_cooldown;
+                continue;
+            }
+        }
 
         // Calculate damage with full pipeline: base -> siege mode -> weapon upgrade -> buff -> type multiplier -> armor (+ upgrade) -> reinforce
         let mut base_damage = attacker_stats.attack_damage;

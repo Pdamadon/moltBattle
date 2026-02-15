@@ -249,7 +249,7 @@ impl Simulation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand_chacha::rand_core::Rng;
+    use rand::{Rng, RngCore};
 
     #[test]
     fn test_tick_increments() {
