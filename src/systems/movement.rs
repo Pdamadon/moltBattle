@@ -1,17 +1,18 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
+use crate::components::abilities::Slowed;
 use crate::components::unit::{Alive, MovementTarget, Unit};
-use crate::math::position::{FixedPos, FixedVel};
+use crate::math::position::{FixedPos, FixedVel, Vel};
 use crate::resources::events::EventLog;
 use crate::resources::map::GameMap;
 use crate::types::event::GameEvent;
 
 /// Movement system - moves units along their A* paths each tick
 pub fn movement_system(
-    mut query: Query<(&Unit, &mut FixedPos, &mut FixedVel, &mut MovementTarget), With<Alive>>,
+    mut query: Query<(&Unit, &mut FixedPos, &mut FixedVel, &mut MovementTarget, Option<&Slowed>), With<Alive>>,
     _map: Res<GameMap>,
     mut events: ResMut<EventLog>,
 ) {
-    for (unit, mut pos, mut vel, mut target) in query.iter_mut() {
+    for (unit, mut pos, mut vel, mut target, slowed) in query.iter_mut() {
         // Check if we've finished the path
         if target.path.is_empty() || target.path_index >= target.path.len() {
             // Arrived at destination, clear velocity
@@ -32,7 +33,16 @@ pub fn movement_system(
 
         // Get unit's speed from stats
         let stats = unit.unit_type.stats();
-        let speed = stats.move_speed;
+        let base_speed = stats.move_speed;
+
+        // Apply Slowed effect if present
+        let speed = if let Some(slow) = slowed {
+            // Reduce speed by slow_percent: effective_speed = base_speed * (100 - slow_percent) / 100
+            base_speed * Vel::from_num(100 - slow.speed_reduction_pct) / Vel::from_num(100)
+        } else {
+            base_speed
+        };
+
         let speed_squared = speed * speed;
 
         // Check if we can reach the waypoint this tick
@@ -297,5 +307,79 @@ mod tests {
 
         assert_eq!(pos.x, start_pos.x, "Dead unit X should not change");
         assert_eq!(pos.y, start_pos.y, "Dead unit Y should not change");
+    }
+
+    #[test]
+    fn test_slowed_unit_moves_slower() {
+        use crate::components::abilities::Slowed;
+        let mut world = create_test_world();
+
+        // Spawn two units at the same position
+        let normal_id = UnitId::new(0, 0);
+        let slowed_id = UnitId::new(0, 1);
+        let team_id = TeamId::new(0);
+        let start_pos = FixedPos::new(10, 10);
+
+        let normal_entity = spawn_unit(&mut world.commands(), UnitType::Marine, normal_id, team_id, start_pos);
+        let slowed_entity = spawn_unit(&mut world.commands(), UnitType::Marine, slowed_id, team_id, start_pos);
+        world.flush();
+
+        // Add Slowed component to one unit (30% slow = 70% speed)
+        world.entity_mut(slowed_entity).insert(Slowed {
+            duration_remaining: 10,
+            speed_reduction_pct: 30,
+        });
+
+        // Assign same destination to both
+        let path = {
+            let map = world.resource::<GameMap>();
+            map.find_path((10, 10), (20, 10)).map(|(p, _)| p)
+        };
+
+        if let Some(path) = path {
+            let start_index = if !path.is_empty() && path[0] == (10, 10) { 1 } else { 0 };
+            world.commands().entity(normal_entity).insert(MovementTarget {
+                path: path.clone(),
+                path_index: start_index,
+            });
+            world.commands().entity(slowed_entity).insert(MovementTarget {
+                path,
+                path_index: start_index,
+            });
+        }
+        world.flush();
+
+        // Run movement system for 1 tick
+        world.run_system_once(movement_system).unwrap();
+
+        // Get positions
+        let mut query = world.query::<(&Unit, &FixedPos)>();
+        let units: Vec<_> = query.iter(&world).collect();
+
+        let normal_pos = units.iter().find(|(u, _)| u.id == normal_id).unwrap().1;
+        let slowed_pos = units.iter().find(|(u, _)| u.id == slowed_id).unwrap().1;
+
+        // Normal unit should have moved farther than slowed unit
+        let normal_distance = normal_pos.x - start_pos.x;
+        let slowed_distance = slowed_pos.x - start_pos.x;
+
+        assert!(
+            slowed_distance < normal_distance,
+            "Slowed unit should move slower than normal unit. Normal moved {}, Slowed moved {}",
+            normal_distance,
+            slowed_distance
+        );
+
+        // Slowed unit should move at approximately 70% speed
+        let expected_ratio = Vel::from_num(70) / Vel::from_num(100);
+        let actual_ratio = slowed_distance / normal_distance;
+        let tolerance = Vel::from_num(0.1); // 10% tolerance
+
+        assert!(
+            (actual_ratio - expected_ratio).abs() < tolerance,
+            "Slowed unit should move at ~70% speed. Expected ratio {}, got {}",
+            expected_ratio,
+            actual_ratio
+        );
     }
 }

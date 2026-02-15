@@ -3,6 +3,7 @@ use super::rng::SimRng;
 use super::setup::setup_match;
 use crate::resources::events::EventLog;
 use crate::resources::game_state::MatchState;
+use crate::systems::abilities::{ability_cooldown_system, sniper_setup_system};
 use crate::systems::economy::{depletion_system, worker_reassignment_system};
 use crate::systems::fog::fog_system;
 use crate::systems::movement::movement_system;
@@ -132,8 +133,11 @@ impl Simulation {
                 resource_respawn_system.after(channeling_system),
                 buff_tick_system.after(resource_respawn_system),
                 cooldown_tick_system.after(buff_tick_system),
+                // Ability systems (Phase 11)
+                ability_cooldown_system.after(cooldown_tick_system),
+                sniper_setup_system.after(ability_cooldown_system),
                 // Economy systems (Phase 8)
-                worker_ai_system.after(cooldown_tick_system),
+                worker_ai_system.after(sniper_setup_system),
                 depletion_system.after(worker_ai_system),
                 worker_reassignment_system.after(depletion_system),
                 // Building systems (Phase 9)
@@ -552,5 +556,60 @@ mod tests {
         };
 
         assert_eq!(units_after, units_before + 1, "A new unit should be spawned");
+    }
+
+    #[test]
+    fn test_full_combat_integration() {
+        use crate::components::abilities::{SniperSetup, Slowed};
+        use crate::components::unit::{spawn_unit, Unit, UnitType};
+        use crate::math::position::FixedPos;
+        use crate::types::ids::{TeamId, UnitId};
+
+        // Create Simulation with full match setup
+        let mut sim = Simulation::new_with_setup(42);
+
+        // Spawn a Marauder and a Marine
+        let marauder_id = UnitId::new(0, 100);
+        let marine_id = UnitId::new(1, 100);
+
+        {
+            let world = sim.world_mut();
+            spawn_unit(&mut world.commands(), UnitType::Marauder, marauder_id, TeamId::new(0), FixedPos::new(30, 30));
+            spawn_unit(&mut world.commands(), UnitType::Marine, marine_id, TeamId::new(1), FixedPos::new(31, 30));
+            world.flush();
+        }
+
+        // Run 1 tick (Marauder should attack and apply slow)
+        sim.tick();
+
+        // Verify Marine has Slowed component
+        {
+            let mut query = sim.world_mut().query::<(&Unit, &Slowed)>();
+            let slowed_units: Vec<_> = query.iter(sim.world()).collect();
+
+            assert_eq!(slowed_units.len(), 1, "Marine should be slowed after Marauder hit");
+            let (unit, slowed) = slowed_units[0];
+            assert_eq!(unit.id, marine_id, "Slowed unit should be Marine");
+            assert_eq!(slowed.speed_reduction_pct, 30, "Slow should be 30%");
+        }
+
+        // Run additional ticks to verify ability_cooldown_system decrements slow duration
+        for _ in 0..5 {
+            sim.tick();
+        }
+
+        // Verify slow duration decremented
+        {
+            let mut query = sim.world_mut().query::<(&Unit, &Slowed)>();
+            let slowed_units: Vec<_> = query.iter(sim.world()).collect();
+
+            if let Some((_, slowed)) = slowed_units.first() {
+                assert!(
+                    slowed.duration_remaining < 15,
+                    "Slow duration should have decremented (got {})",
+                    slowed.duration_remaining
+                );
+            }
+        }
     }
 }

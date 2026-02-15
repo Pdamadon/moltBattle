@@ -84,6 +84,12 @@ pub enum GameEvent {
         progress: u32,
         current_hp: i32,
     },
+    SplashDamage {
+        attacker_id: UnitId,
+        epicenter: (u16, u16),
+        targets_hit: u8,
+        total_damage: i32,
+    },
 
     // LOD1 events (medium, for viewer)
     UnitDied {
@@ -160,7 +166,8 @@ impl GameEvent {
             | GameEvent::GasDeposited { .. }
             | GameEvent::HarvestStarted { .. }
             | GameEvent::BuildingStarted { .. }
-            | GameEvent::ConstructionProgress { .. } => LodLevel::Lod0,
+            | GameEvent::ConstructionProgress { .. }
+            | GameEvent::SplashDamage { .. } => LodLevel::Lod0,
 
             // LOD1 events
             GameEvent::UnitDied { .. }
