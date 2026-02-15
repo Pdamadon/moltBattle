@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 11 of 18 (Combat System)
-Plan: 1 of 8 complete
+Plan: 3 of 8 complete
 Status: In progress
-Last activity: 2026-02-15 — Completed 11-01-PLAN.md
+Last activity: 2026-02-15 — Completed 11-03-PLAN.md (abilities)
 
 Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phases)
 
@@ -33,9 +33,9 @@ Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phase
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 13
-- Average duration: 5.5 min
-- Total execution time: 1.24 hours
+- Total plans completed: 15
+- Average duration: 5.3 min
+- Total execution time: 1.33 hours
 
 **By Phase (v2.0):**
 
@@ -44,13 +44,13 @@ Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phase
 | 08    | 4     | 16m    | 4.0m     |
 | 09    | 4     | 26m    | 6.5m     |
 | 10    | 4     | 27m    | 6.8m     |
-| 11    | 1     | 4m     | 4.0m     |
+| 11    | 3     | 11m    | 3.7m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 11-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min
+- Plans 08-01 to 11-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min (11-03)
 - Trend: Consistently fast execution (2-8min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 in progress
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 in progress (3/8 plans)
 
 *Will update after each plan completion*
 
@@ -127,6 +127,9 @@ Key architectural decisions from v1.0 that carry forward:
 | 11-01 | Armor reduction after type multiplier | Type effectiveness matters before flat reduction (Tank vs Building gets full 1.5x before armor) |
 | 11-01 | Minimum 1 damage clamp | Prevents zero-damage attacks from armor stacking, ensures all attacks have impact |
 | 11-01 | Structure armor on all buildings | Unified armor class for all 8 building types (no per-building variation) |
+| 11-03 | Ability components attached in spawn_unit | Match on unit_type and insert ability components after spawning base components |
+| 11-03 | Single cooldown system for all abilities | One system handles all cooldown decrements, avoids ordering issues |
+| 11-03 | SniperSetup tracks velocity for movement | Checks FixedVel.dx != 0 or FixedVel.dy != 0 to detect movement |
 
 ### Pending Todos
 
@@ -156,12 +159,15 @@ Key architectural decisions from v1.0 that carry forward:
 - Ready for Phase 11 (Combat balance and tactical gameplay)
 
 **Phase 11 (Combat System):**
-- ⚙️ IN PROGRESS - 1/8 plans complete
+- ⚙️ IN PROGRESS - 3/8 plans complete
 - ✅ 11-01: Damage type/armor class multiplier system with armor reduction
+- ✅ 11-02: Splash damage for Tank attacks (3-tier falloff)
+- ✅ 11-03: Unit ability components (DetectorPing, DisruptionNova, ConcussiveShells, SniperSetup)
 - ✅ Structure armor class added for buildings
 - ✅ Damage pipeline: base → buff → type → armor → reinforce
-- ✅ 193 tests passing (up from 181)
-- Next: 11-02 Friendly fire (CMBT-01)
+- ✅ Ability cooldown and Sniper setup systems
+- ✅ 206 tests passing (up from 193)
+- Next: 11-04 Ability activation and combat integration
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -172,10 +178,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 11-01-PLAN.md (damage multiplier system)
+Stopped at: Completed 11-03-PLAN.md (unit abilities)
 Resume file: None
-Next up: Phase 11 Plan 02 (Friendly fire - CMBT-01)
+Next up: Phase 11 Plan 04 (Ability activation and combat integration)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Phase 11-01 COMPLETE*
+*Last updated: 2026-02-15 — Phase 11-03 COMPLETE*
