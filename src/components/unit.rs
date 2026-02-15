@@ -23,6 +23,7 @@ pub enum UnitType {
 pub enum ArmorClass {
     Light,
     Armored,
+    Structure,
 }
 
 /// Damage type for damage calculation
@@ -43,6 +44,7 @@ pub struct UnitStats {
     pub attack_range: Pos,      // in grid units (fixed-point for precision)
     pub attack_cooldown: u32,   // ticks between attacks
     pub vision_radius: u32,     // in grid cells (integer for fog-of-war grid)
+    pub armor_value: i32,       // flat armor reduction
 }
 
 impl UnitType {
@@ -56,6 +58,7 @@ impl UnitType {
                 attack_range: Pos::from_num(1),
                 attack_cooldown: 10,
                 vision_radius: 5,
+                armor_value: 0,
             },
             UnitType::Marine => UnitStats {
                 max_health: Hp::from_num(60),
@@ -64,6 +67,7 @@ impl UnitType {
                 attack_range: Pos::from_num(5),
                 attack_cooldown: 7,
                 vision_radius: 6,
+                armor_value: 0,
             },
             UnitType::Marauder => UnitStats {
                 max_health: Hp::from_num(125),
@@ -72,6 +76,7 @@ impl UnitType {
                 attack_range: Pos::from_num(5),
                 attack_cooldown: 10,
                 vision_radius: 5,
+                armor_value: 1,
             },
             UnitType::Tank => UnitStats {
                 max_health: Hp::from_num(200),
@@ -80,6 +85,7 @@ impl UnitType {
                 attack_range: Pos::from_num(4),
                 attack_cooldown: 10,
                 vision_radius: 5,
+                armor_value: 1,
             },
             UnitType::Firebat => UnitStats {
                 max_health: Hp::from_num(100),
@@ -88,6 +94,7 @@ impl UnitType {
                 attack_range: Pos::from_num(2),
                 attack_cooldown: 8,
                 vision_radius: 5,
+                armor_value: 0,
             },
             UnitType::Scout => UnitStats {
                 max_health: Hp::from_num(50),
@@ -96,6 +103,7 @@ impl UnitType {
                 attack_range: Pos::from_num(3),
                 attack_cooldown: 5,
                 vision_radius: 10,
+                armor_value: 0,
             },
             UnitType::Disruptor => UnitStats {
                 max_health: Hp::from_num(100),
@@ -104,6 +112,7 @@ impl UnitType {
                 attack_range: Pos::from_num(6),
                 attack_cooldown: 15,
                 vision_radius: 5,
+                armor_value: 0,
             },
             UnitType::Sniper => UnitStats {
                 max_health: Hp::from_num(60),
@@ -112,6 +121,7 @@ impl UnitType {
                 attack_range: Pos::from_num(9),
                 attack_cooldown: 20,
                 vision_radius: 8,
+                armor_value: 0,
             },
         }
     }

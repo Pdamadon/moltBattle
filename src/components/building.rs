@@ -1,6 +1,7 @@
 use bevy_ecs::prelude::{Component, Entity};
 use serde::{Deserialize, Serialize};
 use crate::types::ids::{BuildingId, TeamId};
+use crate::components::unit::ArmorClass;
 
 /// BuildingType enum with 8 variants matching balance.ron keys
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -50,6 +51,12 @@ impl BuildingType {
                 | BuildingType::Armory
                 | BuildingType::TechLab
         )
+    }
+
+    /// Returns armor class for this building type
+    pub fn armor_class(&self) -> ArmorClass {
+        // All buildings have Structure armor class
+        ArmorClass::Structure
     }
 }
 
