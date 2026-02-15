@@ -26,6 +26,10 @@ pub enum GameEvent {
         damage: i32,
         remaining_hp: i32,
     },
+    AttackMissed {
+        attacker_id: UnitId,
+        target_id: UnitId,
+    },
     HealingApplied {
         unit_id: UnitId,
         amount: i32,
@@ -168,6 +172,7 @@ impl GameEvent {
             GameEvent::UnitMoved { .. }
             | GameEvent::ProjectileFired { .. }
             | GameEvent::DamageDealt { .. }
+            | GameEvent::AttackMissed { .. }
             | GameEvent::HealingApplied { .. }
             | GameEvent::EnergyChanged { .. }
             | GameEvent::CaptureProgressChanged { .. }

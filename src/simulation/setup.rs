@@ -25,14 +25,86 @@ pub fn setup_match(world: &mut World, seed: u64) {
     // Load balance configuration first (needed for entity spawning)
     let balance = BalanceConfig::load();
 
+    // Create 96x96 map with terrain features
+    let mut map = GameMap::new(96, 96);
+
+    // Set high ground regions for main bases (elevation 1)
+    // Team 0 high ground (left side): x=2..18, y=38..58
+    for y in 38..58 {
+        for x in 2..18 {
+            map.set_elevation(x, y, 1);
+        }
+    }
+
+    // Team 1 high ground (right side): x=78..94, y=38..58 (mirrored)
+    for y in 38..58 {
+        for x in 78..94 {
+            map.set_elevation(x, y, 1);
+        }
+    }
+
+    // Add impassable cliff walls around high ground (except at ramp openings)
+    // Team 0 cliffs - north side
+    for x in 2..18 {
+        map.set_obstacle(x, 37);
+    }
+    // Team 0 cliffs - south side
+    for x in 2..18 {
+        map.set_obstacle(x, 58);
+    }
+    // Team 0 cliffs - west side
+    for y in 38..58 {
+        map.set_obstacle(1, y);
+    }
+    // Team 0 cliffs - east side (except ramp at y=46..48)
+    for y in 38..58 {
+        if y < 46 || y >= 48 {
+            map.set_obstacle(18, y);
+        }
+    }
+
+    // Team 1 cliffs (mirrored)
+    // North side
+    for x in 78..94 {
+        map.set_obstacle(x, 37);
+    }
+    // South side
+    for x in 78..94 {
+        map.set_obstacle(x, 58);
+    }
+    // East side
+    for y in 38..58 {
+        map.set_obstacle(94, y);
+    }
+    // West side (except ramp at y=46..48)
+    for y in 38..58 {
+        if y < 46 || y >= 48 {
+            map.set_obstacle(77, y);
+        }
+    }
+
+    // Center map terrain obstacles creating 3 lanes
+    // Left vertical rock line (x=36)
+    for y in 20..76 {
+        if y < 44 || y >= 52 {  // Gap at y=44..52
+            map.set_obstacle(36, y);
+        }
+    }
+    // Right vertical rock line (x=60)
+    for y in 20..76 {
+        if y < 44 || y >= 52 {  // Gap at y=44..52
+            map.set_obstacle(60, y);
+        }
+    }
+
     // Insert core resources
     world.insert_resource(TickCounter::new());
     world.insert_resource(SimRng::new(seed));
     world.insert_resource(MatchConfig::default());
-    world.insert_resource(GameMap::new(64, 64));
+    world.insert_resource(map);
     world.insert_resource(EventLog::new());
     world.insert_resource(MatchState::new());
-    world.insert_resource(TeamVisibility::new(64, 64));
+    world.insert_resource(TeamVisibility::new(96, 96));
     world.insert_resource(TeamEnergy::new());
     world.insert_resource(TeamUpgrades::default());
 
@@ -62,112 +134,182 @@ pub fn setup_match(world: &mut World, seed: u64) {
     spawn_resource_nodes(&mut world.commands());
     world.flush();
 
-    // Spawn Team 0 Town Hall
+    // Spawn Team 0 Town Hall on high ground
     world.commands().spawn((
         TownHall {
             id: BuildingId::new(0),
             team: TeamId::new(0),
-            position: (5, 32),
+            position: (8, 48),
         },
-        FixedPos::new(5, 32),
+        FixedPos::new(8, 48),
     ));
 
-    // Spawn Team 1 Town Hall
+    // Spawn Team 1 Town Hall on high ground (mirrored)
     world.commands().spawn((
         TownHall {
             id: BuildingId::new(1),
             team: TeamId::new(1),
-            position: (59, 32),
+            position: (87, 48),
         },
-        FixedPos::new(59, 32),
+        FixedPos::new(87, 48),
     ));
 
     world.flush();
 
-    // Spawn mineral patches for both teams
+    // Town Halls are buildings but should remain walkable for worker returns
+    // (obstacle marking removed to allow mineral delivery)
+
+    // Spawn mineral patches for all expansion tiers
     let balance_ref = world.resource::<BalanceConfig>();
     let total_minerals = balance_ref.resource_nodes.mineral_patch.total_minerals;
 
-    // Team 0 mineral patches (6 patches)
-    let team0_mineral_positions = [
-        (2, 28), (2, 30), (2, 32), (2, 34), (3, 29), (3, 33)
+    // Helper function to mirror x coordinate
+    let mirror_x = |x: usize| 95 - x;
+
+    // Team 0 main base mineral patches (6 patches on high ground)
+    let team0_main_minerals = [
+        (5, 44), (5, 46), (5, 48), (5, 50), (6, 45), (6, 49)
     ];
-    for pos in team0_mineral_positions {
+    for pos in team0_main_minerals {
         world.commands().spawn((
             MineralPatch::new(total_minerals, pos),
             FixedPos::new(pos.0 as i32, pos.1 as i32),
         ));
     }
 
-    // Team 1 mineral patches (6 patches)
-    let team1_mineral_positions = [
-        (62, 28), (62, 30), (62, 32), (62, 34), (61, 29), (61, 33)
+    // Team 1 main base mineral patches (mirrored)
+    for pos in team0_main_minerals {
+        let mirrored_pos = (mirror_x(pos.0), pos.1);
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, mirrored_pos),
+            FixedPos::new(mirrored_pos.0 as i32, mirrored_pos.1 as i32),
+        ));
+    }
+
+    // Team 0 natural expansion mineral patches (6 patches at 22, 36)
+    let team0_natural_minerals = [
+        (19, 32), (19, 34), (19, 36), (19, 38), (20, 33), (20, 37)
     ];
-    for pos in team1_mineral_positions {
+    for pos in team0_natural_minerals {
         world.commands().spawn((
             MineralPatch::new(total_minerals, pos),
             FixedPos::new(pos.0 as i32, pos.1 as i32),
         ));
     }
 
+    // Team 1 natural expansion mineral patches (mirrored)
+    for pos in team0_natural_minerals {
+        let mirrored_pos = (mirror_x(pos.0), pos.1);
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, mirrored_pos),
+            FixedPos::new(mirrored_pos.0 as i32, mirrored_pos.1 as i32),
+        ));
+    }
+
+    // Team 0 third expansion mineral patches (6 patches at 24, 72)
+    let team0_third_minerals = [
+        (21, 68), (21, 70), (21, 72), (21, 74), (22, 69), (22, 73)
+    ];
+    for pos in team0_third_minerals {
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
+
+    // Team 1 third expansion mineral patches (mirrored)
+    for pos in team0_third_minerals {
+        let mirrored_pos = (mirror_x(pos.0), pos.1);
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, mirrored_pos),
+            FixedPos::new(mirrored_pos.0 as i32, mirrored_pos.1 as i32),
+        ));
+    }
+
     world.flush();
 
-    // Spawn gas geysers for both teams
+    // Spawn gas geysers for all expansion tiers
+    // Team 0 main base gas
     world.commands().spawn((
-        GasGeyser::new((7, 30)),
-        FixedPos::new(7, 30),
+        GasGeyser::new((11, 46)),
+        FixedPos::new(11, 46),
     ));
 
+    // Team 1 main base gas (mirrored)
     world.commands().spawn((
-        GasGeyser::new((57, 30)),
-        FixedPos::new(57, 30),
+        GasGeyser::new((84, 46)),
+        FixedPos::new(84, 46),
+    ));
+
+    // Team 0 natural expansion gas
+    world.commands().spawn((
+        GasGeyser::new((25, 35)),
+        FixedPos::new(25, 35),
+    ));
+
+    // Team 1 natural expansion gas (mirrored)
+    world.commands().spawn((
+        GasGeyser::new((70, 35)),
+        FixedPos::new(70, 35),
+    ));
+
+    // Team 0 third expansion gas
+    world.commands().spawn((
+        GasGeyser::new((27, 71)),
+        FixedPos::new(27, 71),
+    ));
+
+    // Team 1 third expansion gas (mirrored)
+    world.commands().spawn((
+        GasGeyser::new((68, 71)),
+        FixedPos::new(68, 71),
     ));
 
     world.flush();
 
-    // Spawn Team 0 units (5 combat units)
+    // Spawn Team 0 units (5 combat units) near Town Hall at (8, 48)
     spawn_team_units(
         world,
         TeamId::new(0),
         &[
-            (UnitType::Tank, 5, 30),       // Tank at (5, 30)
-            (UnitType::Marine, 5, 32),  // Marine at (5, 32)
-            (UnitType::Marine, 5, 34),  // Marine at (5, 34)
-            (UnitType::Disruptor, 3, 32),   // Disruptor at (3, 32)
-            (UnitType::Scout, 7, 32),       // Scout at (7, 32)
+            (UnitType::Tank, 8, 46),        // Tank
+            (UnitType::Marine, 8, 50),      // Marine
+            (UnitType::Marine, 6, 48),      // Marine
+            (UnitType::Disruptor, 10, 48),  // Disruptor
+            (UnitType::Scout, 8, 52),       // Scout
         ],
     );
 
-    // Spawn Team 1 units (5 combat units)
+    // Spawn Team 1 units (5 combat units) mirrored near Town Hall at (87, 48)
     spawn_team_units(
         world,
         TeamId::new(1),
         &[
-            (UnitType::Tank, 59, 30),       // Tank at (59, 30)
-            (UnitType::Marine, 59, 32),  // Marine at (59, 32)
-            (UnitType::Marine, 59, 34),  // Marine at (59, 34)
-            (UnitType::Disruptor, 61, 32),   // Disruptor at (61, 32)
-            (UnitType::Scout, 57, 32),       // Scout at (57, 32)
+            (UnitType::Tank, 87, 46),       // Tank
+            (UnitType::Marine, 87, 50),     // Marine
+            (UnitType::Marine, 89, 48),     // Marine
+            (UnitType::Disruptor, 85, 48),  // Disruptor
+            (UnitType::Scout, 87, 52),      // Scout
         ],
     );
 
-    // Spawn Team 0 workers (6 workers)
+    // Spawn Team 0 workers (6 workers) near Town Hall
     spawn_workers(
         world,
         TeamId::new(0),
         5,  // Start UnitId index at 5 (after 5 combat units)
         &[
-            (4, 30), (4, 31), (4, 32), (4, 33), (5, 30), (5, 33)
+            (7, 46), (7, 47), (7, 48), (7, 49), (8, 49), (9, 46)
         ],
     );
 
-    // Spawn Team 1 workers (6 workers)
+    // Spawn Team 1 workers (6 workers) mirrored
     spawn_workers(
         world,
         TeamId::new(1),
         5,  // Start UnitId index at 5 (after 5 combat units)
         &[
-            (60, 30), (60, 31), (60, 32), (60, 33), (59, 30), (59, 33)
+            (88, 46), (88, 47), (88, 48), (88, 49), (87, 49), (86, 46)
         ],
     );
 

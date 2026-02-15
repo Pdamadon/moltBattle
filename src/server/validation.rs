@@ -9,8 +9,6 @@ use bevy_ecs::prelude::*;
 
 const MAX_MESSAGE_SIZE: usize = 65536; // 64KB
 const MAX_ACTIONS_PER_TICK: usize = 5; // One per unit
-const MAP_WIDTH: u16 = 64;
-const MAP_HEIGHT: u16 = 64;
 
 /// Validation errors with enough information to produce descriptive messages
 #[derive(Debug, Clone, PartialEq)]
@@ -253,12 +251,15 @@ pub fn validate_action(
     // Action-specific validation
     match action {
         UnitAction::Move { target_x, target_y, .. } => {
-            if *target_x >= MAP_WIDTH || *target_y >= MAP_HEIGHT {
+            let map = world.resource::<GameMap>();
+            let map_width = map.width as u16;
+            let map_height = map.height as u16;
+            if *target_x >= map_width || *target_y >= map_height {
                 return Err(ValidationError::TargetOutOfBounds {
                     x: *target_x,
                     y: *target_y,
-                    map_width: MAP_WIDTH,
-                    map_height: MAP_HEIGHT,
+                    map_width,
+                    map_height,
                 });
             }
         }
@@ -975,6 +976,10 @@ mod tests {
 
     fn create_test_world() -> World {
         let mut world = World::new();
+
+        // Add GameMap resource (needed for bounds checking)
+        world.insert_resource(GameMap::new(64, 64));
+
         let mut commands = world.commands();
 
         // Spawn units for both teams

@@ -377,7 +377,7 @@ mod tests {
             total
         };
 
-        assert_eq!(initial_total, 12 * 1500, "Should have 12 patches × 1500 minerals = 18000 total");
+        assert_eq!(initial_total, 36 * 1500, "Should have 36 patches × 1500 minerals = 54000 total (3 expansions per team, 6 patches each)");
 
         // Run 1000 ticks
         for _ in 0..1000 {
@@ -395,7 +395,7 @@ mod tests {
         };
 
         assert!(
-            remaining_total < 18000,
+            remaining_total < 54000,
             "Some minerals should have been harvested after 1000 ticks (remaining: {})",
             remaining_total
         );
