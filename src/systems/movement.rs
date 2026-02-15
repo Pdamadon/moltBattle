@@ -1,5 +1,5 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
-use crate::components::abilities::Slowed;
+use crate::components::abilities::{SiegeMode, Slowed};
 use crate::components::unit::{Alive, MovementTarget, Unit};
 use crate::math::position::{FixedPos, FixedVel, Vel};
 use crate::resources::events::EventLog;
@@ -8,11 +8,20 @@ use crate::types::event::GameEvent;
 
 /// Movement system - moves units along their A* paths each tick
 pub fn movement_system(
-    mut query: Query<(&Unit, &mut FixedPos, &mut FixedVel, &mut MovementTarget, Option<&Slowed>), With<Alive>>,
+    mut query: Query<(&Unit, &mut FixedPos, &mut FixedVel, &mut MovementTarget, Option<&Slowed>, Option<&SiegeMode>), With<Alive>>,
     _map: Res<GameMap>,
     mut events: ResMut<EventLog>,
 ) {
-    for (unit, mut pos, mut vel, mut target, slowed) in query.iter_mut() {
+    for (unit, mut pos, mut vel, mut target, slowed, siege_mode) in query.iter_mut() {
+        // Siege Mode immobilizes Tank
+        if let Some(siege) = siege_mode {
+            if siege.is_active || siege.is_transforming {
+                // Tank is immobile in siege mode or during transformation
+                *vel = FixedVel::zero();
+                continue;
+            }
+        }
+
         // Check if we've finished the path
         if target.path.is_empty() || target.path_index >= target.path.len() {
             // Arrived at destination, clear velocity
@@ -381,5 +390,51 @@ mod tests {
             expected_ratio,
             actual_ratio
         );
+    }
+
+    #[test]
+    fn test_siege_mode_blocks_movement() {
+        use crate::components::abilities::SiegeMode;
+        use crate::components::unit::{spawn_unit, UnitType};
+
+        let mut world = World::new();
+        world.insert_resource(GameMap::new(64, 64));
+        world.insert_resource(EventLog::new());
+
+        // Spawn Tank with Siege Mode active
+        let tank = spawn_unit(
+            &mut world.commands(),
+            UnitType::Tank,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Activate Siege Mode
+        if let Some(mut siege) = world.get_mut::<SiegeMode>(tank) {
+            siege.is_active = true;
+            siege.is_transforming = false;
+        }
+
+        // Add movement target
+        world.entity_mut(tank).insert(MovementTarget {
+            path: vec![(15, 10)],
+            path_index: 0,
+        });
+
+        let initial_pos = *world.get::<FixedPos>(tank).unwrap();
+
+        // Run movement system
+        world.run_system_once(movement_system);
+
+        // Verify position unchanged
+        let final_pos = *world.get::<FixedPos>(tank).unwrap();
+        assert_eq!(initial_pos, final_pos, "Tank in Siege Mode should not move");
+
+        // Verify velocity is zero
+        let vel = world.get::<FixedVel>(tank).unwrap();
+        assert_eq!(vel.dx, Vel::from_num(0), "Siege Mode should zero velocity");
+        assert_eq!(vel.dy, Vel::from_num(0), "Siege Mode should zero velocity");
     }
 }

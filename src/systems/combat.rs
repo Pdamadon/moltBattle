@@ -1,5 +1,5 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
-use crate::components::abilities::{SniperSetup, ConcussiveShells, Slowed};
+use crate::components::abilities::{Cloak, Cloaked, ConcussiveShells, SiegeMode, SniperSetup, Slowed, StimPack};
 use crate::components::unit::{Alive, AttackState, Health, Unit, UnitType};
 use crate::math::combat::{damage_multiplier, apply_armor_reduction, Dmg, Hp};
 use crate::math::position::{FixedPos, FixedVel, Pos, Vel};
@@ -115,7 +115,7 @@ fn apply_splash_damage(
 /// Combat system - handles targeting, damage, and cooldowns
 pub fn combat_system(
     mut commands: Commands,
-    mut attackers: Query<(Entity, &Unit, &FixedPos, &FixedVel, &mut AttackState, Option<&OverchargeBuff>, Option<&SniperSetup>, Option<&ConcussiveShells>), With<Alive>>,
+    mut attackers: Query<(Entity, &Unit, &FixedPos, &FixedVel, &mut AttackState, Option<&OverchargeBuff>, Option<&SniperSetup>, Option<&ConcussiveShells>, Option<&mut StimPack>, Option<&mut SiegeMode>, Option<&mut Cloak>), With<Alive>>,
     mut targets: Query<(Entity, &Unit, &FixedPos, &mut Health, Option<&ReinforceBuff>), With<Alive>>,
     mut events: ResMut<EventLog>,
     team_upgrades: Res<TeamUpgrades>,
@@ -127,16 +127,14 @@ pub fn combat_system(
 
     // Collect all attackers and sort by UnitId for determinism
     let mut attacker_list: Vec<_> = attackers.iter_mut().collect();
-    attacker_list.sort_by_key(|(_, unit, _, _, _, _, _, _)| unit.id);
+    attacker_list.sort_by_key(|(_, unit, _, _, _, _, _, _, _, _, _)| unit.id);
 
     // Deferred splash damage list to avoid borrow checker conflicts
     let mut deferred_splash: Vec<(Entity, Dmg, crate::types::ids::UnitId)> = Vec::new();
-    // Deferred cone damage list for Firebat multi-target attacks
-    let mut deferred_cone: Vec<(Entity, Dmg, crate::types::ids::UnitId)> = Vec::new();
     // Deferred slow application list for Marauder attacks
     let mut deferred_slows: Vec<(Entity, u32, u32)> = Vec::new();
 
-    for (_attacker_entity, attacker_unit, attacker_pos, attacker_vel, mut attack_state, overcharge_buff, sniper_setup, concussive_shells) in attacker_list {
+    for (attacker_entity, attacker_unit, attacker_pos, attacker_vel, mut attack_state, overcharge_buff, sniper_setup, concussive_shells, mut stim_pack, mut siege_mode, mut cloak) in attacker_list {
         // Sniper setup gate: Skip if Sniper and not setup
         if attacker_unit.unit_type == UnitType::Sniper {
             if let Some(setup) = sniper_setup {
@@ -145,6 +143,16 @@ pub fn combat_system(
                 }
             }
         }
+
+        // Siege Mode transforming gate: Skip if Tank is mid-transformation
+        if attacker_unit.unit_type == UnitType::Tank {
+            if let Some(ref siege) = siege_mode {
+                if siege.is_transforming {
+                    continue; // Tank cannot attack during transformation
+                }
+            }
+        }
+
         // Handle cooldown
         if attack_state.cooldown_remaining > 0 {
             attack_state.cooldown_remaining -= 1;
@@ -221,10 +229,42 @@ pub fn combat_system(
             // Set cooldown after cone attack
             attack_state.cooldown_remaining = attacker_stats.attack_cooldown;
 
+            // Apply StimPack attack speed bonus (50% reduced cooldown)
+            if let Some(ref stim) = stim_pack {
+                if stim.is_active {
+                    attack_state.cooldown_remaining = attack_state.cooldown_remaining * 50 / 100;
+                }
+            }
+
+            // Cloak breaks on attack (Firebat can't have Cloak, but keeping consistency)
+            if let Some(ref mut cloak_comp) = cloak {
+                if cloak_comp.is_active {
+                    cloak_comp.is_active = false;
+                    commands.entity(attacker_entity).remove::<Cloaked>();
+                }
+            }
+
             continue; // Skip normal single-target attack logic
         }
 
         // Normal single-target attack (non-Firebat units)
+        // Determine attack range (Siege Mode increases Tank range from 4 to 8)
+        let effective_range = if attacker_unit.unit_type == UnitType::Tank {
+            if let Some(ref siege) = siege_mode {
+                if siege.is_active && !siege.is_transforming {
+                    Pos::from_num(8) // Siege mode range
+                } else {
+                    attacker_stats.attack_range // Normal range
+                }
+            } else {
+                attacker_stats.attack_range
+            }
+        } else {
+            attacker_stats.attack_range
+        };
+
+        let effective_range_sq = effective_range * effective_range;
+
         // Collect valid targets (enemy team, within range)
         let mut valid_targets: Vec<_> = targets.iter_mut()
             .filter(|(_, target_unit, _, _, _)| target_unit.team != attacker_unit.team)
@@ -232,7 +272,7 @@ pub fn combat_system(
                 let dist_sq = attacker_pos.distance_squared(pos);
                 (entity, unit, pos, health, reinforce_buff, dist_sq)
             })
-            .filter(|(_, _, _, _, _, dist_sq)| *dist_sq <= attack_range_sq)
+            .filter(|(_, _, _, _, _, dist_sq)| *dist_sq <= effective_range_sq)
             .collect();
 
         if valid_targets.is_empty() {
@@ -248,8 +288,17 @@ pub fn combat_system(
         // Attack the first (closest) target
         let (target_entity, target_unit, target_pos, mut target_health, target_reinforce_buff, _) = valid_targets.remove(0);
 
-        // Calculate damage with full pipeline: base -> weapon upgrade -> buff -> type multiplier -> armor (+ upgrade) -> reinforce
-        let base_damage = attacker_stats.attack_damage;
+        // Calculate damage with full pipeline: base -> siege mode -> weapon upgrade -> buff -> type multiplier -> armor (+ upgrade) -> reinforce
+        let mut base_damage = attacker_stats.attack_damage;
+
+        // Apply Siege Mode damage bonus for Tank (2x damage)
+        if attacker_unit.unit_type == UnitType::Tank {
+            if let Some(ref siege) = siege_mode {
+                if siege.is_active && !siege.is_transforming {
+                    base_damage = base_damage * Dmg::from_num(2);
+                }
+            }
+        }
 
         // Add weapon upgrade bonus
         let weapon_bonus = Dmg::from_num(team_upgrades.weapon_level[attacker_unit.team.0 as usize]);
@@ -294,6 +343,21 @@ pub fn combat_system(
 
         // Set cooldown
         attack_state.cooldown_remaining = attacker_stats.attack_cooldown;
+
+        // Apply StimPack attack speed bonus (50% reduced cooldown)
+        if let Some(ref stim) = stim_pack {
+            if stim.is_active {
+                attack_state.cooldown_remaining = attack_state.cooldown_remaining * 50 / 100;
+            }
+        }
+
+        // Cloak breaks on attack
+        if let Some(ref mut cloak_comp) = cloak {
+            if cloak_comp.is_active {
+                cloak_comp.is_active = false;
+                commands.entity(attacker_entity).remove::<Cloaked>();
+            }
+        }
 
         // Emit ProjectileFired event (LOD0)
         events.emit(GameEvent::ProjectileFired {
@@ -1509,6 +1573,180 @@ mod tests {
         // Base: 15 (Firebat Fire damage), with +2 weapon upgrade and -1 armor (Marine base 0 + upgrade 1)
         let base_no_upgrades = UnitType::Firebat.stats().attack_damage;
         assert!(damage1 > base_no_upgrades, "Weapon upgrade should increase cone damage");
+    }
+
+    #[test]
+    fn test_stim_pack_reduces_attack_cooldown() {
+        use crate::components::abilities::StimPack;
+
+        let mut world = create_test_world();
+
+        // Spawn Marine with StimPack active
+        let marine_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        let marine = spawn_unit(&mut world.commands(), UnitType::Marine, marine_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(11, 10));
+        world.flush();
+
+        // Activate StimPack
+        if let Some(mut stim) = world.get_mut::<StimPack>(marine) {
+            stim.is_active = true;
+            stim.duration_remaining = 100;
+        }
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Check cooldown - Marine base cooldown is 7, StimPack reduces by 50% (7 * 50 / 100 = 3)
+        let mut query = world.query::<(&Unit, &AttackState)>();
+        let (_, attack_state) = query.iter(&world).find(|(u, _)| u.id == marine_id).unwrap();
+        assert_eq!(attack_state.cooldown_remaining, 3, "StimPack should reduce cooldown by 50%");
+    }
+
+    #[test]
+    fn test_siege_mode_doubles_damage() {
+        use crate::components::abilities::SiegeMode;
+
+        let mut world = create_test_world();
+
+        // Spawn Tank in siege mode
+        let tank_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        let tank = spawn_unit(&mut world.commands(), UnitType::Tank, tank_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Activate Siege Mode
+        if let Some(mut siege) = world.get_mut::<SiegeMode>(tank) {
+            siege.is_active = true;
+            siege.is_transforming = false;
+        }
+
+        // Get initial health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify doubled damage
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+
+        // Base Tank damage: 25, Siege Mode: 50, vs Armored (1.0x), armor 1 = 49 damage
+        let expected_damage = Dmg::from_num(49);
+        assert_eq!(initial_health - health.current, expected_damage, "Siege Mode should double damage");
+    }
+
+    #[test]
+    fn test_siege_mode_increases_range() {
+        use crate::components::abilities::SiegeMode;
+
+        let mut world = create_test_world();
+
+        // Spawn Tank in siege mode and target at range 6 (beyond normal range 4, within siege range 8)
+        let tank_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        let tank = spawn_unit(&mut world.commands(), UnitType::Tank, tank_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target_id, TeamId::new(1), FixedPos::new(16, 10));
+        world.flush();
+
+        // Activate Siege Mode
+        if let Some(mut siege) = world.get_mut::<SiegeMode>(tank) {
+            siege.is_active = true;
+            siege.is_transforming = false;
+        }
+
+        // Get initial health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify damage was dealt (only possible with extended range)
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+
+        assert!(health.current < initial_health, "Siege Mode should allow Tank to hit targets at range 6");
+    }
+
+    #[test]
+    fn test_siege_mode_transforming_cannot_attack() {
+        use crate::components::abilities::SiegeMode;
+
+        let mut world = create_test_world();
+
+        // Spawn Tank mid-transformation
+        let tank_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        let tank = spawn_unit(&mut world.commands(), UnitType::Tank, tank_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Set transforming
+        if let Some(mut siege) = world.get_mut::<SiegeMode>(tank) {
+            siege.is_transforming = true;
+            siege.transform_ticks_remaining = 5;
+        }
+
+        // Get initial health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify NO damage dealt
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+
+        assert_eq!(health.current, initial_health, "Tank cannot attack during transformation");
+    }
+
+    #[test]
+    fn test_cloak_breaks_on_attack() {
+        use crate::components::abilities::{Cloak, Cloaked};
+
+        let mut world = create_test_world();
+
+        // Spawn Scout with active Cloak
+        let scout_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        let scout = spawn_unit(&mut world.commands(), UnitType::Scout, scout_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(11, 10));
+        world.flush();
+
+        // Activate Cloak and add Cloaked marker
+        if let Some(mut cloak) = world.get_mut::<Cloak>(scout) {
+            cloak.is_active = true;
+            cloak.duration_remaining = 50;
+        }
+        world.entity_mut(scout).insert(Cloaked);
+
+        // Verify Cloaked marker exists
+        assert!(world.get::<Cloaked>(scout).is_some(), "Scout should have Cloaked marker");
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+        world.flush();
+
+        // Verify Cloak broken
+        assert!(world.get::<Cloaked>(scout).is_none(), "Cloaked marker should be removed on attack");
+
+        let cloak = world.get::<Cloak>(scout).unwrap();
+        assert_eq!(cloak.is_active, false, "Cloak should be deactivated on attack");
     }
 }
 
