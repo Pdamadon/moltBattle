@@ -1,7 +1,7 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
 use crate::components::unit::{Alive, AttackState, Health, Unit, UnitType};
 use crate::math::combat::{damage_multiplier, apply_armor_reduction, Dmg, Hp};
-use crate::math::position::{FixedPos, Pos};
+use crate::math::position::{FixedPos, FixedVel, Pos, Vel};
 use crate::resources::balance::BalanceConfig;
 use crate::resources::economy::TeamResources;
 use crate::resources::events::EventLog;
@@ -9,6 +9,58 @@ use crate::simulation::rng::SimRng;
 use crate::systems::tactics::{OverchargeBuff, ReinforceBuff};
 use crate::types::event::GameEvent;
 use crate::types::ids::TeamId;
+
+/// Derive facing direction from unit velocity
+/// If velocity is zero, default to east (1, 0)
+fn derive_facing(velocity: &FixedVel) -> (Vel, Vel) {
+    if velocity.dx == Vel::from_num(0) && velocity.dy == Vel::from_num(0) {
+        // Stationary - default to east
+        (Vel::from_num(1), Vel::from_num(0))
+    } else {
+        (velocity.dx, velocity.dy)
+    }
+}
+
+/// Check if target is within a 90-degree cone from attacker
+/// Uses dot product: target is in cone if dot > cos(45°) * |facing| * |to_target|
+/// For 90-degree cone, half-angle is 45 degrees, cos(45) ≈ 0.707
+fn is_in_cone(
+    attacker_pos: &FixedPos,
+    facing_dx: Vel,
+    facing_dy: Vel,
+    target_pos: &FixedPos,
+    max_range: Pos,
+) -> bool {
+    // Check if target is within max_range
+    let dist_sq = attacker_pos.distance_squared(target_pos);
+    let range_sq = max_range * max_range;
+    if dist_sq > range_sq {
+        return false;
+    }
+
+    // Vector from attacker to target
+    let to_target_x = target_pos.x - attacker_pos.x;
+    let to_target_y = target_pos.y - attacker_pos.y;
+
+    // Dot product
+    let dot = facing_dx * to_target_x + facing_dy * to_target_y;
+
+    // Target must be in front (dot > 0)
+    if dot <= Vel::from_num(0) {
+        return false;
+    }
+
+    // For 90-degree cone: cos(45°) ≈ 0.707, cos²(45°) ≈ 0.5
+    // Check: dot² >= 0.5 * |facing|² * |to_target|²
+    let dot_sq = dot * dot;
+    let facing_mag_sq = facing_dx * facing_dx + facing_dy * facing_dy;
+    let to_target_mag_sq = to_target_x * to_target_x + to_target_y * to_target_y;
+
+    // Use 0.5 for cos²(45°)
+    let threshold = (facing_mag_sq * to_target_mag_sq) / Vel::from_num(2);
+
+    dot_sq >= threshold
+}
 
 /// Apply splash damage to all enemies within radius of epicenter
 /// Uses 3-tier falloff: 100% inner, 50% medium, 25% outer
@@ -60,7 +112,7 @@ fn apply_splash_damage(
 
 /// Combat system - handles targeting, damage, and cooldowns
 pub fn combat_system(
-    mut attackers: Query<(Entity, &Unit, &FixedPos, &mut AttackState, Option<&OverchargeBuff>), With<Alive>>,
+    mut attackers: Query<(Entity, &Unit, &FixedPos, &FixedVel, &mut AttackState, Option<&OverchargeBuff>), With<Alive>>,
     mut targets: Query<(Entity, &Unit, &FixedPos, &mut Health, Option<&ReinforceBuff>), With<Alive>>,
     mut events: ResMut<EventLog>,
 ) {
@@ -71,12 +123,14 @@ pub fn combat_system(
 
     // Collect all attackers and sort by UnitId for determinism
     let mut attacker_list: Vec<_> = attackers.iter_mut().collect();
-    attacker_list.sort_by_key(|(_, unit, _, _, _)| unit.id);
+    attacker_list.sort_by_key(|(_, unit, _, _, _, _)| unit.id);
 
     // Deferred splash damage list to avoid borrow checker conflicts
     let mut deferred_splash: Vec<(Entity, Dmg, crate::types::ids::UnitId)> = Vec::new();
+    // Deferred cone damage list for Firebat multi-target attacks
+    let mut deferred_cone: Vec<(Entity, Dmg, crate::types::ids::UnitId)> = Vec::new();
 
-    for (_attacker_entity, attacker_unit, attacker_pos, mut attack_state, overcharge_buff) in attacker_list {
+    for (_attacker_entity, attacker_unit, attacker_pos, attacker_vel, mut attack_state, overcharge_buff) in attacker_list {
         // Handle cooldown
         if attack_state.cooldown_remaining > 0 {
             attack_state.cooldown_remaining -= 1;
@@ -87,6 +141,70 @@ pub fn combat_system(
         let attacker_stats = attacker_unit.unit_type.stats();
         let attack_range_sq = attacker_stats.attack_range * attacker_stats.attack_range;
 
+        // Firebat uses cone attack instead of single-target
+        if attacker_unit.unit_type == UnitType::Firebat {
+            // Derive facing direction from velocity
+            let (facing_dx, facing_dy) = derive_facing(attacker_vel);
+
+            // Find all enemies in cone
+            let cone_targets: Vec<_> = targets.iter_mut()
+                .filter(|(_, target_unit, target_pos, _, _)| {
+                    target_unit.team != attacker_unit.team &&
+                    is_in_cone(attacker_pos, facing_dx, facing_dy, target_pos, attacker_stats.attack_range)
+                })
+                .collect();
+
+            if cone_targets.is_empty() {
+                continue; // No targets in cone
+            }
+
+            // Calculate damage (same for all cone targets)
+            let base_damage = attacker_stats.attack_damage;
+
+            // Apply Overcharge buff
+            let buffed_damage = match overcharge_buff {
+                Some(buff) => (base_damage * Dmg::from_num(buff.damage_multiplier_pct)) / Dmg::from_num(100),
+                None => base_damage,
+            };
+
+            let damage_type = attacker_unit.unit_type.damage_type();
+
+            // Attack each target in cone
+            for (target_entity, target_unit, _target_pos, mut target_health, target_reinforce_buff) in cone_targets {
+                // Apply damage type vs armor class multiplier
+                let armor_class = target_unit.unit_type.armor_class();
+                let multiplier = damage_multiplier(damage_type, armor_class);
+                let type_modified_damage = buffed_damage * multiplier;
+
+                // Apply flat armor reduction
+                let target_stats = target_unit.unit_type.stats();
+                let armor_reduced_damage = apply_armor_reduction(type_modified_damage, target_stats.armor_value);
+
+                // Apply Reinforce buff
+                let final_damage = match target_reinforce_buff {
+                    Some(buff) => (armor_reduced_damage * Dmg::from_num(buff.damage_reduction_pct)) / Dmg::from_num(100),
+                    None => armor_reduced_damage,
+                };
+
+                // Deal damage
+                target_health.current -= final_damage;
+
+                // Emit DamageDealt event
+                events.emit(GameEvent::DamageDealt {
+                    attacker_id: attacker_unit.id,
+                    target_id: target_unit.id,
+                    damage: final_damage.to_num::<i32>(),
+                    remaining_hp: target_health.current.to_num::<i32>(),
+                });
+            }
+
+            // Set cooldown after cone attack
+            attack_state.cooldown_remaining = attacker_stats.attack_cooldown;
+
+            continue; // Skip normal single-target attack logic
+        }
+
+        // Normal single-target attack (non-Firebat units)
         // Collect valid targets (enemy team, within range)
         let mut valid_targets: Vec<_> = targets.iter_mut()
             .filter(|(_, target_unit, _, _, _)| target_unit.team != attacker_unit.team)
@@ -748,6 +866,166 @@ mod tests {
             initial_health,
             "Target beyond splash radius should take no damage"
         );
+    }
+
+    #[test]
+    fn test_firebat_cone_hits_enemies_in_arc() {
+        let mut world = create_test_world();
+
+        // Spawn Firebat with velocity facing east, and enemies at 45-degree angle
+        let attacker_id = UnitId::new(0, 0);
+        let target1_id = UnitId::new(1, 0); // East
+        let target2_id = UnitId::new(1, 1); // Northeast (45 degrees)
+
+        let firebat_entity = spawn_unit(&mut world.commands(), UnitType::Firebat, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target1_id, TeamId::new(1), FixedPos::new(12, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target2_id, TeamId::new(1), FixedPos::new(11, 11));
+        world.flush();
+
+        // Set Firebat velocity to east
+        {
+            let mut query = world.query::<&mut FixedVel>();
+            let mut vel = query.get_mut(&mut world, firebat_entity).unwrap();
+            vel.dx = Vel::from_num(1);
+            vel.dy = Vel::from_num(0);
+        }
+
+        // Get initial healths
+        let initial1 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target1_id).unwrap().1.current
+        };
+        let initial2 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target2_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify both targets took damage
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health1) = query.iter(&world).find(|(u, _)| u.id == target1_id).unwrap();
+        let (_, health2) = query.iter(&world).find(|(u, _)| u.id == target2_id).unwrap();
+
+        assert!(health1.current < initial1, "Target in cone should take damage");
+        assert!(health2.current < initial2, "Target at 45-degree angle should take damage");
+    }
+
+    #[test]
+    fn test_firebat_cone_misses_behind() {
+        let mut world = create_test_world();
+
+        // Spawn Firebat facing east, enemy behind (west)
+        let attacker_id = UnitId::new(0, 0);
+        let target_behind_id = UnitId::new(1, 0);
+
+        let firebat_entity = spawn_unit(&mut world.commands(), UnitType::Firebat, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_behind_id, TeamId::new(1), FixedPos::new(8, 10));
+        world.flush();
+
+        // Set Firebat velocity to east
+        {
+            let mut query = world.query::<&mut FixedVel>();
+            let mut vel = query.get_mut(&mut world, firebat_entity).unwrap();
+            vel.dx = Vel::from_num(1);
+            vel.dy = Vel::from_num(0);
+        }
+
+        // Get initial health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_behind_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify enemy behind took NO damage
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_behind_id).unwrap();
+        assert_eq!(health.current, initial_health, "Enemy behind Firebat should not take damage");
+    }
+
+    #[test]
+    fn test_firebat_cone_multi_target() {
+        let mut world = create_test_world();
+
+        // Spawn Firebat facing east with 3 enemies in cone
+        let attacker_id = UnitId::new(0, 0);
+        let target1_id = UnitId::new(1, 0);
+        let target2_id = UnitId::new(1, 1);
+        let target3_id = UnitId::new(1, 2);
+
+        let firebat_entity = spawn_unit(&mut world.commands(), UnitType::Firebat, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target1_id, TeamId::new(1), FixedPos::new(11, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target2_id, TeamId::new(1), FixedPos::new(11, 11));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target3_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Set Firebat velocity to east
+        {
+            let mut query = world.query::<&mut FixedVel>();
+            let mut vel = query.get_mut(&mut world, firebat_entity).unwrap();
+            vel.dx = Vel::from_num(1);
+            vel.dy = Vel::from_num(0);
+        }
+
+        // Get initial healths
+        let initial1 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target1_id).unwrap().1.current
+        };
+        let initial2 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target2_id).unwrap().1.current
+        };
+        let initial3 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target3_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify all three targets took damage
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health1) = query.iter(&world).find(|(u, _)| u.id == target1_id).unwrap();
+        let (_, health2) = query.iter(&world).find(|(u, _)| u.id == target2_id).unwrap();
+        let (_, health3) = query.iter(&world).find(|(u, _)| u.id == target3_id).unwrap();
+
+        assert!(health1.current < initial1, "Target 1 should take damage");
+        assert!(health2.current < initial2, "Target 2 should take damage");
+        assert!(health3.current < initial3, "Target 3 should take damage");
+    }
+
+    #[test]
+    fn test_firebat_stationary_defaults_east() {
+        let mut world = create_test_world();
+
+        // Spawn stationary Firebat (zero velocity) and enemy to the east
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Firebat, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Velocity is already zero from spawn_unit
+
+        // Get initial health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify enemy to the east took damage (stationary defaults to east facing)
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert!(health.current < initial_health, "Stationary Firebat should attack east by default");
     }
 }
 
