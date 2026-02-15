@@ -1,13 +1,62 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
 use crate::components::unit::{Alive, AttackState, Health, Unit, UnitType};
 use crate::math::combat::{damage_multiplier, apply_armor_reduction, Dmg, Hp};
-use crate::math::position::FixedPos;
+use crate::math::position::{FixedPos, Pos};
 use crate::resources::balance::BalanceConfig;
 use crate::resources::economy::TeamResources;
 use crate::resources::events::EventLog;
 use crate::simulation::rng::SimRng;
 use crate::systems::tactics::{OverchargeBuff, ReinforceBuff};
 use crate::types::event::GameEvent;
+use crate::types::ids::TeamId;
+
+/// Apply splash damage to all enemies within radius of epicenter
+/// Uses 3-tier falloff: 100% inner, 50% medium, 25% outer
+/// base_damage should be the final damage dealt to primary target (post-type-multiplier, post-armor)
+fn apply_splash_damage(
+    epicenter: &FixedPos,
+    splash_radius: Pos,
+    base_damage: Dmg,
+    attacker_team: TeamId,
+    primary_target: Entity,
+    all_units: &[(Entity, TeamId, FixedPos)],
+) -> Vec<(Entity, Dmg)> {
+    let mut splash_damages = Vec::new();
+    let radius_sq = splash_radius * splash_radius;
+
+    for (entity, team, pos) in all_units {
+        // Skip primary target (already damaged) and friendly units
+        if *entity == primary_target || *team == attacker_team {
+            continue;
+        }
+
+        let dist_sq = epicenter.distance_squared(pos);
+
+        // 3-tier falloff:
+        // Inner (dist_sq <= radius_sq / 4): 100% damage
+        // Medium (dist_sq <= radius_sq): 50% damage
+        // Outer (dist_sq <= radius_sq * 2): 25% damage
+        let four = Pos::from_num(4);
+        let two = Pos::from_num(2);
+
+        let damage_multiplier = if dist_sq <= radius_sq / four {
+            Dmg::from_num(1) // 100%
+        } else if dist_sq <= radius_sq {
+            Dmg::from_num(1) / Dmg::from_num(2) // 50%
+        } else if dist_sq <= radius_sq * two {
+            Dmg::from_num(1) / Dmg::from_num(4) // 25%
+        } else {
+            continue; // Beyond outer radius
+        };
+
+        // Apply falloff to base damage (which is already post-pipeline for primary target)
+        let splash_damage = base_damage * damage_multiplier;
+
+        splash_damages.push((*entity, splash_damage));
+    }
+
+    splash_damages
+}
 
 /// Combat system - handles targeting, damage, and cooldowns
 pub fn combat_system(
@@ -15,9 +64,17 @@ pub fn combat_system(
     mut targets: Query<(Entity, &Unit, &FixedPos, &mut Health, Option<&ReinforceBuff>), With<Alive>>,
     mut events: ResMut<EventLog>,
 ) {
+    // Collect all unit positions for splash calculations (before mutable borrows)
+    let all_unit_data: Vec<(Entity, TeamId, FixedPos)> = targets.iter()
+        .map(|(entity, unit, pos, _, _)| (entity, unit.team, *pos))
+        .collect();
+
     // Collect all attackers and sort by UnitId for determinism
     let mut attacker_list: Vec<_> = attackers.iter_mut().collect();
     attacker_list.sort_by_key(|(_, unit, _, _, _)| unit.id);
+
+    // Deferred splash damage list to avoid borrow checker conflicts
+    let mut deferred_splash: Vec<(Entity, Dmg, crate::types::ids::UnitId)> = Vec::new();
 
     for (_attacker_entity, attacker_unit, attacker_pos, mut attack_state, overcharge_buff) in attacker_list {
         // Handle cooldown
@@ -51,7 +108,7 @@ pub fn combat_system(
         });
 
         // Attack the first (closest) target
-        let (_target_entity, target_unit, _target_pos, mut target_health, target_reinforce_buff, _) = valid_targets.remove(0);
+        let (target_entity, target_unit, target_pos, mut target_health, target_reinforce_buff, _) = valid_targets.remove(0);
 
         // Calculate damage with full pipeline: base -> buff -> type multiplier -> armor -> reinforce
         let base_damage = attacker_stats.attack_damage;
@@ -97,6 +154,38 @@ pub fn combat_system(
             damage: final_damage.to_num::<i32>(),
             remaining_hp: target_health.current.to_num::<i32>(),
         });
+
+        // If attacker is Tank, apply splash damage
+        if attacker_unit.unit_type == UnitType::Tank {
+            let splash_damages = apply_splash_damage(
+                target_pos,
+                Pos::from_num(2),
+                final_damage, // Use final damage (including all modifiers) as base
+                attacker_unit.team,
+                target_entity,
+                &all_unit_data,
+            );
+
+            // Collect splash damage for deferred application
+            for (entity, damage) in splash_damages {
+                deferred_splash.push((entity, damage, attacker_unit.id));
+            }
+        }
+    }
+
+    // Apply deferred splash damage
+    for (entity, damage, attacker_id) in deferred_splash {
+        if let Ok((_, target_unit, _, mut target_health, _)) = targets.get_mut(entity) {
+            target_health.current -= damage;
+
+            // Emit DamageDealt event for splash
+            events.emit(GameEvent::DamageDealt {
+                attacker_id,
+                target_id: target_unit.id,
+                damage: damage.to_num::<i32>(),
+                remaining_hp: target_health.current.to_num::<i32>(),
+            });
+        }
     }
 }
 
@@ -480,6 +569,184 @@ mod tests {
             health.current,
             initial_health - expected_damage,
             "Reinforce should reduce damage through full pipeline"
+        );
+    }
+
+    #[test]
+    fn test_tank_splash_hits_nearby_enemies() {
+        let mut world = create_test_world();
+
+        // Spawn Tank attacker and two enemy targets
+        let attacker_id = UnitId::new(0, 0);
+        let target1_id = UnitId::new(1, 0);
+        let target2_id = UnitId::new(1, 1);
+
+        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target1_id, TeamId::new(1), FixedPos::new(12, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target2_id, TeamId::new(1), FixedPos::new(13, 10));
+        world.flush();
+
+        // Get initial health of both targets
+        let initial_health1 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            let (_, health) = query.iter(&world).find(|(u, _)| u.id == target1_id).unwrap();
+            health.current
+        };
+        let initial_health2 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            let (_, health) = query.iter(&world).find(|(u, _)| u.id == target2_id).unwrap();
+            health.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify primary target took direct damage
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health1) = query.iter(&world).find(|(u, _)| u.id == target1_id).unwrap();
+        assert!(
+            health1.current < initial_health1,
+            "Primary target should take direct damage"
+        );
+
+        // Verify secondary target took splash damage (within radius 2)
+        let (_, health2) = query.iter(&world).find(|(u, _)| u.id == target2_id).unwrap();
+        assert!(
+            health2.current < initial_health2,
+            "Secondary target within radius 2 should take splash damage"
+        );
+    }
+
+    #[test]
+    fn test_tank_splash_no_friendly_fire() {
+        let mut world = create_test_world();
+
+        // Spawn Tank attacker, enemy Tank target, and friendly Tank near enemy
+        // Use Tanks so they all have same stats, and we can control positioning better
+        // Attacker at (10,10), enemy at (12,10) (distance 2, within range 4)
+        // Friendly at (13,10) (distance 1 from enemy, within splash radius 2)
+        let attacker_id = UnitId::new(0, 0);
+        let enemy_id = UnitId::new(1, 0);
+        let friendly_id = UnitId::new(0, 1);
+
+        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, enemy_id, TeamId::new(1), FixedPos::new(12, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, friendly_id, TeamId::new(0), FixedPos::new(13, 10));
+        world.flush();
+
+        // Put enemy on cooldown so it doesn't counter-attack
+        let enemy_entity = {
+            let mut query = world.query::<(Entity, &Unit)>();
+            query.iter(&world).find(|(_, u)| u.id == enemy_id).unwrap().0
+        };
+        {
+            let mut query = world.query::<&mut AttackState>();
+            let mut attack_state = query.get_mut(&mut world, enemy_entity).unwrap();
+            attack_state.cooldown_remaining = 100; // Long cooldown
+        }
+
+        // Get initial health of friendly unit
+        let initial_friendly_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            let (_, health) = query.iter(&world).find(|(u, _)| u.id == friendly_id).unwrap();
+            health.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify friendly unit took NO damage (even though it's within splash radius of enemy target)
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == friendly_id).unwrap();
+        assert_eq!(
+            health.current,
+            initial_friendly_health,
+            "Friendly unit should not take splash damage"
+        );
+    }
+
+    #[test]
+    fn test_tank_splash_falloff() {
+        let mut world = create_test_world();
+
+        // Spawn Tank and three targets at different distances
+        let attacker_id = UnitId::new(0, 0);
+        let target_close_id = UnitId::new(1, 0); // Primary target at (12, 10)
+        let target_inner_id = UnitId::new(1, 1); // Inner radius at (12.5, 10) - dist ~0.5
+        let target_medium_id = UnitId::new(1, 2); // Medium radius at (13, 10) - dist 1
+        let target_outer_id = UnitId::new(1, 3); // Outer radius at (14, 10) - dist 2
+
+        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_close_id, TeamId::new(1), FixedPos::new(12, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_inner_id, TeamId::new(1), FixedPos::new(12, 10)); // Same as close for inner test
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_medium_id, TeamId::new(1), FixedPos::new(13, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_outer_id, TeamId::new(1), FixedPos::new(14, 10));
+        world.flush();
+
+        // Get initial healths
+        let initial_medium = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_medium_id).unwrap().1.current
+        };
+        let initial_outer = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_outer_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Check damages - medium should take 50% splash, outer should take 25% splash
+        let final_medium = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_medium_id).unwrap().1.current
+        };
+        let final_outer = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_outer_id).unwrap().1.current
+        };
+
+        let damage_medium = initial_medium - final_medium;
+        let damage_outer = initial_outer - final_outer;
+
+        // Outer should take less damage than medium (25% vs 50%)
+        assert!(
+            damage_outer < damage_medium,
+            "Outer radius should take less damage than medium radius"
+        );
+    }
+
+    #[test]
+    fn test_tank_splash_outside_radius() {
+        let mut world = create_test_world();
+
+        // Spawn Tank and target far outside splash radius
+        let attacker_id = UnitId::new(0, 0);
+        let target_close_id = UnitId::new(1, 0);
+        let target_far_id = UnitId::new(1, 1);
+
+        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target_close_id, TeamId::new(1), FixedPos::new(12, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target_far_id, TeamId::new(1), FixedPos::new(18, 10)); // 6 cells away
+        world.flush();
+
+        // Get initial health of far target
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_far_id).unwrap();
+            health.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify far target took NO splash damage
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_far_id).unwrap();
+        assert_eq!(
+            health.current,
+            initial_health,
+            "Target beyond splash radius should take no damage"
         );
     }
 }
