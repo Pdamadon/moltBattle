@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-02-14)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 12 - Upgrades & Tech (v2.0 RTS Expansion)
+**Current focus:** Phase 13 - Map Expansion & Terrain (v2.0 RTS Expansion)
 
 ## Current Position
 
-Phase: 12 of 18 (Upgrades & Tech)
-Plan: 6 of 6 in phase (Phase 12 complete)
-Status: Phase complete
-Last activity: 2026-02-15 — Completed 12-06-PLAN.md
+Phase: 12 of 18 complete (Upgrades & Tech verified)
+Plan: —
+Status: Phase 12 verified, ready for Phase 13
+Last activity: 2026-02-15 — Phase 12 verified (7/7 must-haves, gap closure complete)
 
 Progress: [█████░░░░░] 48% (of v2.0 milestone — 22/46 plans)
 

@@ -38,7 +38,7 @@ The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full r
 - [x] **Phase 9: Buildings & Construction** - Agents construct buildings to unlock production and tech
 - [x] **Phase 10: Production & Unit Types** - Buildings produce 9 distinct unit types with supply system
 - [x] **Phase 11: Combat System** - Damage types and armor classes create counter-play
-- [ ] **Phase 12: Upgrades & Tech** - Research unlocks weapons, armor, and advanced abilities
+- [x] **Phase 12: Upgrades & Tech** - Research unlocks weapons, armor, and advanced abilities
 - [ ] **Phase 13: Map Expansion & Terrain** - 96x96 map with high ground, expansions, and control points
 - [ ] **Phase 14: Agent API & Win Conditions** - Updated API supports RTS commands and win conditions
 - [ ] **Phase 15: Viewer Update** - 3D viewer renders RTS features (buildings, production, terrain)
@@ -141,13 +141,15 @@ Plans:
   5. Marine can use Stim Pack (+50% attack speed for 10s, costs 10 HP, 30s cooldown, requires Tech Lab research)
   6. Tank can toggle Siege Mode (immobile, double damage, +range, splash, requires Tech Lab research)
   7. Scout can Cloak (invisible for 8s, breaks on attack, 25s cooldown, requires Tech Lab research)
-**Plans**: 4 plans
+**Plans**: 6 plans
 
 Plans:
-- [ ] 12-01-PLAN.md — TeamUpgrades resource, UpgradeType enum, balance.ron upgrade data, Research protocol action
-- [ ] 12-02-PLAN.md — Upgrade research validation, research system, combat integration (weapon/armor bonuses)
-- [ ] 12-03-PLAN.md — StimPack, SiegeMode, Cloak ability components and spawn integration
-- [ ] 12-04-PLAN.md — Ability activation systems, combat/movement integration, UseAbility action, tick schedule
+- [x] 12-01-PLAN.md — TeamUpgrades resource, UpgradeType enum, balance.ron upgrade data, Research protocol action
+- [x] 12-02-PLAN.md — Upgrade research validation, research system, combat integration (weapon/armor bonuses)
+- [x] 12-03-PLAN.md — StimPack, SiegeMode, Cloak ability components and spawn integration
+- [x] 12-04-PLAN.md — Ability activation systems, combat/movement integration, UseAbility action, tick schedule
+- [x] 12-05-PLAN.md — Gap closure: Research action handler (deduct resources, attach UpgradeState)
+- [x] 12-06-PLAN.md — Gap closure: UseAbility handler (StimPack/SiegeMode/Cloak activation) + siege-gated splash
 
 ### Phase 13: Map Expansion & Terrain
 **Goal**: 96x96 map with high ground, expansions, and control points drives strategic map control
@@ -253,7 +255,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 9. Buildings & Construction | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 10. Production & Unit Types | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 11. Combat System | v2.0 | 4/4 | Complete | 2026-02-15 |
-| 12. Upgrades & Tech | v2.0 | 0/4 | Planned | - |
+| 12. Upgrades & Tech | v2.0 | 6/6 | Complete | 2026-02-15 |
 | 13. Map Expansion & Terrain | v2.0 | 0/TBD | Not started | - |
 | 14. Agent API & Win Conditions | v2.0 | 0/TBD | Not started | - |
 | 15. Viewer Update | v2.0 | 0/TBD | Not started | - |
@@ -262,4 +264,4 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
 
 ---
-*Last updated: 2026-02-15 — Phase 11 complete*
+*Last updated: 2026-02-15 — Phase 12 complete*

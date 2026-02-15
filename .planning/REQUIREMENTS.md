@@ -68,18 +68,18 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Upgrades
 
-- [ ] **UPGR-01**: Weapon upgrades (levels 1-3) researched at Armory, each adds +1 attack damage to all combat units
-- [ ] **UPGR-02**: Armor upgrades (levels 1-3) researched at Armory, each adds +1 armor to all combat units
-- [ ] **UPGR-03**: Weapon and armor levels must be researched in order (1 → 2 → 3)
-- [ ] **UPGR-04**: Only one upgrade can be researched at a building at a time
-- [ ] **UPGR-05**: Upgrades apply globally to all current and future units of that team
-- [ ] **UPGR-06**: If building researching an upgrade is destroyed, the upgrade is canceled (no refund)
+- [x] **UPGR-01**: Weapon upgrades (levels 1-3) researched at Armory, each adds +1 attack damage to all combat units
+- [x] **UPGR-02**: Armor upgrades (levels 1-3) researched at Armory, each adds +1 armor to all combat units
+- [x] **UPGR-03**: Weapon and armor levels must be researched in order (1 → 2 → 3)
+- [x] **UPGR-04**: Only one upgrade can be researched at a building at a time
+- [x] **UPGR-05**: Upgrades apply globally to all current and future units of that team
+- [x] **UPGR-06**: If building researching an upgrade is destroyed, the upgrade is canceled (no refund)
 
 ### Abilities
 
-- [ ] **ABIL-01**: Stim Pack (Marine): +50% attack speed for 10s, costs 10 HP, 30s cooldown (requires Tech Lab research)
-- [ ] **ABIL-02**: Siege Mode (Tank): toggle immobile mode with double damage, +range, splash (requires Tech Lab research)
-- [ ] **ABIL-03**: Cloak (Scout): invisible for 8s, breaks on attack, 25s cooldown (requires Tech Lab research)
+- [x] **ABIL-01**: Stim Pack (Marine): +50% attack speed for 10s, costs 10 HP, 30s cooldown (requires Tech Lab research)
+- [x] **ABIL-02**: Siege Mode (Tank): toggle immobile mode with double damage, +range, splash (requires Tech Lab research)
+- [x] **ABIL-03**: Cloak (Scout): invisible for 8s, breaks on attack, 25s cooldown (requires Tech Lab research)
 - [x] **ABIL-04**: Detector Ping (Scout): reveals cloaked units in radius 5, 30s cooldown
 - [x] **ABIL-05**: Disruption Nova (Disruptor): AoE blast at target location, radius 3, 60 damage ignoring armor, 15s cooldown
 - [x] **ABIL-06**: Concussive Shells (Marauder): attacks slow target movement by 30% for 1.5s (passive, always active)
