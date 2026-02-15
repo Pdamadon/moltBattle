@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 12 of 18 (Upgrades & Tech)
-Plan: 5 of 6 in phase (gap closure in progress)
-Status: Gap closure in progress
-Last activity: 2026-02-15 — Completed 12-05-PLAN.md
+Plan: 6 of 6 in phase (Phase 12 complete)
+Status: Phase complete
+Last activity: 2026-02-15 — Completed 12-06-PLAN.md
 
-Progress: [█████░░░░░] 46% (of v2.0 milestone — 21/46 plans)
+Progress: [█████░░░░░] 48% (of v2.0 milestone — 22/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [█████░░░░░] 46% (of v2.0 milestone — 21/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 21
-- Average duration: 5.9 min
-- Total execution time: 2.08 hours
+- Total plans completed: 22
+- Average duration: 5.8 min
+- Total execution time: 2.13 hours
 
 **By Phase (v2.0):**
 
@@ -45,13 +45,13 @@ Progress: [█████░░░░░] 46% (of v2.0 milestone — 21/46 plan
 | 09    | 4     | 26m    | 6.5m     |
 | 10    | 4     | 27m    | 6.8m     |
 | 11    | 4     | 25m    | 6.3m     |
-| 12    | 5     | 32m    | 6.4m     |
+| 12    | 6     | 35m    | 5.8m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 12-05: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min
+- Plans 08-01 to 12-06: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min
 - Trend: Consistently fast execution (2-11min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 gap closure in progress
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅
 
 *Will update after each plan completion*
 
@@ -157,6 +157,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 12-05 | Research action handler uses inline validation | Cannot call validate_research_action due to &mut World borrow conflicts, replicates validation inline |
 | 12-05 | Scoped resource extraction for borrow management | Balance/team_resources extracted in scoped blocks before mutable world operations |
 | 12-04 | StimPack cooldown reduction post-pipeline | Applied after attack_cooldown set: cooldown * 50 / 100 |
+| 12-06 | StimPack HP check prevents unit suicide | Validates health.current > Hp::from_num(hp_cost) before activation |
+| 12-06 | SiegeMode handler starts transformation, system completes toggle | Handler sets is_transforming=true, transform_ticks_remaining=20; ability_system handles toggle |
+| 12-06 | Cloak handler inserts Cloaked marker immediately | world.entity_mut(unit_entity).insert(Cloaked) on activation |
+| 12-06 | Tank splash damage gated on siege mode active state | Splash only when siege.is_active && !siege.is_transforming (ABIL-02) |
 
 ### Pending Todos
 
@@ -202,14 +206,16 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ 12-01: TeamUpgrades resource, UpgradeType enum, Research action, balance.ron upgrade data
 - ✅ 12-02: validate_research_action, upgrade_research_system, weapon/armor bonuses in combat_system
 - ✅ 12-03: StimPack, SiegeMode, Cloak components + Cloaked marker, spawn integration
-- ✅ 12-04: UseAbility action, ability duration/transformation systems, combat/movement integration
+- ✅ 12-04: UseAbility action stub, ability duration/transformation systems, combat/movement integration
+- ✅ 12-05: Research action handler, inline validation, upgrade completion, TeamUpgrades mutation
+- ✅ 12-06: UseAbility action handler (StimPack, SiegeMode, Cloak activation), siege-gated splash damage
 - ✅ Sequential upgrade ordering enforced (can't research Lv2 before Lv1)
 - ✅ Building-specific upgrades: Armory (weapon/armor), TechLab (abilities)
 - ✅ One upgrade per building at a time (UpgradeState check in validation)
 - ✅ Weapon upgrades add +1 attack damage per level to all combat units (UPGR-01)
 - ✅ Armor upgrades add +1 armor per level to all units (UPGR-02)
 - ✅ Marine Stim Pack: +50% attack speed for 10s, costs 10 HP, 30s cooldown (ABIL-01)
-- ✅ Tank Siege Mode: immobile, 2x damage, +4 range, splash damage (ABIL-02)
+- ✅ Tank Siege Mode: immobile, 2x damage, +4 range, splash damage only when active (ABIL-02)
 - ✅ Scout Cloak: invisible 8s, breaks on attack, 25s cooldown (ABIL-03)
 - ✅ 264 tests passing (up from 233)
 - Ready for Phase 13 (v2.0 completion)
@@ -223,10 +229,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 12-05-PLAN.md
+Stopped at: Completed 12-06-PLAN.md
 Resume file: None
-Next up: 12-06 (CancelResearch action), then Phase 13 (v2.0 completion work)
+Next up: Phase 13 (v2.0 completion work)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Completed 12-05 (Research Action Handler)*
+*Last updated: 2026-02-15 — Completed 12-06 (UseAbility Handler & Siege Splash Gate) - Phase 12 complete ✅*
