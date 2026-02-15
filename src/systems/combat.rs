@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
 use crate::components::unit::{Alive, AttackState, Health, Unit, UnitType};
-use crate::math::combat::{Dmg, Hp};
+use crate::math::combat::{damage_multiplier, apply_armor_reduction, Dmg, Hp};
 use crate::math::position::FixedPos;
 use crate::resources::balance::BalanceConfig;
 use crate::resources::economy::TeamResources;
@@ -53,23 +53,33 @@ pub fn combat_system(
         // Attack the first (closest) target
         let (_target_entity, target_unit, _target_pos, mut target_health, target_reinforce_buff, _) = valid_targets.remove(0);
 
-        // Calculate damage with buff modifiers
+        // Calculate damage with full pipeline: base -> buff -> type multiplier -> armor -> reinforce
         let base_damage = attacker_stats.attack_damage;
 
         // Apply Overcharge buff to attacker's damage
-        let effective_damage = match overcharge_buff {
+        let buffed_damage = match overcharge_buff {
             Some(buff) => (base_damage * Dmg::from_num(buff.damage_multiplier_pct)) / Dmg::from_num(100),
             None => base_damage,
         };
 
+        // Apply damage type vs armor class multiplier
+        let damage_type = attacker_unit.unit_type.damage_type();
+        let armor_class = target_unit.unit_type.armor_class();
+        let multiplier = damage_multiplier(damage_type, armor_class);
+        let type_modified_damage = buffed_damage * multiplier;
+
+        // Apply flat armor reduction (minimum 1 damage)
+        let target_stats = target_unit.unit_type.stats();
+        let armor_reduced_damage = apply_armor_reduction(type_modified_damage, target_stats.armor_value);
+
         // Apply Reinforce buff to target's damage reduction
-        let mitigated_damage = match target_reinforce_buff {
-            Some(buff) => (effective_damage * Dmg::from_num(buff.damage_reduction_pct)) / Dmg::from_num(100),
-            None => effective_damage,
+        let final_damage = match target_reinforce_buff {
+            Some(buff) => (armor_reduced_damage * Dmg::from_num(buff.damage_reduction_pct)) / Dmg::from_num(100),
+            None => armor_reduced_damage,
         };
 
         // Deal final damage
-        target_health.current -= mitigated_damage;
+        target_health.current -= final_damage;
 
         // Set cooldown
         attack_state.cooldown_remaining = attacker_stats.attack_cooldown;
@@ -84,7 +94,7 @@ pub fn combat_system(
         events.emit(GameEvent::DamageDealt {
             attacker_id: attacker_unit.id,
             target_id: target_unit.id,
-            damage: mitigated_damage.to_num::<i32>(),
+            damage: final_damage.to_num::<i32>(),
             remaining_hp: target_health.current.to_num::<i32>(),
         });
     }
@@ -175,11 +185,13 @@ mod tests {
             "Target should have taken damage"
         );
 
-        let expected_damage = UnitType::Tank.stats().attack_damage;
+        // Tank (Explosive, 25 dmg) vs Tank (Armored, armor 1)
+        // Damage: 25 * 1.0 (Explosive vs Armored) - 1 (armor) = 24
+        let expected_damage = Dmg::from_num(24);
         assert_eq!(
             health.current,
             initial_health - expected_damage,
-            "Damage should match attack_damage"
+            "Damage should be type-modified and armor-reduced"
         );
     }
 
@@ -404,9 +416,12 @@ mod tests {
         // Run combat system
         world.run_system_once(combat_system).unwrap();
 
-        // Verify damage dealt is increased by 50% (150% of base)
+        // Tank (Explosive, 25 dmg) vs Tank (Armored, armor 1) with 150% Overcharge
+        // Damage: (25 * 1.5) * 1.0 (Explosive vs Armored) - 1 (armor) = 37.5 - 1 = 36.5 -> 36
         let base_damage = UnitType::Tank.stats().attack_damage;
-        let expected_damage = (base_damage * Dmg::from_num(150)) / Dmg::from_num(100);
+        let buffed = (base_damage * Dmg::from_num(150)) / Dmg::from_num(100);
+        let type_modified = buffed * Dmg::from_num(1); // Explosive vs Armored = 1.0x
+        let expected_damage = apply_armor_reduction(type_modified, 1);
 
         let mut query = world.query::<(&Unit, &Health)>();
         let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
@@ -414,7 +429,7 @@ mod tests {
         assert_eq!(
             health.current,
             initial_health - expected_damage,
-            "Overcharge should increase damage to 150%"
+            "Overcharge should increase damage through full pipeline"
         );
     }
 
@@ -451,9 +466,12 @@ mod tests {
         // Run combat system
         world.run_system_once(combat_system).unwrap();
 
-        // Verify damage dealt is reduced to 70% of base
+        // Tank (Explosive, 25 dmg) vs Tank (Armored, armor 1) with 70% Reinforce
+        // Damage: (25 * 1.0 - 1) * 0.7 = 24 * 0.7 = 16.8 -> 16
         let base_damage = UnitType::Tank.stats().attack_damage;
-        let expected_damage = (base_damage * Dmg::from_num(70)) / Dmg::from_num(100);
+        let type_modified = base_damage * Dmg::from_num(1); // Explosive vs Armored = 1.0x
+        let armor_reduced = apply_armor_reduction(type_modified, 1);
+        let expected_damage = (armor_reduced * Dmg::from_num(70)) / Dmg::from_num(100);
 
         let mut query = world.query::<(&Unit, &Health)>();
         let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
@@ -461,7 +479,7 @@ mod tests {
         assert_eq!(
             health.current,
             initial_health - expected_damage,
-            "Reinforce should reduce damage to 70%"
+            "Reinforce should reduce damage through full pipeline"
         );
     }
 }
