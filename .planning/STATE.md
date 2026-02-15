@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 12 of 18 (Upgrades & Tech)
-Plan: 4 of 4 in phase
-Status: Phase complete
-Last activity: 2026-02-15 — Completed 12-04-PLAN.md
+Plan: 5 of 6 in phase (gap closure in progress)
+Status: Gap closure in progress
+Last activity: 2026-02-15 — Completed 12-05-PLAN.md
 
-Progress: [█████░░░░░] 43% (of v2.0 milestone — 20/46 plans)
+Progress: [█████░░░░░] 46% (of v2.0 milestone — 21/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [█████░░░░░] 43% (of v2.0 milestone — 20/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 20
+- Total plans completed: 21
 - Average duration: 5.9 min
-- Total execution time: 1.96 hours
+- Total execution time: 2.08 hours
 
 **By Phase (v2.0):**
 
@@ -45,13 +45,13 @@ Progress: [█████░░░░░] 43% (of v2.0 milestone — 20/46 plan
 | 09    | 4     | 26m    | 6.5m     |
 | 10    | 4     | 27m    | 6.8m     |
 | 11    | 4     | 25m    | 6.3m     |
-| 12    | 4     | 25m    | 6.3m     |
+| 12    | 5     | 32m    | 6.4m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 12-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min
+- Plans 08-01 to 12-05: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min
 - Trend: Consistently fast execution (2-11min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 gap closure in progress
 
 *Will update after each plan completion*
 
@@ -154,6 +154,8 @@ Key architectural decisions from v1.0 that carry forward:
 | 12-04 | Combat queries abilities with mutable access | Direct state modification via Option<&mut T> instead of deferred writes |
 | 12-04 | Cloak break inline not deferred | Commands.remove::<Cloaked>() + cloak.is_active = false in combat loop |
 | 12-04 | Siege Mode blocks movement via early return | Movement system skips processing if is_active or is_transforming |
+| 12-05 | Research action handler uses inline validation | Cannot call validate_research_action due to &mut World borrow conflicts, replicates validation inline |
+| 12-05 | Scoped resource extraction for borrow management | Balance/team_resources extracted in scoped blocks before mutable world operations |
 | 12-04 | StimPack cooldown reduction post-pipeline | Applied after attack_cooldown set: cooldown * 50 / 100 |
 
 ### Pending Todos
@@ -221,10 +223,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 12-04-PLAN.md
+Stopped at: Completed 12-05-PLAN.md
 Resume file: None
-Next up: Phase 13 (v2.0 completion work)
+Next up: 12-06 (CancelResearch action), then Phase 13 (v2.0 completion work)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Completed 12-02 (Research System)*
+*Last updated: 2026-02-15 — Completed 12-05 (Research Action Handler)*
