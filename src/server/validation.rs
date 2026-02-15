@@ -190,9 +190,9 @@ pub fn validate_action(
     _current_tick: u64,
     world: &mut World,
 ) -> Result<(), ValidationError> {
-    // Produce, CancelBuild, CancelProduction, and SetRallyPoint target buildings, not units - validated separately
+    // Produce, CancelBuild, CancelProduction, SetRallyPoint, and Research target buildings, not units - validated separately
     match action {
-        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } => {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => {
             return Ok(()); // Skip validation for now - will be implemented in dedicated function
         }
         _ => {}
@@ -205,7 +205,7 @@ pub fn validate_action(
         UnitAction::UseTactic { unit_id, .. } => unit_id,
         UnitAction::Hold { unit_id } => unit_id,
         UnitAction::Build { unit_id, .. } => unit_id,
-        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } => {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => {
             unreachable!("Already handled above")
         }
     };
@@ -282,7 +282,7 @@ pub fn validate_action(
             // Build validation happens in validate_build_action (Task 2)
             // For now, just verify unit exists, alive, owned (already done above)
         }
-        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } => {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => {
             unreachable!("Already handled at start of function")
         }
     }
@@ -335,7 +335,7 @@ pub fn validate_action_batch(
             UnitAction::UseTactic { unit_id, .. } => Some(*unit_id),
             UnitAction::Hold { unit_id } => Some(*unit_id),
             UnitAction::Build { unit_id, .. } => Some(*unit_id),
-            UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } => None, // No unit_id
+            UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => None, // No unit_id
         };
 
         if let Some(unit_id) = unit_id_opt {

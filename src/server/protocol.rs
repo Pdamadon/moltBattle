@@ -114,6 +114,11 @@ pub enum UnitAction {
         target_x: u16,
         target_y: u16,
     },
+    /// Research an upgrade at a building
+    Research {
+        building_id: u16,
+        upgrade_type: String,
+    },
 }
 
 /// Initial unit data sent at match start
@@ -312,6 +317,22 @@ mod tests {
         let json = serde_json::to_string(&action).unwrap();
         assert!(json.contains(r#""type":"cancel_build""#));
         assert!(json.contains(r#""building_id":7"#));
+
+        let deserialized: UnitAction = serde_json::from_str(&json).unwrap();
+        assert_eq!(deserialized, action);
+    }
+
+    #[test]
+    fn test_research_action_json() {
+        let action = UnitAction::Research {
+            building_id: 42,
+            upgrade_type: "WeaponLv1".to_string(),
+        };
+
+        let json = serde_json::to_string(&action).unwrap();
+        assert!(json.contains(r#""type":"research""#));
+        assert!(json.contains(r#""building_id":42"#));
+        assert!(json.contains(r#""upgrade_type":"WeaponLv1""#));
 
         let deserialized: UnitAction = serde_json::from_str(&json).unwrap();
         assert_eq!(deserialized, action);

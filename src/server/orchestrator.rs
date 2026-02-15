@@ -775,6 +775,12 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                 });
             }
         }
+
+        UnitAction::Research { building_id, upgrade_type } => {
+            // Research logic will be implemented in a later plan (12-02)
+            // For now, just log it
+            tracing::debug!("Research action for building {}: {}", building_id, upgrade_type);
+        }
     }
 }
 
