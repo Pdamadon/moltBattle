@@ -209,7 +209,7 @@ pub fn spawn_unit(
 ) -> bevy_ecs::prelude::Entity {
     let stats = unit_type.stats();
 
-    commands.spawn((
+    let entity = commands.spawn((
         Unit {
             unit_type,
             id,
@@ -225,7 +225,44 @@ pub fn spawn_unit(
             cooldown_remaining: 0,
         },
         Alive,
-    )).id()
+    )).id();
+
+    // Add ability components based on unit type
+    match unit_type {
+        UnitType::Scout => {
+            commands.entity(entity).insert(crate::components::abilities::DetectorPing {
+                cooldown_remaining: 0,
+                ping_radius: 5,
+                ping_duration: 30,
+            });
+        },
+        UnitType::Disruptor => {
+            commands.entity(entity).insert(crate::components::abilities::DisruptionNova {
+                cooldown_remaining: 0,
+                nova_radius: 3,
+                nova_damage: Dmg::from_num(60),
+            });
+        },
+        UnitType::Marauder => {
+            commands.entity(entity).insert(crate::components::abilities::ConcussiveShells {
+                slow_duration: 15,
+                slow_percent: 30,
+            });
+        },
+        UnitType::Sniper => {
+            commands.entity(entity).insert(crate::components::abilities::SniperSetup {
+                setup_ticks_required: 15,
+                setup_ticks_elapsed: 0,
+                is_setup: false,
+                headshot_bonus: Dmg::from_num(25),
+            });
+        },
+        _ => {
+            // Other unit types don't have special abilities
+        }
+    }
+
+    entity
 }
 
 #[cfg(test)]
