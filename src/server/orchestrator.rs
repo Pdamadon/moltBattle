@@ -781,6 +781,12 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
             // For now, just log it
             tracing::debug!("Research action for building {}: {}", building_id, upgrade_type);
         }
+
+        UnitAction::UseAbility { unit_id, ability } => {
+            // UseAbility logic will be implemented in a later plan (12-04)
+            // For now, just log it
+            tracing::debug!("UseAbility action for unit {:?}: {}", unit_id, ability);
+        }
     }
 }
 

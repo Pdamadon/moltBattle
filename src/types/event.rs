@@ -90,6 +90,14 @@ pub enum GameEvent {
         targets_hit: u8,
         total_damage: i32,
     },
+    AbilityActivated {
+        unit_id: UnitId,
+        ability: String,
+    },
+    SiegeModeToggled {
+        unit_id: UnitId,
+        entered: bool,
+    },
 
     // LOD1 events (medium, for viewer)
     UnitDied {
@@ -171,7 +179,9 @@ impl GameEvent {
             | GameEvent::HarvestStarted { .. }
             | GameEvent::BuildingStarted { .. }
             | GameEvent::ConstructionProgress { .. }
-            | GameEvent::SplashDamage { .. } => LodLevel::Lod0,
+            | GameEvent::SplashDamage { .. }
+            | GameEvent::AbilityActivated { .. }
+            | GameEvent::SiegeModeToggled { .. } => LodLevel::Lod0,
 
             // LOD1 events
             GameEvent::UnitDied { .. }

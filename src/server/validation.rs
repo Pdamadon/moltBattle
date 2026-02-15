@@ -220,6 +220,7 @@ pub fn validate_action(
         UnitAction::UseTactic { unit_id, .. } => unit_id,
         UnitAction::Hold { unit_id } => unit_id,
         UnitAction::Build { unit_id, .. } => unit_id,
+        UnitAction::UseAbility { unit_id, .. } => unit_id,
         UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => {
             unreachable!("Already handled above")
         }
@@ -297,6 +298,10 @@ pub fn validate_action(
             // Build validation happens in validate_build_action (Task 2)
             // For now, just verify unit exists, alive, owned (already done above)
         }
+        UnitAction::UseAbility { .. } => {
+            // UseAbility validation just checks unit exists, alive, owned (already done above)
+            // Ability-specific validation (cooldown, unlock status) happens in action handler
+        }
         UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => {
             unreachable!("Already handled at start of function")
         }
@@ -350,6 +355,7 @@ pub fn validate_action_batch(
             UnitAction::UseTactic { unit_id, .. } => Some(*unit_id),
             UnitAction::Hold { unit_id } => Some(*unit_id),
             UnitAction::Build { unit_id, .. } => Some(*unit_id),
+            UnitAction::UseAbility { unit_id, .. } => Some(*unit_id),
             UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => None, // No unit_id
         };
 
