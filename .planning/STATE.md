@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 12 of 18 (Upgrades & Tech)
-Plan: 2 of 4 in phase
-Status: In progress
-Last activity: 2026-02-15 — Completed 12-02-PLAN.md
+Plan: 4 of 4 in phase
+Status: Phase complete
+Last activity: 2026-02-15 — Completed 12-04-PLAN.md
 
-Progress: [████░░░░░░] 39% (of v2.0 milestone — 18/46 plans)
+Progress: [█████░░░░░] 43% (of v2.0 milestone — 20/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [████░░░░░░] 39% (of v2.0 milestone — 18/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 18
-- Average duration: 5.7 min
-- Total execution time: 1.73 hours
+- Total plans completed: 20
+- Average duration: 5.9 min
+- Total execution time: 1.96 hours
 
 **By Phase (v2.0):**
 
@@ -45,13 +45,13 @@ Progress: [████░░░░░░] 39% (of v2.0 milestone — 18/46 plan
 | 09    | 4     | 26m    | 6.5m     |
 | 10    | 4     | 27m    | 6.8m     |
 | 11    | 4     | 25m    | 6.3m     |
-| 12    | 2     | 11m    | 5.5m     |
+| 12    | 4     | 25m    | 6.3m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 12-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min
-- Trend: Consistently fast execution (2-9min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 in progress
+- Plans 08-01 to 12-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min
+- Trend: Consistently fast execution (2-11min), occasional longer plans (13min for integration-heavy tasks)
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅
 
 *Will update after each plan completion*
 
@@ -151,6 +151,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 12-03 | Ability components inserted at spawn in inactive state | is_active: false, all timers: 0, unlock checked at activation time |
 | 12-03 | Scout has dual abilities | Both DetectorPing (from 11-03) and Cloak components attached at spawn |
 | 12-03 | Transform-style abilities use is_transforming flag | SiegeMode blocks attack/move during 20-tick transformation |
+| 12-04 | Combat queries abilities with mutable access | Direct state modification via Option<&mut T> instead of deferred writes |
+| 12-04 | Cloak break inline not deferred | Commands.remove::<Cloaked>() + cloak.is_active = false in combat loop |
+| 12-04 | Siege Mode blocks movement via early return | Movement system skips processing if is_active or is_transforming |
+| 12-04 | StimPack cooldown reduction post-pipeline | Applied after attack_cooldown set: cooldown * 50 / 100 |
 
 ### Pending Todos
 
@@ -192,19 +196,21 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ 218 tests passing (up from 193)
 
 **Phase 12 (Upgrades & Tech):**
-- 🔄 IN PROGRESS - 2/4 plans complete
+- ✅ COMPLETE - All requirements met (UPGR-01 through UPGR-06, ABIL-01 through ABIL-03)
 - ✅ 12-01: TeamUpgrades resource, UpgradeType enum, Research action, balance.ron upgrade data
 - ✅ 12-02: validate_research_action, upgrade_research_system, weapon/armor bonuses in combat_system
+- ✅ 12-03: StimPack, SiegeMode, Cloak components + Cloaked marker, spawn integration
+- ✅ 12-04: UseAbility action, ability duration/transformation systems, combat/movement integration
 - ✅ Sequential upgrade ordering enforced (can't research Lv2 before Lv1)
 - ✅ Building-specific upgrades: Armory (weapon/armor), TechLab (abilities)
-- ✅ Research action in protocol following building-targeted pattern
 - ✅ One upgrade per building at a time (UpgradeState check in validation)
 - ✅ Weapon upgrades add +1 attack damage per level to all combat units (UPGR-01)
 - ✅ Armor upgrades add +1 armor per level to all units (UPGR-02)
-- ✅ Upgrades apply globally via TeamUpgrades resource (UPGR-05)
-- ✅ Building destruction cancels upgrade automatically (UPGR-06)
-- ✅ 249 tests passing (up from 227)
-- Next: 12-03 (Upgrade Handler) — Research action handler, resource deduction, UpgradeState attachment
+- ✅ Marine Stim Pack: +50% attack speed for 10s, costs 10 HP, 30s cooldown (ABIL-01)
+- ✅ Tank Siege Mode: immobile, 2x damage, +4 range, splash damage (ABIL-02)
+- ✅ Scout Cloak: invisible 8s, breaks on attack, 25s cooldown (ABIL-03)
+- ✅ 264 tests passing (up from 233)
+- Ready for Phase 13 (v2.0 completion)
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -215,9 +221,9 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 12-02-PLAN.md
+Stopped at: Completed 12-04-PLAN.md
 Resume file: None
-Next up: Phase 12 Plan 03 (Upgrade Handler)
+Next up: Phase 13 (v2.0 completion work)
 
 ---
 *State initialized: 2026-02-13*
