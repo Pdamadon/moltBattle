@@ -11,7 +11,7 @@ use crate::resources::game_state::{MatchState, WinReason};
 use crate::resources::map::GameMap;
 use crate::server::observation::build_observation;
 use crate::server::protocol::{ServerMessage, UnitAction, UnitInfo};
-use crate::server::validation::{validate_action_batch, validate_build_action, validate_produce_action, validate_cancel_build};
+use crate::server::validation::validate_action_batch;
 use crate::server::websocket::{AppState, MatchAssignment, MatchRequest};
 use crate::simulation::tick::Simulation;
 use crate::types::ids::BuildingId;
@@ -777,9 +777,132 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
         }
 
         UnitAction::Research { building_id, upgrade_type } => {
-            // Research logic will be implemented in a later plan (12-02)
-            // For now, just log it
-            tracing::debug!("Research action for building {}: {}", building_id, upgrade_type);
+            // 1. Do basic validation inline (validate_research_action cannot be called due to borrow checker)
+            //    Full validation logic is in validate_research_action, but we replicate key checks here
+            let building_type = {
+                let mut query = world.query::<(&Building, Option<&crate::components::building::ConstructionState>, Option<&crate::resources::upgrades::UpgradeState>)>();
+                if let Some((building, construction, upgrade_state)) = query.iter(world).find(|(b, _, _)| b.id.0 == *building_id) {
+                    // Check ownership
+                    if building.team.0 != team {
+                        tracing::warn!("Building {} not owned by team {}", building_id, team);
+                        return;
+                    }
+                    // Check not under construction
+                    if construction.is_some() {
+                        tracing::warn!("Building {} still under construction", building_id);
+                        return;
+                    }
+                    // Check not already researching
+                    if upgrade_state.is_some() {
+                        tracing::warn!("Building {} already researching", building_id);
+                        return;
+                    }
+                    building.building_type
+                } else {
+                    tracing::warn!("Building {} not found", building_id);
+                    return;
+                }
+            };
+
+            // 2. Parse and validate UpgradeType
+            let upgrade = match crate::resources::upgrades::UpgradeType::from_str(upgrade_type) {
+                Some(u) => u,
+                None => {
+                    tracing::warn!("Invalid upgrade type: {}", upgrade_type);
+                    return;
+                }
+            };
+
+            // 3. Check upgrade is valid for building type
+            if !upgrade.is_valid_for_building(building_type) {
+                tracing::warn!("Upgrade {:?} not valid for building type {:?}", upgrade, building_type);
+                return;
+            }
+
+            // 4. Check TeamUpgrades.can_research (sequential ordering, not already researched)
+            {
+                let team_upgrades = world.get_resource::<crate::resources::upgrades::TeamUpgrades>().unwrap();
+                if !team_upgrades.can_research(team, upgrade) {
+                    tracing::warn!("Cannot research {:?} - prerequisite not met or already researched", upgrade);
+                    return;
+                }
+            }
+
+            // 5. Get research_time and cost from balance config, and validate resources
+            let (research_time, cost_minerals, cost_gas) = {
+                let balance = world.get_resource::<BalanceConfig>().unwrap();
+                let team_resources = world.get_resource::<TeamResources>().unwrap();
+
+                let (time, minerals, gas) = match upgrade {
+                crate::resources::upgrades::UpgradeType::WeaponLv1 => {
+                    let config = &balance.upgrades.weapon[0];
+                    (config.research_time, config.minerals, config.gas)
+                }
+                crate::resources::upgrades::UpgradeType::WeaponLv2 => {
+                    let config = &balance.upgrades.weapon[1];
+                    (config.research_time, config.minerals, config.gas)
+                }
+                crate::resources::upgrades::UpgradeType::WeaponLv3 => {
+                    let config = &balance.upgrades.weapon[2];
+                    (config.research_time, config.minerals, config.gas)
+                }
+                crate::resources::upgrades::UpgradeType::ArmorLv1 => {
+                    let config = &balance.upgrades.armor[0];
+                    (config.research_time, config.minerals, config.gas)
+                }
+                crate::resources::upgrades::UpgradeType::ArmorLv2 => {
+                    let config = &balance.upgrades.armor[1];
+                    (config.research_time, config.minerals, config.gas)
+                }
+                crate::resources::upgrades::UpgradeType::ArmorLv3 => {
+                    let config = &balance.upgrades.armor[2];
+                    (config.research_time, config.minerals, config.gas)
+                }
+                crate::resources::upgrades::UpgradeType::StimPack => {
+                    let config = balance.upgrades.abilities.get("StimPack").unwrap();
+                    (config.research_time, config.minerals, config.gas)
+                }
+                crate::resources::upgrades::UpgradeType::SiegeMode => {
+                    let config = balance.upgrades.abilities.get("SiegeMode").unwrap();
+                    (config.research_time, config.minerals, config.gas)
+                }
+                crate::resources::upgrades::UpgradeType::Cloak => {
+                    let config = balance.upgrades.abilities.get("Cloak").unwrap();
+                    (config.research_time, config.minerals, config.gas)
+                }
+                };
+
+                // Validate resources
+                if team_resources.get_minerals(team) < minerals as i32 {
+                    tracing::warn!("Insufficient minerals for {:?}", upgrade);
+                    return;
+                }
+                if team_resources.get_gas(team) < gas as i32 {
+                    tracing::warn!("Insufficient gas for {:?}", upgrade);
+                    return;
+                }
+
+                (time, minerals, gas)
+            };
+
+            // 6. Deduct resources
+            {
+                let mut resources = world.get_resource_mut::<TeamResources>().unwrap();
+                resources.spend_minerals(team, cost_minerals);
+                resources.spend_gas(team, cost_gas);
+            }
+
+            // 7. Find building entity and attach UpgradeState component
+            let building_entity = {
+                let mut query = world.query::<(Entity, &Building)>();
+                query.iter(world).find(|(_, b)| b.id.0 == *building_id).map(|(e, _)| e)
+            };
+            if let Some(entity) = building_entity {
+                world.entity_mut(entity).insert(crate::resources::upgrades::UpgradeState {
+                    upgrade_type: upgrade,
+                    ticks_remaining: research_time,
+                });
+            }
         }
 
         UnitAction::UseAbility { unit_id, ability } => {
