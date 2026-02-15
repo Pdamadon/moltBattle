@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 13 of 18 (Map Expansion & Terrain)
-Plan: 3 of 4 complete
-Status: In progress
-Last activity: 2026-02-15 — Completed 13-04-PLAN.md (Map Compatibility & Event Expansion)
+Plan: 4 of 4 complete
+Status: Phase complete ✅
+Last activity: 2026-02-15 — Completed 13-03-PLAN.md (Elevation-Based Combat Bonuses)
 
-Progress: [█████░░░░░] 54% (of v2.0 milestone — 25/46 plans)
+Progress: [█████░░░░░] 57% (of v2.0 milestone — 26/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [█████░░░░░] 54% (of v2.0 milestone — 25/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 25
-- Average duration: 5.5 min
-- Total execution time: 2.28 hours
+- Total plans completed: 26
+- Average duration: 5.9 min
+- Total execution time: 2.58 hours
 
 **By Phase (v2.0):**
 
@@ -46,13 +46,13 @@ Progress: [█████░░░░░] 54% (of v2.0 milestone — 25/46 plan
 | 10    | 4     | 27m    | 6.8m     |
 | 11    | 4     | 25m    | 6.3m     |
 | 12    | 6     | 35m    | 5.8m     |
-| 13    | 3     | 13m    | 4.3m     |
+| 13    | 4     | 58m    | 14.5m    |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 13-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min
-- Trend: Consistently fast execution (2-11min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 in progress (3/4)
+- Plans 08-01 to 13-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min
+- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅
 
 *Will update after each plan completion*
 
@@ -172,6 +172,11 @@ Key architectural decisions from v1.0 that carry forward:
 | 13-02 | Ramp width 2 tiles at y=46..48 | Narrow choke for defensive advantage, connects high ground to low |
 | 13-02 | Center 3-lane layout with rock formations | Obstacles at x=36 and x=60 with gaps create strategic lanes |
 | 13-02 | Town Halls remain walkable | No obstacle marking, workers must deliver minerals to Town Hall position |
+| 13-03 | High ground +1 range, low ground 30% miss | Elevation makes tactical positioning decisive |
+| 13-03 | Miss chance uses rng.gen_range(0..100) via SimRng | Deterministic miss rolls for replay consistency |
+| 13-03 | Miss consumes cooldown | Prevents free attacks, maintains DPS tradeoff for low ground |
+| 13-03 | Firebat cone applies elevation per-target | Each cone target has independent miss roll based on relative elevation |
+| 13-03 | rand_chacha downgraded to 0.3 | Compatible with rand 0.8 Rng trait (0.10 incompatible) |
 
 ### Pending Todos
 
@@ -246,20 +251,28 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ Control points repositioned to map center (32,48), (48,48), (64,48)
 - ✅ VP system: 1000 threshold, 1 VP/tick generation
 - ✅ 271 tests passing, all economy/simulation integration working on 96x96 map
-- Ready for 13-03 (fog-of-war on elevation) and 13-04 (pathfinding optimizations)
+- ✅ 13-03 COMPLETE - Elevation-based combat bonuses
+- ✅ High ground gets +1 range, low ground has 30% miss chance
+- ✅ AttackMissed event for replay consistency
+- ✅ Both single-target and Firebat cone support elevation mechanics
+- ✅ 8 new elevation combat tests, all passing
+- ✅ 279 tests passing (up from 271)
+- ✅ Phase 13 complete - map expansion and terrain fully integrated
 
 **Future concerns:**
-- Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
-- Performance budgeting needed for pathfinding on 96x96 with dynamic obstacles
+- ✅ Map expansion to 96x96 complete (Phase 13)
+- ✅ Elevation-aware pathfinding complete (Phase 13)
+- Elevation combat balance: 30% miss chance may need tuning after playtesting
+- AI needs update to prioritize high ground positioning before engaging
 - Balance DOA risk: rush timing must be playtested before building all features
 - Replay format versioning (v2.0 incompatible with v1.0) must be addressed before Phase 18
 
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 13-04-PLAN.md (Map Compatibility & Event Expansion)
+Stopped at: Completed 13-03-PLAN.md (Elevation-Based Combat Bonuses)
 Resume file: None
-Next up: 13-03 (Fog of War with Elevation) - final plan in Phase 13
+Next up: Phase 14 (or next planned phase) - Phase 13 complete
 
 ---
 *State initialized: 2026-02-13*
