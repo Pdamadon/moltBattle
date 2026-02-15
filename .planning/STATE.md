@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 12 of 18 (Upgrades & Tech)
-Plan: 3 of 4 in phase
+Plan: 2 of 4 in phase
 Status: In progress
-Last activity: 2026-02-15 — Completed 12-03-PLAN.md
+Last activity: 2026-02-15 — Completed 12-02-PLAN.md
 
 Progress: [████░░░░░░] 39% (of v2.0 milestone — 18/46 plans)
 
@@ -33,9 +33,9 @@ Progress: [████░░░░░░] 39% (of v2.0 milestone — 18/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 17
+- Total plans completed: 18
 - Average duration: 5.7 min
-- Total execution time: 1.63 hours
+- Total execution time: 1.73 hours
 
 **By Phase (v2.0):**
 
@@ -45,11 +45,11 @@ Progress: [████░░░░░░] 39% (of v2.0 milestone — 18/46 plan
 | 09    | 4     | 26m    | 6.5m     |
 | 10    | 4     | 27m    | 6.8m     |
 | 11    | 4     | 25m    | 6.3m     |
-| 12    | 2     | 6m     | 3.0m     |
+| 12    | 2     | 11m    | 5.5m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 12-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 2min
+- Plans 08-01 to 12-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min
 - Trend: Consistently fast execution (2-9min), occasional longer plans (13min for integration-heavy tasks)
 - Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 in progress
 
@@ -143,6 +143,11 @@ Key architectural decisions from v1.0 that carry forward:
 | 12-01 | Building-specific upgrades: Armory vs TechLab | Armory for weapon/armor (combat stats), TechLab for abilities (special powers) |
 | 12-01 | Research action is building-targeted (no unit_id) | Follows Produce/CancelBuild pattern, validates differently from unit actions |
 | 12-01 | UpgradeType enum with 9 variants | WeaponLv1-3, ArmorLv1-3, StimPack, SiegeMode, Cloak covers all upgrade types |
+| 12-02 | validate_research_action checks UpgradeState for one-at-a-time | Building with UpgradeState returns UpgradeInProgress error (UPGR-04) |
+| 12-02 | Weapon bonus before Overcharge, armor bonus to effective_armor | Pipeline: base+weapon → buff → type → armor(base+bonus) → reinforce |
+| 12-02 | upgrade_research_system sorts by BuildingId | Ensures deterministic processing order across all buildings |
+| 12-02 | Building destruction cancels upgrade automatically | UpgradeState component removed when entity despawned, no special handling |
+| 12-02 | System schedule split into two add_systems calls | Avoids bevy_ecs tuple size limit (21+ systems) |
 | 12-03 | Ability components inserted at spawn in inactive state | is_active: false, all timers: 0, unlock checked at activation time |
 | 12-03 | Scout has dual abilities | Both DetectorPing (from 11-03) and Cloak components attached at spawn |
 | 12-03 | Transform-style abilities use is_transforming flag | SiegeMode blocks attack/move during 20-tick transformation |
@@ -189,13 +194,17 @@ Key architectural decisions from v1.0 that carry forward:
 **Phase 12 (Upgrades & Tech):**
 - 🔄 IN PROGRESS - 2/4 plans complete
 - ✅ 12-01: TeamUpgrades resource, UpgradeType enum, Research action, balance.ron upgrade data
-- ✅ 12-03: StimPack/SiegeMode/Cloak components attached at spawn (Marine/Tank/Scout)
+- ✅ 12-02: validate_research_action, upgrade_research_system, weapon/armor bonuses in combat_system
 - ✅ Sequential upgrade ordering enforced (can't research Lv2 before Lv1)
 - ✅ Building-specific upgrades: Armory (weapon/armor), TechLab (abilities)
 - ✅ Research action in protocol following building-targeted pattern
-- ✅ Ability components in inactive state at spawn, unlock checked at activation
-- ✅ 233 tests passing (up from 227)
-- Next: 12-02 (Research System) — research handler, resource deduction, building validation
+- ✅ One upgrade per building at a time (UpgradeState check in validation)
+- ✅ Weapon upgrades add +1 attack damage per level to all combat units (UPGR-01)
+- ✅ Armor upgrades add +1 armor per level to all units (UPGR-02)
+- ✅ Upgrades apply globally via TeamUpgrades resource (UPGR-05)
+- ✅ Building destruction cancels upgrade automatically (UPGR-06)
+- ✅ 249 tests passing (up from 227)
+- Next: 12-03 (Upgrade Handler) — Research action handler, resource deduction, UpgradeState attachment
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -206,10 +215,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 12-03-PLAN.md
+Stopped at: Completed 12-02-PLAN.md
 Resume file: None
-Next up: Phase 12 Plan 02 (Research System) or 12-04 (Upgrade Effects)
+Next up: Phase 12 Plan 03 (Upgrade Handler)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Completed 12-03 (Ability Components)*
+*Last updated: 2026-02-15 — Completed 12-02 (Research System)*
