@@ -141,10 +141,13 @@ Plans:
   5. Marine can use Stim Pack (+50% attack speed for 10s, costs 10 HP, 30s cooldown, requires Tech Lab research)
   6. Tank can toggle Siege Mode (immobile, double damage, +range, splash, requires Tech Lab research)
   7. Scout can Cloak (invisible for 8s, breaks on attack, 25s cooldown, requires Tech Lab research)
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] TBD
+- [ ] 12-01-PLAN.md — TeamUpgrades resource, UpgradeType enum, balance.ron upgrade data, Research protocol action
+- [ ] 12-02-PLAN.md — Upgrade research validation, research system, combat integration (weapon/armor bonuses)
+- [ ] 12-03-PLAN.md — StimPack, SiegeMode, Cloak ability components and spawn integration
+- [ ] 12-04-PLAN.md — Ability activation systems, combat/movement integration, UseAbility action, tick schedule
 
 ### Phase 13: Map Expansion & Terrain
 **Goal**: 96x96 map with high ground, expansions, and control points drives strategic map control
@@ -250,7 +253,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 9. Buildings & Construction | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 10. Production & Unit Types | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 11. Combat System | v2.0 | 4/4 | Complete | 2026-02-15 |
-| 12. Upgrades & Tech | v2.0 | 0/TBD | Not started | - |
+| 12. Upgrades & Tech | v2.0 | 0/4 | Planned | - |
 | 13. Map Expansion & Terrain | v2.0 | 0/TBD | Not started | - |
 | 14. Agent API & Win Conditions | v2.0 | 0/TBD | Not started | - |
 | 15. Viewer Update | v2.0 | 0/TBD | Not started | - |
