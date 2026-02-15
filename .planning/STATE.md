@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 
 ## Current Position
 
-Phase: 12 of 18 complete (Upgrades & Tech verified)
-Plan: —
-Status: Phase 12 verified, ready for Phase 13
-Last activity: 2026-02-15 — Phase 12 verified (7/7 must-haves, gap closure complete)
+Phase: 13 of 18 (Map Expansion & Terrain)
+Plan: 1 of 6 complete
+Status: In progress
+Last activity: 2026-02-15 — Completed 13-01-PLAN.md (Elevation & Pathfinding)
 
-Progress: [█████░░░░░] 48% (of v2.0 milestone — 22/46 plans)
+Progress: [█████░░░░░] 50% (of v2.0 milestone — 23/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [█████░░░░░] 48% (of v2.0 milestone — 22/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 22
-- Average duration: 5.8 min
-- Total execution time: 2.13 hours
+- Total plans completed: 23
+- Average duration: 5.6 min
+- Total execution time: 2.15 hours
 
 **By Phase (v2.0):**
 
@@ -46,12 +46,13 @@ Progress: [█████░░░░░] 48% (of v2.0 milestone — 22/46 plan
 | 10    | 4     | 27m    | 6.8m     |
 | 11    | 4     | 25m    | 6.3m     |
 | 12    | 6     | 35m    | 5.8m     |
+| 13    | 1     | 2m     | 2.0m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 12-06: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min
+- Plans 08-01 to 13-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min
 - Trend: Consistently fast execution (2-11min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 in progress (1/6)
 
 *Will update after each plan completion*
 
@@ -161,6 +162,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 12-06 | SiegeMode handler starts transformation, system completes toggle | Handler sets is_transforming=true, transform_ticks_remaining=20; ability_system handles toggle |
 | 12-06 | Cloak handler inserts Cloaked marker immediately | world.entity_mut(unit_entity).insert(Cloaked) on activation |
 | 12-06 | Tank splash damage gated on siege mode active state | Splash only when siege.is_active && !siege.is_transforming (ABIL-02) |
+| 13-01 | Elevation stored as Vec<u8> parallel to walkable grid | Indexed by y*width+x, 0=low ground, 1=high ground, 2+=cliff |
+| 13-01 | Ramp rule in neighbors() | Only return neighbors where abs_diff(current_elev, neighbor_elev) <= 1 |
+| 13-01 | No movement cost penalty for ramps | Cost remains 1 per step, elevation only gates reachability |
+| 13-01 | get_elevation() returns 0 for out-of-bounds | Safe default allows queries without separate bounds checking |
 
 ### Pending Todos
 
@@ -220,6 +225,16 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ 264 tests passing (up from 233)
 - Ready for Phase 13 (v2.0 completion)
 
+**Phase 13 (Map Expansion & Terrain):**
+- ✅ 13-01 COMPLETE - Elevation field and ramp-aware pathfinding
+- ✅ GameMap has elevation: Vec<u8> field initialized to all zeros
+- ✅ get_elevation() and set_elevation() methods with bounds checking
+- ✅ neighbors() enforces ramp rule (elevation diff <= 1)
+- ✅ Cliffs (elevation diff > 1) block movement even if walkable
+- ✅ 7 new elevation tests, all passing
+- ✅ 271 tests passing (up from 264)
+- Foundation ready for map initialization, high ground bonuses, elevation-based vision
+
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
 - Performance budgeting needed for pathfinding on 96x96 with dynamic obstacles
@@ -229,10 +244,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 12-06-PLAN.md
+Stopped at: Completed 13-01-PLAN.md (Elevation & Pathfinding)
 Resume file: None
-Next up: Phase 13 (v2.0 completion work)
+Next up: 13-02 (Map initialization with elevation data)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Completed 12-06 (UseAbility Handler & Siege Splash Gate) - Phase 12 complete ✅*
+*Last updated: 2026-02-15 — Completed 13-01 (Elevation & Pathfinding) - Phase 13 in progress (1/6)*
