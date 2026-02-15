@@ -380,20 +380,24 @@ pub fn combat_system(
             }
         }
 
-        // If attacker is Tank, apply splash damage
+        // If attacker is Tank in siege mode, apply splash damage
         if attacker_unit.unit_type == UnitType::Tank {
-            let splash_damages = apply_splash_damage(
-                target_pos,
-                Pos::from_num(2),
-                final_damage, // Use final damage (including all modifiers) as base
-                attacker_unit.team,
-                target_entity,
-                &all_unit_data,
-            );
+            if let Some(ref siege) = siege_mode {
+                if siege.is_active && !siege.is_transforming {
+                    let splash_damages = apply_splash_damage(
+                        target_pos,
+                        Pos::from_num(2),
+                        final_damage, // Use final damage (including all modifiers) as base
+                        attacker_unit.team,
+                        target_entity,
+                        &all_unit_data,
+                    );
 
-            // Collect splash damage for deferred application
-            for (entity, damage) in splash_damages {
-                deferred_splash.push((entity, damage, attacker_unit.id));
+                    // Collect splash damage for deferred application
+                    for (entity, damage) in splash_damages {
+                        deferred_splash.push((entity, damage, attacker_unit.id));
+                    }
+                }
             }
         }
     }
@@ -808,6 +812,7 @@ mod tests {
 
     #[test]
     fn test_tank_splash_hits_nearby_enemies() {
+        use crate::components::abilities::SiegeMode;
         let mut world = create_test_world();
 
         // Spawn Tank attacker and two enemy targets
@@ -815,10 +820,17 @@ mod tests {
         let target1_id = UnitId::new(1, 0);
         let target2_id = UnitId::new(1, 1);
 
-        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        let tank_entity = spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
         spawn_unit(&mut world.commands(), UnitType::Tank, target1_id, TeamId::new(1), FixedPos::new(12, 10));
         spawn_unit(&mut world.commands(), UnitType::Tank, target2_id, TeamId::new(1), FixedPos::new(13, 10));
         world.flush();
+
+        // Activate Siege Mode for splash damage
+        {
+            let mut siege = world.get_mut::<SiegeMode>(tank_entity).unwrap();
+            siege.is_active = true;
+            siege.is_transforming = false;
+        }
 
         // Get initial health of both targets
         let initial_health1 = {
@@ -901,6 +913,7 @@ mod tests {
 
     #[test]
     fn test_tank_splash_falloff() {
+        use crate::components::abilities::SiegeMode;
         let mut world = create_test_world();
 
         // Spawn Tank and three targets at different distances
@@ -910,12 +923,19 @@ mod tests {
         let target_medium_id = UnitId::new(1, 2); // Medium radius at (13, 10) - dist 1
         let target_outer_id = UnitId::new(1, 3); // Outer radius at (14, 10) - dist 2
 
-        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        let tank_entity = spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
         spawn_unit(&mut world.commands(), UnitType::Marine, target_close_id, TeamId::new(1), FixedPos::new(12, 10));
         spawn_unit(&mut world.commands(), UnitType::Marine, target_inner_id, TeamId::new(1), FixedPos::new(12, 10)); // Same as close for inner test
         spawn_unit(&mut world.commands(), UnitType::Marine, target_medium_id, TeamId::new(1), FixedPos::new(13, 10));
         spawn_unit(&mut world.commands(), UnitType::Marine, target_outer_id, TeamId::new(1), FixedPos::new(14, 10));
         world.flush();
+
+        // Activate Siege Mode for splash damage
+        {
+            let mut siege = world.get_mut::<SiegeMode>(tank_entity).unwrap();
+            siege.is_active = true;
+            siege.is_transforming = false;
+        }
 
         // Get initial healths
         let initial_medium = {
