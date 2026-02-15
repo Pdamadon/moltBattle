@@ -39,7 +39,7 @@ The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full r
 - [x] **Phase 10: Production & Unit Types** - Buildings produce 9 distinct unit types with supply system
 - [x] **Phase 11: Combat System** - Damage types and armor classes create counter-play
 - [x] **Phase 12: Upgrades & Tech** - Research unlocks weapons, armor, and advanced abilities
-- [ ] **Phase 13: Map Expansion & Terrain** - 96x96 map with high ground, expansions, and control points
+- [x] **Phase 13: Map Expansion & Terrain** - 96x96 map with high ground, expansions, and control points
 - [ ] **Phase 14: Agent API & Win Conditions** - Updated API supports RTS commands and win conditions
 - [ ] **Phase 15: Viewer Update** - 3D viewer renders RTS features (buildings, production, terrain)
 - [ ] **Phase 16: Web Portal** - Landing page, leaderboards, match browsing, agent profiles
@@ -167,10 +167,10 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 13-01-PLAN.md — GameMap elevation field and ramp-aware pathfinding
-- [ ] 13-02-PLAN.md — 96x96 map layout with terrain, expansions, VP system update
-- [ ] 13-03-PLAN.md — Combat elevation bonuses (+1 range high ground, 30% miss uphill) (TDD)
-- [ ] 13-04-PLAN.md — AttackMissed event, codebase 64x64 reference audit, test fixes
+- [x] 13-01-PLAN.md — GameMap elevation field and ramp-aware pathfinding
+- [x] 13-02-PLAN.md — 96x96 map layout with terrain, expansions, VP system update
+- [x] 13-03-PLAN.md — Combat elevation bonuses (+1 range high ground, 30% miss uphill) (TDD)
+- [x] 13-04-PLAN.md — AttackMissed event, codebase 64x64 reference audit, test fixes
 
 ### Phase 14: Agent API & Win Conditions
 **Goal**: Updated agent API supports all RTS commands and win conditions
@@ -259,7 +259,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 10. Production & Unit Types | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 11. Combat System | v2.0 | 4/4 | Complete | 2026-02-15 |
 | 12. Upgrades & Tech | v2.0 | 6/6 | Complete | 2026-02-15 |
-| 13. Map Expansion & Terrain | v2.0 | 0/4 | Not started | - |
+| 13. Map Expansion & Terrain | v2.0 | 4/4 | Complete | 2026-02-15 |
 | 14. Agent API & Win Conditions | v2.0 | 0/TBD | Not started | - |
 | 15. Viewer Update | v2.0 | 0/TBD | Not started | - |
 | 16. Web Portal | v2.0 | 0/TBD | Not started | - |
@@ -267,4 +267,4 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
 
 ---
-*Last updated: 2026-02-15 — Phase 12 complete*
+*Last updated: 2026-02-15 — Phase 13 complete*

@@ -87,15 +87,15 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Map
 
-- [ ] **MAP-01**: Map is 96x96 grid (expanded from 64x64)
-- [ ] **MAP-02**: Symmetric layout with Team 0 base on left, Team 1 base on right
-- [ ] **MAP-03**: Each starting base has 6 mineral patches, 1 gas geyser, and a pre-placed Town Hall
-- [ ] **MAP-04**: Natural expansion sites exist with 6 mineral patches and 1 gas geyser (requires building new Town Hall)
-- [ ] **MAP-05**: Third expansion sites exist at off-axis positions (harder to defend)
-- [ ] **MAP-06**: High ground tiles give +1 range and 30% miss chance for attackers from low ground
-- [ ] **MAP-07**: Ramps connect elevation levels (2-tile-wide choke points)
-- [ ] **MAP-08**: 3 control points in map center generate VP (1 VP/tick per CP, 1000 VP to win)
-- [ ] **MAP-09**: Impassable terrain (cliffs, rocks) channels movement and creates choke points
+- [x] **MAP-01**: Map is 96x96 grid (expanded from 64x64)
+- [x] **MAP-02**: Symmetric layout with Team 0 base on left, Team 1 base on right
+- [x] **MAP-03**: Each starting base has 6 mineral patches, 1 gas geyser, and a pre-placed Town Hall
+- [x] **MAP-04**: Natural expansion sites exist with 6 mineral patches and 1 gas geyser (requires building new Town Hall)
+- [x] **MAP-05**: Third expansion sites exist at off-axis positions (harder to defend)
+- [x] **MAP-06**: High ground tiles give +1 range and 30% miss chance for attackers from low ground
+- [x] **MAP-07**: Ramps connect elevation levels (2-tile-wide choke points)
+- [x] **MAP-08**: 3 control points in map center generate VP (1 VP/tick per CP, 1000 VP to win)
+- [x] **MAP-09**: Impassable terrain (cliffs, rocks) channels movement and creates choke points
 
 ### Agent API
 
@@ -260,15 +260,15 @@ Updated during roadmap creation.
 | ABIL-01 | Phase 12 | Pending |
 | ABIL-02 | Phase 12 | Pending |
 | ABIL-03 | Phase 12 | Pending |
-| MAP-01 | Phase 13 | Pending |
-| MAP-02 | Phase 13 | Pending |
-| MAP-03 | Phase 13 | Pending |
-| MAP-04 | Phase 13 | Pending |
-| MAP-05 | Phase 13 | Pending |
-| MAP-06 | Phase 13 | Pending |
-| MAP-07 | Phase 13 | Pending |
-| MAP-08 | Phase 13 | Pending |
-| MAP-09 | Phase 13 | Pending |
+| MAP-01 | Phase 13 | Complete |
+| MAP-02 | Phase 13 | Complete |
+| MAP-03 | Phase 13 | Complete |
+| MAP-04 | Phase 13 | Complete |
+| MAP-05 | Phase 13 | Complete |
+| MAP-06 | Phase 13 | Complete |
+| MAP-07 | Phase 13 | Complete |
+| MAP-08 | Phase 13 | Complete |
+| MAP-09 | Phase 13 | Complete |
 | API-01 | Phase 14 | Pending |
 | API-02 | Phase 14 | Pending |
 | API-03 | Phase 14 | Pending |

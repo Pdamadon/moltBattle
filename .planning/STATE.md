@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-02-14)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 13 - Map Expansion & Terrain (v2.0 RTS Expansion)
+**Current focus:** Phase 14 - Agent API & Win Conditions (v2.0 RTS Expansion)
 
 ## Current Position
 
-Phase: 13 of 18 (Map Expansion & Terrain)
-Plan: 4 of 4 complete
-Status: Phase complete ✅
-Last activity: 2026-02-15 — Completed 13-03-PLAN.md (Elevation-Based Combat Bonuses)
+Phase: 13 of 18 complete (Map Expansion & Terrain verified)
+Plan: —
+Status: Phase 13 verified, ready for Phase 14
+Last activity: 2026-02-15 — Phase 13 verified (24/24 must-haves passed)
 
 Progress: [█████░░░░░] 57% (of v2.0 milestone — 26/46 plans)
 
@@ -270,10 +270,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 13-03-PLAN.md (Elevation-Based Combat Bonuses)
+Stopped at: Phase 13 verified and complete
 Resume file: None
-Next up: Phase 14 (or next planned phase) - Phase 13 complete
+Next up: Phase 14 (Agent API & Win Conditions)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Completed 13-04 (Map Compatibility & Event Expansion) - Phase 13 in progress (3/4)*
+*Last updated: 2026-02-15 — Phase 13 complete (Map Expansion & Terrain verified) ✅*
