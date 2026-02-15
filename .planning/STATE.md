@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 13 of 18 (Map Expansion & Terrain)
-Plan: 1 of 6 complete
+Plan: 2 of 4 complete
 Status: In progress
-Last activity: 2026-02-15 — Completed 13-01-PLAN.md (Elevation & Pathfinding)
+Last activity: 2026-02-15 — Completed 13-02-PLAN.md (Map Initialization & Expansion Sites)
 
-Progress: [█████░░░░░] 50% (of v2.0 milestone — 23/46 plans)
+Progress: [█████░░░░░] 52% (of v2.0 milestone — 24/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [█████░░░░░] 50% (of v2.0 milestone — 23/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 23
-- Average duration: 5.6 min
-- Total execution time: 2.15 hours
+- Total plans completed: 24
+- Average duration: 5.5 min
+- Total execution time: 2.22 hours
 
 **By Phase (v2.0):**
 
@@ -46,13 +46,13 @@ Progress: [█████░░░░░] 50% (of v2.0 milestone — 23/46 plan
 | 10    | 4     | 27m    | 6.8m     |
 | 11    | 4     | 25m    | 6.3m     |
 | 12    | 6     | 35m    | 5.8m     |
-| 13    | 1     | 2m     | 2.0m     |
+| 13    | 2     | 7m     | 3.5m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 13-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min
+- Plans 08-01 to 13-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min
 - Trend: Consistently fast execution (2-11min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 in progress (1/6)
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 in progress (2/4)
 
 *Will update after each plan completion*
 
@@ -166,6 +166,12 @@ Key architectural decisions from v1.0 that carry forward:
 | 13-01 | Ramp rule in neighbors() | Only return neighbors where abs_diff(current_elev, neighbor_elev) <= 1 |
 | 13-01 | No movement cost penalty for ramps | Cost remains 1 per step, elevation only gates reachability |
 | 13-01 | get_elevation() returns 0 for out-of-bounds | Safe default allows queries without separate bounds checking |
+| 13-02 | VP threshold increased to 1000 | Larger map needs longer games for strategic depth |
+| 13-02 | VP generation 1/tick (was 1/10 ticks) | Faster generation maintains capture incentive on larger map |
+| 13-02 | 3-tier expansion system | Main (high ground, pre-built), natural (forward low ground), third (off-axis) |
+| 13-02 | Ramp width 2 tiles at y=46..48 | Narrow choke for defensive advantage, connects high ground to low |
+| 13-02 | Center 3-lane layout with rock formations | Obstacles at x=36 and x=60 with gaps create strategic lanes |
+| 13-02 | Town Halls remain walkable | No obstacle marking, workers must deliver minerals to Town Hall position |
 
 ### Pending Todos
 
@@ -232,8 +238,15 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ neighbors() enforces ramp rule (elevation diff <= 1)
 - ✅ Cliffs (elevation diff > 1) block movement even if walkable
 - ✅ 7 new elevation tests, all passing
-- ✅ 271 tests passing (up from 264)
-- Foundation ready for map initialization, high ground bonuses, elevation-based vision
+- ✅ 13-02 COMPLETE - 96x96 map with terrain and 3-tier expansions
+- ✅ Map expanded from 64x64 to 96x96 (GameMap::new(96, 96) + TeamVisibility)
+- ✅ High ground main bases (elevation 1) with cliff walls and 2-tile ramps
+- ✅ 3 expansion tiers per team: main (6 minerals + 1 gas + Town Hall), natural (6m+1g), third (6m+1g)
+- ✅ Center terrain obstacles creating 3 lanes with strategic gaps
+- ✅ Control points repositioned to map center (32,48), (48,48), (64,48)
+- ✅ VP system: 1000 threshold, 1 VP/tick generation
+- ✅ 271 tests passing, all economy/simulation integration working on 96x96 map
+- Ready for 13-03 (fog-of-war on elevation) and 13-04 (pathfinding optimizations)
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -244,10 +257,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 13-01-PLAN.md (Elevation & Pathfinding)
+Stopped at: Completed 13-02-PLAN.md (Map Initialization & Expansion Sites)
 Resume file: None
-Next up: 13-02 (Map initialization with elevation data)
+Next up: 13-03 (Fog of War with Elevation) or 13-04 (Pathfinding Optimization)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Completed 13-01 (Elevation & Pathfinding) - Phase 13 in progress (1/6)*
+*Last updated: 2026-02-15 — Completed 13-02 (Map Initialization & Expansion Sites) - Phase 13 in progress (2/4)*
