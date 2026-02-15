@@ -8,6 +8,8 @@ pub struct GameMap {
     pub height: usize,
     /// Flat array indexed by y * width + x, true = walkable
     walkable: Vec<bool>,
+    /// Elevation levels: 0 = low ground, 1 = high ground, 2+ = cliff (impassable by movement)
+    elevation: Vec<u8>,
 }
 
 impl GameMap {
@@ -17,6 +19,7 @@ impl GameMap {
             width,
             height,
             walkable: vec![true; width * height],
+            elevation: vec![0; width * height],
         }
     }
 
@@ -44,6 +47,21 @@ impl GameMap {
     pub fn set_walkable(&mut self, x: usize, y: usize) {
         if self.in_bounds(x, y) {
             self.walkable[y * self.width + x] = true;
+        }
+    }
+
+    /// Get elevation level for a cell (0 = low ground, 1+ = elevated)
+    pub fn get_elevation(&self, x: usize, y: usize) -> u8 {
+        if !self.in_bounds(x, y) {
+            return 0;
+        }
+        self.elevation[y * self.width + x]
+    }
+
+    /// Set elevation level for a cell
+    pub fn set_elevation(&mut self, x: usize, y: usize, level: u8) {
+        if self.in_bounds(x, y) {
+            self.elevation[y * self.width + x] = level;
         }
     }
 
