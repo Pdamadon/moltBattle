@@ -1,4 +1,5 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
+use crate::components::abilities::{SniperSetup, ConcussiveShells, Slowed};
 use crate::components::unit::{Alive, AttackState, Health, Unit, UnitType};
 use crate::math::combat::{damage_multiplier, apply_armor_reduction, Dmg, Hp};
 use crate::math::position::{FixedPos, FixedVel, Pos, Vel};
@@ -112,7 +113,8 @@ fn apply_splash_damage(
 
 /// Combat system - handles targeting, damage, and cooldowns
 pub fn combat_system(
-    mut attackers: Query<(Entity, &Unit, &FixedPos, &FixedVel, &mut AttackState, Option<&OverchargeBuff>), With<Alive>>,
+    mut commands: Commands,
+    mut attackers: Query<(Entity, &Unit, &FixedPos, &FixedVel, &mut AttackState, Option<&OverchargeBuff>, Option<&SniperSetup>, Option<&ConcussiveShells>), With<Alive>>,
     mut targets: Query<(Entity, &Unit, &FixedPos, &mut Health, Option<&ReinforceBuff>), With<Alive>>,
     mut events: ResMut<EventLog>,
 ) {
@@ -123,14 +125,24 @@ pub fn combat_system(
 
     // Collect all attackers and sort by UnitId for determinism
     let mut attacker_list: Vec<_> = attackers.iter_mut().collect();
-    attacker_list.sort_by_key(|(_, unit, _, _, _, _)| unit.id);
+    attacker_list.sort_by_key(|(_, unit, _, _, _, _, _, _)| unit.id);
 
     // Deferred splash damage list to avoid borrow checker conflicts
     let mut deferred_splash: Vec<(Entity, Dmg, crate::types::ids::UnitId)> = Vec::new();
     // Deferred cone damage list for Firebat multi-target attacks
     let mut deferred_cone: Vec<(Entity, Dmg, crate::types::ids::UnitId)> = Vec::new();
+    // Deferred slow application list for Marauder attacks
+    let mut deferred_slows: Vec<(Entity, u32, u32)> = Vec::new();
 
-    for (_attacker_entity, attacker_unit, attacker_pos, attacker_vel, mut attack_state, overcharge_buff) in attacker_list {
+    for (_attacker_entity, attacker_unit, attacker_pos, attacker_vel, mut attack_state, overcharge_buff, sniper_setup, concussive_shells) in attacker_list {
+        // Sniper setup gate: Skip if Sniper and not setup
+        if attacker_unit.unit_type == UnitType::Sniper {
+            if let Some(setup) = sniper_setup {
+                if !setup.is_setup {
+                    continue; // Sniper cannot attack until setup
+                }
+            }
+        }
         // Handle cooldown
         if attack_state.cooldown_remaining > 0 {
             attack_state.cooldown_remaining -= 1;
@@ -245,7 +257,17 @@ pub fn combat_system(
 
         // Apply flat armor reduction (minimum 1 damage)
         let target_stats = target_unit.unit_type.stats();
-        let armor_reduced_damage = apply_armor_reduction(type_modified_damage, target_stats.armor_value);
+        let mut armor_reduced_damage = apply_armor_reduction(type_modified_damage, target_stats.armor_value);
+
+        // Sniper headshot bonus: +25 damage if target below 50% HP
+        if attacker_unit.unit_type == UnitType::Sniper {
+            if let Some(setup) = sniper_setup {
+                let half_hp = target_health.max / Hp::from_num(2);
+                if target_health.current < half_hp {
+                    armor_reduced_damage += setup.headshot_bonus;
+                }
+            }
+        }
 
         // Apply Reinforce buff to target's damage reduction
         let final_damage = match target_reinforce_buff {
@@ -272,6 +294,13 @@ pub fn combat_system(
             damage: final_damage.to_num::<i32>(),
             remaining_hp: target_health.current.to_num::<i32>(),
         });
+
+        // Marauder applies slow on hit
+        if attacker_unit.unit_type == UnitType::Marauder {
+            if let Some(shells) = concussive_shells {
+                deferred_slows.push((target_entity, shells.slow_duration, shells.slow_percent));
+            }
+        }
 
         // If attacker is Tank, apply splash damage
         if attacker_unit.unit_type == UnitType::Tank {
@@ -304,6 +333,14 @@ pub fn combat_system(
                 remaining_hp: target_health.current.to_num::<i32>(),
             });
         }
+    }
+
+    // Apply deferred slows from Marauder attacks
+    for (entity, duration, percent) in deferred_slows {
+        commands.entity(entity).insert(Slowed {
+            duration_remaining: duration,
+            speed_reduction_pct: percent,
+        });
     }
 }
 
@@ -1026,6 +1063,210 @@ mod tests {
         let mut query = world.query::<(&Unit, &Health)>();
         let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
         assert!(health.current < initial_health, "Stationary Firebat should attack east by default");
+    }
+
+    #[test]
+    fn test_sniper_cannot_attack_before_setup() {
+        use crate::components::abilities::SniperSetup;
+        let mut world = create_test_world();
+
+        // Spawn Sniper and target
+        let sniper_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        let sniper_entity = spawn_unit(&mut world.commands(), UnitType::Sniper, sniper_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Verify Sniper has SniperSetup component with is_setup=false
+        {
+            let setup = world.get::<SniperSetup>(sniper_entity).unwrap();
+            assert_eq!(setup.is_setup, false, "Sniper should not be setup initially");
+        }
+
+        // Get target initial health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify target took NO damage (Sniper not setup)
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert_eq!(health.current, initial_health, "Target should not take damage from un-setup Sniper");
+    }
+
+    #[test]
+    fn test_sniper_attacks_when_setup() {
+        use crate::components::abilities::SniperSetup;
+        let mut world = create_test_world();
+
+        // Spawn Sniper and target
+        let sniper_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        let sniper_entity = spawn_unit(&mut world.commands(), UnitType::Sniper, sniper_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Set Sniper to setup state
+        {
+            let mut setup = world.get_mut::<SniperSetup>(sniper_entity).unwrap();
+            setup.is_setup = true;
+        }
+
+        // Get target initial health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify target took damage
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert!(health.current < initial_health, "Setup Sniper should deal damage");
+    }
+
+    #[test]
+    fn test_sniper_headshot_bonus() {
+        use crate::components::abilities::SniperSetup;
+        let mut world = create_test_world();
+
+        // Spawn Sniper and target
+        let sniper_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        let sniper_entity = spawn_unit(&mut world.commands(), UnitType::Sniper, sniper_id, TeamId::new(0), FixedPos::new(10, 10));
+        let target_entity = spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Set Sniper to setup state
+        {
+            let mut setup = world.get_mut::<SniperSetup>(sniper_entity).unwrap();
+            setup.is_setup = true;
+        }
+
+        // Set target HP to below 50% (Marine has 50 HP, set to 20)
+        {
+            let mut health = world.get_mut::<Health>(target_entity).unwrap();
+            health.current = Hp::from_num(20);
+        }
+
+        let initial_health = Hp::from_num(20);
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Calculate expected damage: Sniper (Piercing, 50 dmg) vs Marine (Light, armor 0)
+        // Damage: 50 * 1.0 (Piercing vs Light) - 0 (armor) + 25 (headshot) = 50 + 25 = 75
+        let base_damage = UnitType::Sniper.stats().attack_damage;
+        let type_modified = base_damage * Dmg::from_num(1); // 1.0x from damage_multiplier
+        let armor_reduced = apply_armor_reduction(type_modified, 0);
+        let headshot_bonus = Dmg::from_num(25);
+        let expected_damage = armor_reduced + headshot_bonus;
+
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert_eq!(health.current, initial_health - expected_damage, "Sniper should deal headshot bonus damage to target below 50% HP");
+    }
+
+    #[test]
+    fn test_sniper_no_headshot_above_50pct() {
+        use crate::components::abilities::SniperSetup;
+        let mut world = create_test_world();
+
+        // Spawn Sniper and target
+        let sniper_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        let sniper_entity = spawn_unit(&mut world.commands(), UnitType::Sniper, sniper_id, TeamId::new(0), FixedPos::new(10, 10));
+        let target_entity = spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Set Sniper to setup state
+        {
+            let mut setup = world.get_mut::<SniperSetup>(sniper_entity).unwrap();
+            setup.is_setup = true;
+        }
+
+        // Keep target HP above 50% (Marine has 50 HP, leave at max)
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Calculate expected damage: Sniper (Piercing, 50 dmg) vs Marine (Light, armor 0)
+        // Damage: 50 * 1.0 (Piercing vs Light) - 0 (armor) = 50 (no headshot bonus)
+        let base_damage = UnitType::Sniper.stats().attack_damage;
+        let type_modified = base_damage * Dmg::from_num(1); // 1.0x
+        let expected_damage = apply_armor_reduction(type_modified, 0);
+
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert_eq!(health.current, initial_health - expected_damage, "Sniper should NOT deal headshot bonus to target above 50% HP");
+    }
+
+    #[test]
+    fn test_marauder_applies_slow() {
+        use crate::components::abilities::Slowed;
+        let mut world = create_test_world();
+
+        // Spawn Marauder and target
+        let marauder_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Marauder, marauder_id, TeamId::new(0), FixedPos::new(10, 10));
+        let target_entity = spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(11, 10));
+        world.flush();
+
+        // Verify target does not have Slowed component initially
+        assert!(world.get::<Slowed>(target_entity).is_none(), "Target should not be slowed initially");
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+        world.flush();
+
+        // Verify target has Slowed component
+        let slowed = world.get::<Slowed>(target_entity).expect("Target should have Slowed component after Marauder hit");
+        assert_eq!(slowed.duration_remaining, 15, "Slow duration should be 15 ticks");
+        assert_eq!(slowed.speed_reduction_pct, 30, "Slow percent should be 30%");
+    }
+
+    #[test]
+    fn test_marauder_slow_refreshes() {
+        use crate::components::abilities::Slowed;
+        let mut world = create_test_world();
+
+        // Spawn Marauder and target
+        let marauder_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Marauder, marauder_id, TeamId::new(0), FixedPos::new(10, 10));
+        let target_entity = spawn_unit(&mut world.commands(), UnitType::Marine, target_id, TeamId::new(1), FixedPos::new(11, 10));
+        world.flush();
+
+        // Add existing Slowed component with low duration
+        world.entity_mut(target_entity).insert(Slowed {
+            duration_remaining: 3,
+            speed_reduction_pct: 30,
+        });
+
+        // Run combat system (Marauder attacks and refreshes slow)
+        world.run_system_once(combat_system).unwrap();
+        world.flush();
+
+        // Verify slow duration refreshed to 15
+        let slowed = world.get::<Slowed>(target_entity).expect("Target should have Slowed component");
+        assert_eq!(slowed.duration_remaining, 15, "Slow duration should refresh to 15 ticks");
     }
 }
 
