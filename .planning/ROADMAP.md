@@ -164,10 +164,13 @@ Plans:
   6. Ramps connect elevation levels (2-tile-wide choke points)
   7. 3 control points in map center generate VP (1 VP/tick per CP, 1000 VP to win)
   8. Impassable terrain (cliffs, rocks) channels movement and creates choke points
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] TBD
+- [ ] 13-01-PLAN.md — GameMap elevation field and ramp-aware pathfinding
+- [ ] 13-02-PLAN.md — 96x96 map layout with terrain, expansions, VP system update
+- [ ] 13-03-PLAN.md — Combat elevation bonuses (+1 range high ground, 30% miss uphill) (TDD)
+- [ ] 13-04-PLAN.md — AttackMissed event, codebase 64x64 reference audit, test fixes
 
 ### Phase 14: Agent API & Win Conditions
 **Goal**: Updated agent API supports all RTS commands and win conditions
@@ -256,7 +259,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 10. Production & Unit Types | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 11. Combat System | v2.0 | 4/4 | Complete | 2026-02-15 |
 | 12. Upgrades & Tech | v2.0 | 6/6 | Complete | 2026-02-15 |
-| 13. Map Expansion & Terrain | v2.0 | 0/TBD | Not started | - |
+| 13. Map Expansion & Terrain | v2.0 | 0/4 | Not started | - |
 | 14. Agent API & Win Conditions | v2.0 | 0/TBD | Not started | - |
 | 15. Viewer Update | v2.0 | 0/TBD | Not started | - |
 | 16. Web Portal | v2.0 | 0/TBD | Not started | - |
