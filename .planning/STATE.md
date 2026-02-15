@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-14)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 11 - Combat System (v2.0 RTS Expansion)
+**Current focus:** Phase 12 - Upgrades & Tech (v2.0 RTS Expansion)
 
 ## Current Position
 
-Phase: 11 of 18 (Combat System)
-Plan: 4 of 4 complete
-Status: Phase complete ✅
-Last activity: 2026-02-15 — Completed 11-04-PLAN.md
+Phase: 12 of 18 (Upgrades & Tech)
+Plan: Not started
+Status: Ready for planning
+Last activity: 2026-02-15 — Phase 11 verified and complete
 
-Progress: [█████░░░░░] 45% (of v2.0 milestone — 5/11 phases)
+Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phases)
 
 ## Performance Metrics
 
@@ -188,10 +188,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 11-04-PLAN.md (combat abilities integration)
+Stopped at: Phase 11 verified and complete
 Resume file: None
-Next up: Phase 12 (Fog of war expansion with detection mechanics)
+Next up: Phase 12 (Upgrades & Tech) — plan and execute
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Phase 11 COMPLETE (4/4 plans done)*
+*Last updated: 2026-02-15 — Phase 11 VERIFIED and COMPLETE*

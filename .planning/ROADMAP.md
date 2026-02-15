@@ -37,7 +37,7 @@ The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full r
 - [x] **Phase 8: Economy Foundation** - Workers harvest minerals and gas to fund RTS gameplay
 - [x] **Phase 9: Buildings & Construction** - Agents construct buildings to unlock production and tech
 - [x] **Phase 10: Production & Unit Types** - Buildings produce 9 distinct unit types with supply system
-- [ ] **Phase 11: Combat System** - Damage types and armor classes create counter-play
+- [x] **Phase 11: Combat System** - Damage types and armor classes create counter-play
 - [ ] **Phase 12: Upgrades & Tech** - Research unlocks weapons, armor, and advanced abilities
 - [ ] **Phase 13: Map Expansion & Terrain** - 96x96 map with high ground, expansions, and control points
 - [ ] **Phase 14: Agent API & Win Conditions** - Updated API supports RTS commands and win conditions
@@ -121,10 +121,13 @@ Plans:
   6. All damage calculations use fixed-point math (deterministic)
   7. Disruptor can fire Disruption Nova (AoE burst ignoring armor, 15s cooldown)
   8. Sniper requires 1.5s setup time before firing, gains +25 Headshot damage vs targets below 50% HP
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] TBD
+- [x] 11-01-PLAN.md — Damage type/armor class multiplier system with flat armor reduction (TDD)
+- [x] 11-02-PLAN.md — Tank splash damage and Firebat cone attack
+- [x] 11-03-PLAN.md — Unit ability components and systems (DetectorPing, DisruptionNova, ConcussiveShells, SniperSetup)
+- [x] 11-04-PLAN.md — Integration: Sniper/Marauder combat wiring, Slowed movement, tick schedule, events
 
 ### Phase 12: Upgrades & Tech
 **Goal**: Research unlocks weapons, armor, and advanced abilities
@@ -246,7 +249,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 8. Economy Foundation | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 9. Buildings & Construction | v2.0 | 4/4 | Complete | 2026-02-14 |
 | 10. Production & Unit Types | v2.0 | 4/4 | Complete | 2026-02-14 |
-| 11. Combat System | v2.0 | 0/TBD | Not started | - |
+| 11. Combat System | v2.0 | 4/4 | Complete | 2026-02-15 |
 | 12. Upgrades & Tech | v2.0 | 0/TBD | Not started | - |
 | 13. Map Expansion & Terrain | v2.0 | 0/TBD | Not started | - |
 | 14. Agent API & Win Conditions | v2.0 | 0/TBD | Not started | - |
@@ -256,4 +259,4 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
 
 ---
-*Last updated: 2026-02-14 — Phase 10 complete*
+*Last updated: 2026-02-15 — Phase 11 complete*

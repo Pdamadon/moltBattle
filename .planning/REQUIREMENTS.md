@@ -57,14 +57,14 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Combat
 
-- [ ] **CMBT-01**: 3 armor classes exist: Light, Armored, Structure
-- [ ] **CMBT-02**: 5 damage types exist: Normal, Concussive, Explosive, Fire, Piercing
-- [ ] **CMBT-03**: Damage multiplier table determines effectiveness (e.g., Fire vs Light = 150%, Concussive vs Armored = 150%)
-- [ ] **CMBT-04**: Flat armor reduction applies after type multiplier (each armor point reduces damage by 1, minimum 1)
-- [ ] **CMBT-05**: Splash damage affects multiple units in radius (Tank siege mode radius 2, Disruptor nova radius 3)
-- [ ] **CMBT-06**: Firebat cone attack hits all enemies in 90-degree arc at range
-- [ ] **CMBT-07**: Buildings have Structure armor class
-- [ ] **CMBT-08**: All damage calculations use fixed-point math (deterministic)
+- [x] **CMBT-01**: 3 armor classes exist: Light, Armored, Structure
+- [x] **CMBT-02**: 5 damage types exist: Normal, Concussive, Explosive, Fire, Piercing
+- [x] **CMBT-03**: Damage multiplier table determines effectiveness (e.g., Fire vs Light = 150%, Concussive vs Armored = 150%)
+- [x] **CMBT-04**: Flat armor reduction applies after type multiplier (each armor point reduces damage by 1, minimum 1)
+- [x] **CMBT-05**: Splash damage affects multiple units in radius (Tank siege mode radius 2, Disruptor nova radius 3)
+- [x] **CMBT-06**: Firebat cone attack hits all enemies in 90-degree arc at range
+- [x] **CMBT-07**: Buildings have Structure armor class
+- [x] **CMBT-08**: All damage calculations use fixed-point math (deterministic)
 
 ### Upgrades
 
@@ -80,10 +80,10 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 - [ ] **ABIL-01**: Stim Pack (Marine): +50% attack speed for 10s, costs 10 HP, 30s cooldown (requires Tech Lab research)
 - [ ] **ABIL-02**: Siege Mode (Tank): toggle immobile mode with double damage, +range, splash (requires Tech Lab research)
 - [ ] **ABIL-03**: Cloak (Scout): invisible for 8s, breaks on attack, 25s cooldown (requires Tech Lab research)
-- [ ] **ABIL-04**: Detector Ping (Scout): reveals cloaked units in radius 5, 30s cooldown
-- [ ] **ABIL-05**: Disruption Nova (Disruptor): AoE blast at target location, radius 3, 60 damage ignoring armor, 15s cooldown
-- [ ] **ABIL-06**: Concussive Shells (Marauder): attacks slow target movement by 30% for 1.5s (passive, always active)
-- [ ] **ABIL-07**: Sniper setup time: must remain stationary 1.5s before firing; Headshot bonus 25 damage vs <50% HP targets
+- [x] **ABIL-04**: Detector Ping (Scout): reveals cloaked units in radius 5, 30s cooldown
+- [x] **ABIL-05**: Disruption Nova (Disruptor): AoE blast at target location, radius 3, 60 damage ignoring armor, 15s cooldown
+- [x] **ABIL-06**: Concussive Shells (Marauder): attacks slow target movement by 30% for 1.5s (passive, always active)
+- [x] **ABIL-07**: Sniper setup time: must remain stationary 1.5s before firing; Headshot bonus 25 damage vs <50% HP targets
 
 ### Map
 
@@ -239,18 +239,18 @@ Updated during roadmap creation.
 | UNIT-09 | Phase 10 | Complete |
 | UNIT-10 | Phase 10 | Complete |
 | UNIT-11 | Phase 10 | Complete |
-| CMBT-01 | Phase 11 | Pending |
-| CMBT-02 | Phase 11 | Pending |
-| CMBT-03 | Phase 11 | Pending |
-| CMBT-04 | Phase 11 | Pending |
-| CMBT-05 | Phase 11 | Pending |
-| CMBT-06 | Phase 11 | Pending |
-| CMBT-07 | Phase 11 | Pending |
-| CMBT-08 | Phase 11 | Pending |
-| ABIL-04 | Phase 11 | Pending |
-| ABIL-05 | Phase 11 | Pending |
-| ABIL-06 | Phase 11 | Pending |
-| ABIL-07 | Phase 11 | Pending |
+| CMBT-01 | Phase 11 | Complete |
+| CMBT-02 | Phase 11 | Complete |
+| CMBT-03 | Phase 11 | Complete |
+| CMBT-04 | Phase 11 | Complete |
+| CMBT-05 | Phase 11 | Complete |
+| CMBT-06 | Phase 11 | Complete |
+| CMBT-07 | Phase 11 | Complete |
+| CMBT-08 | Phase 11 | Complete |
+| ABIL-04 | Phase 11 | Complete |
+| ABIL-05 | Phase 11 | Complete |
+| ABIL-06 | Phase 11 | Complete |
+| ABIL-07 | Phase 11 | Complete |
 | UPGR-01 | Phase 12 | Pending |
 | UPGR-02 | Phase 12 | Pending |
 | UPGR-03 | Phase 12 | Pending |
