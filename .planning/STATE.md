@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 11 of 18 (Combat System)
-Plan: 3 of 8 complete
+Plan: 3 of 4 complete
 Status: In progress
-Last activity: 2026-02-15 — Completed 11-03-PLAN.md (abilities)
+Last activity: 2026-02-15 — Completed 11-02-PLAN.md
 
 Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phases)
 
@@ -34,8 +34,8 @@ Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phase
 
 **v2.0 Velocity:**
 - Total plans completed: 15
-- Average duration: 5.3 min
-- Total execution time: 1.33 hours
+- Average duration: 5.9 min
+- Total execution time: 1.48 hours
 
 **By Phase (v2.0):**
 
@@ -44,13 +44,13 @@ Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phase
 | 08    | 4     | 16m    | 4.0m     |
 | 09    | 4     | 26m    | 6.5m     |
 | 10    | 4     | 27m    | 6.8m     |
-| 11    | 3     | 11m    | 3.7m     |
+| 11    | 3     | 20m    | 6.7m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 11-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min (11-03)
-- Trend: Consistently fast execution (2-8min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 in progress (3/8 plans)
+- Plans 08-01 to 11-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min
+- Trend: Consistently fast execution (2-9min), occasional longer plans (13min for integration-heavy tasks)
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 in progress (3/4 plans)
 
 *Will update after each plan completion*
 
@@ -127,6 +127,9 @@ Key architectural decisions from v1.0 that carry forward:
 | 11-01 | Armor reduction after type multiplier | Type effectiveness matters before flat reduction (Tank vs Building gets full 1.5x before armor) |
 | 11-01 | Minimum 1 damage clamp | Prevents zero-damage attacks from armor stacking, ensures all attacks have impact |
 | 11-01 | Structure armor on all buildings | Unified armor class for all 8 building types (no per-building variation) |
+| 11-02 | Deferred splash damage application | Collect damage into Vec before applying to avoid mutable borrow conflicts |
+| 11-02 | Cone detection uses dot product with cos²(45°) | Squared comparison avoids sqrt, >= includes 45-degree boundary |
+| 11-02 | Stationary units default to east-facing cone | Ensures deterministic behavior for Firebat standing still |
 | 11-03 | Ability components attached in spawn_unit | Match on unit_type and insert ability components after spawning base components |
 | 11-03 | Single cooldown system for all abilities | One system handles all cooldown decrements, avoids ordering issues |
 | 11-03 | SniperSetup tracks velocity for movement | Checks FixedVel.dx != 0 or FixedVel.dy != 0 to detect movement |
@@ -159,15 +162,15 @@ Key architectural decisions from v1.0 that carry forward:
 - Ready for Phase 11 (Combat balance and tactical gameplay)
 
 **Phase 11 (Combat System):**
-- ⚙️ IN PROGRESS - 3/8 plans complete
+- ⚙️ IN PROGRESS - 3/4 plans complete
 - ✅ 11-01: Damage type/armor class multiplier system with armor reduction
-- ✅ 11-02: Splash damage for Tank attacks (3-tier falloff)
-- ✅ 11-03: Unit ability components (DetectorPing, DisruptionNova, ConcussiveShells, SniperSetup)
+- ✅ 11-02: Splash damage (Tank) and cone attack (Firebat) with 3-tier falloff and facing direction
+- ✅ 11-03: Unit ability components (DetectorPing, DisruptionNova, ConcussiveShells, SniperSetup) and cooldown system
 - ✅ Structure armor class added for buildings
 - ✅ Damage pipeline: base → buff → type → armor → reinforce
-- ✅ Ability cooldown and Sniper setup systems
-- ✅ 206 tests passing (up from 193)
-- Next: 11-04 Ability activation and combat integration
+- ✅ AoE mechanics with deferred damage application
+- ✅ 210 tests passing (up from 193)
+- Next: 11-04 (final combat mechanics per PRD)
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -178,10 +181,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 11-03-PLAN.md (unit abilities)
+Stopped at: Completed 11-02-PLAN.md (AoE attacks)
 Resume file: None
-Next up: Phase 11 Plan 04 (Ability activation and combat integration)
+Next up: Phase 11 Plan 04 (final combat mechanics per PRD)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Phase 11-03 COMPLETE*
+*Last updated: 2026-02-15 — Phase 11-02 COMPLETE (3/4 plans done)*
