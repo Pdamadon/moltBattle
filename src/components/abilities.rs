@@ -47,6 +47,39 @@ pub struct DetectorPingActive {
     pub duration_remaining: u32, // ticks
 }
 
+/// Marine ability: Stim Pack - temporarily boosts attack speed at cost of HP
+/// Requires Tech Lab research to activate
+#[derive(Debug, Clone, Component)]
+pub struct StimPack {
+    pub is_active: bool,
+    pub duration_remaining: u32,    // ticks of effect (100 = 10s at 10Hz)
+    pub cooldown_remaining: u32,    // ticks until next use (300 = 30s)
+    pub hp_cost: u32,               // HP spent on activation (10)
+    pub attack_speed_bonus_pct: u32, // Attack speed increase (50 = 50%)
+}
+
+/// Tank ability: Siege Mode - toggle between mobile and siege modes
+/// Requires Tech Lab research to activate
+#[derive(Debug, Clone, Component)]
+pub struct SiegeMode {
+    pub is_active: bool,              // Currently in siege mode
+    pub is_transforming: bool,        // Mid-transformation (cannot attack or move)
+    pub transform_ticks_remaining: u32, // Ticks remaining in transform (20 = 2s)
+}
+
+/// Scout ability: Cloak - temporarily invisible, breaks on attack
+/// Requires Tech Lab research to activate
+#[derive(Debug, Clone, Component)]
+pub struct Cloak {
+    pub is_active: bool,
+    pub duration_remaining: u32,    // ticks of invisibility (80 = 8s)
+    pub cooldown_remaining: u32,    // ticks until next use (250 = 25s)
+}
+
+/// Marker component: Unit is currently cloaked (invisible to enemies without detection)
+#[derive(Debug, Clone, Component)]
+pub struct Cloaked;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,5 +166,111 @@ mod tests {
         assert_eq!(setup.setup_ticks_elapsed, 0);
         assert_eq!(setup.is_setup, false);
         assert_eq!(setup.headshot_bonus, Dmg::from_num(25));
+    }
+
+    #[test]
+    fn test_stim_pack_defaults() {
+        let stim = StimPack {
+            is_active: false,
+            duration_remaining: 0,
+            cooldown_remaining: 0,
+            hp_cost: 10,
+            attack_speed_bonus_pct: 50,
+        };
+        assert_eq!(stim.is_active, false);
+        assert_eq!(stim.duration_remaining, 0);
+        assert_eq!(stim.cooldown_remaining, 0);
+        assert_eq!(stim.hp_cost, 10);
+        assert_eq!(stim.attack_speed_bonus_pct, 50);
+    }
+
+    #[test]
+    fn test_siege_mode_defaults() {
+        let siege = SiegeMode {
+            is_active: false,
+            is_transforming: false,
+            transform_ticks_remaining: 0,
+        };
+        assert_eq!(siege.is_active, false);
+        assert_eq!(siege.is_transforming, false);
+        assert_eq!(siege.transform_ticks_remaining, 0);
+    }
+
+    #[test]
+    fn test_cloak_defaults() {
+        let cloak = Cloak {
+            is_active: false,
+            duration_remaining: 0,
+            cooldown_remaining: 0,
+        };
+        assert_eq!(cloak.is_active, false);
+        assert_eq!(cloak.duration_remaining, 0);
+        assert_eq!(cloak.cooldown_remaining, 0);
+    }
+
+    #[test]
+    fn test_marine_spawns_with_stim_pack() {
+        let mut world = World::new();
+        let entity = spawn_unit(
+            &mut world.commands(),
+            UnitType::Marine,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(5, 5),
+        );
+        world.flush();
+
+        let stim = world.get::<StimPack>(entity);
+        assert!(stim.is_some(), "Marine should have StimPack component");
+        let stim = stim.unwrap();
+        assert_eq!(stim.is_active, false);
+        assert_eq!(stim.duration_remaining, 0);
+        assert_eq!(stim.cooldown_remaining, 0);
+        assert_eq!(stim.hp_cost, 10);
+        assert_eq!(stim.attack_speed_bonus_pct, 50);
+    }
+
+    #[test]
+    fn test_tank_spawns_with_siege_mode() {
+        let mut world = World::new();
+        let entity = spawn_unit(
+            &mut world.commands(),
+            UnitType::Tank,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(5, 5),
+        );
+        world.flush();
+
+        let siege = world.get::<SiegeMode>(entity);
+        assert!(siege.is_some(), "Tank should have SiegeMode component");
+        let siege = siege.unwrap();
+        assert_eq!(siege.is_active, false);
+        assert_eq!(siege.is_transforming, false);
+        assert_eq!(siege.transform_ticks_remaining, 0);
+    }
+
+    #[test]
+    fn test_scout_spawns_with_cloak() {
+        let mut world = World::new();
+        let entity = spawn_unit(
+            &mut world.commands(),
+            UnitType::Scout,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(5, 5),
+        );
+        world.flush();
+
+        // Scout should have both DetectorPing and Cloak
+        let ping = world.get::<DetectorPing>(entity);
+        assert!(ping.is_some(), "Scout should have DetectorPing component");
+
+        let cloak = world.get::<Cloak>(entity);
+        assert!(cloak.is_some(), "Scout should have Cloak component");
+        let cloak = cloak.unwrap();
+        assert_eq!(cloak.is_active, false);
+        assert_eq!(cloak.duration_remaining, 0);
+        assert_eq!(cloak.cooldown_remaining, 0);
     }
 }

@@ -229,11 +229,32 @@ pub fn spawn_unit(
 
     // Add ability components based on unit type
     match unit_type {
+        UnitType::Marine => {
+            commands.entity(entity).insert(crate::components::abilities::StimPack {
+                is_active: false,
+                duration_remaining: 0,
+                cooldown_remaining: 0,
+                hp_cost: 10,
+                attack_speed_bonus_pct: 50,
+            });
+        },
+        UnitType::Tank => {
+            commands.entity(entity).insert(crate::components::abilities::SiegeMode {
+                is_active: false,
+                is_transforming: false,
+                transform_ticks_remaining: 0,
+            });
+        },
         UnitType::Scout => {
             commands.entity(entity).insert(crate::components::abilities::DetectorPing {
                 cooldown_remaining: 0,
                 ping_radius: 5,
                 ping_duration: 30,
+            });
+            commands.entity(entity).insert(crate::components::abilities::Cloak {
+                is_active: false,
+                duration_remaining: 0,
+                cooldown_remaining: 0,
             });
         },
         UnitType::Disruptor => {
