@@ -906,9 +906,146 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
         }
 
         UnitAction::UseAbility { unit_id, ability } => {
-            // UseAbility logic will be implemented in a later plan (12-04)
-            // For now, just log it
-            tracing::debug!("UseAbility action for unit {:?}: {}", unit_id, ability);
+            // Find the unit entity by unit_id
+            let unit_entity = {
+                let mut query = world.query::<(Entity, &Unit)>();
+                query.iter(world)
+                    .find(|(_, u)| u.id == *unit_id)
+                    .map(|(e, _)| e)
+            };
+            let Some(unit_entity) = unit_entity else {
+                tracing::warn!("UseAbility: unit {:?} not found", unit_id);
+                return;
+            };
+
+            // Get the unit's team to check TeamUpgrades
+            let unit_team = world.get::<Unit>(unit_entity).unwrap().team.0;
+
+            // Match on ability string and handle each case
+            match ability.as_str() {
+                "StimPack" => {
+                    // Check unlock
+                    let unlocked = {
+                        let upgrades = world.get_resource::<crate::resources::upgrades::TeamUpgrades>().unwrap();
+                        upgrades.unlocked_stim_pack[unit_team as usize]
+                    };
+                    if !unlocked {
+                        tracing::warn!("StimPack not researched for team {}", unit_team);
+                        return;
+                    }
+
+                    // Validate state
+                    let (can_activate, hp_cost) = {
+                        let stim = world.get::<crate::components::abilities::StimPack>(unit_entity);
+                        let health = world.get::<Health>(unit_entity);
+                        match (stim, health) {
+                            (Some(s), Some(h)) => {
+                                if s.cooldown_remaining > 0 || s.is_active {
+                                    tracing::warn!("StimPack on cooldown or active");
+                                    return;
+                                }
+                                if h.current <= Hp::from_num(s.hp_cost) {
+                                    tracing::warn!("Not enough HP for StimPack");
+                                    return;
+                                }
+                                (true, s.hp_cost)
+                            }
+                            _ => {
+                                tracing::warn!("Unit missing StimPack or Health");
+                                return;
+                            }
+                        }
+                    };
+
+                    // Apply
+                    if can_activate {
+                        let mut health = world.get_mut::<Health>(unit_entity).unwrap();
+                        health.current -= Hp::from_num(hp_cost);
+                        let mut stim = world.get_mut::<crate::components::abilities::StimPack>(unit_entity).unwrap();
+                        stim.is_active = true;
+                        stim.duration_remaining = 100;
+                    }
+                }
+
+                "SiegeMode" => {
+                    // Check unlock
+                    let unlocked = {
+                        let upgrades = world.get_resource::<crate::resources::upgrades::TeamUpgrades>().unwrap();
+                        upgrades.unlocked_siege_mode[unit_team as usize]
+                    };
+                    if !unlocked {
+                        tracing::warn!("SiegeMode not researched for team {}", unit_team);
+                        return;
+                    }
+
+                    // Validate state
+                    let can_toggle = {
+                        let siege = world.get::<crate::components::abilities::SiegeMode>(unit_entity);
+                        match siege {
+                            Some(s) => {
+                                if s.is_transforming {
+                                    tracing::warn!("SiegeMode already transforming");
+                                    return;
+                                }
+                                true
+                            }
+                            None => {
+                                tracing::warn!("Unit missing SiegeMode");
+                                return;
+                            }
+                        }
+                    };
+
+                    // Apply - start transformation (system handles toggle)
+                    if can_toggle {
+                        let mut siege = world.get_mut::<crate::components::abilities::SiegeMode>(unit_entity).unwrap();
+                        siege.is_transforming = true;
+                        siege.transform_ticks_remaining = 20;
+                    }
+                }
+
+                "Cloak" => {
+                    // Check unlock
+                    let unlocked = {
+                        let upgrades = world.get_resource::<crate::resources::upgrades::TeamUpgrades>().unwrap();
+                        upgrades.unlocked_cloak[unit_team as usize]
+                    };
+                    if !unlocked {
+                        tracing::warn!("Cloak not researched for team {}", unit_team);
+                        return;
+                    }
+
+                    // Validate state
+                    let can_activate = {
+                        let cloak = world.get::<crate::components::abilities::Cloak>(unit_entity);
+                        match cloak {
+                            Some(c) => {
+                                if c.cooldown_remaining > 0 || c.is_active {
+                                    tracing::warn!("Cloak on cooldown or active");
+                                    return;
+                                }
+                                true
+                            }
+                            None => {
+                                tracing::warn!("Unit missing Cloak");
+                                return;
+                            }
+                        }
+                    };
+
+                    // Apply
+                    if can_activate {
+                        let mut cloak = world.get_mut::<crate::components::abilities::Cloak>(unit_entity).unwrap();
+                        cloak.is_active = true;
+                        cloak.duration_remaining = 80;
+                        world.entity_mut(unit_entity).insert(crate::components::abilities::Cloaked);
+                    }
+                }
+
+                _ => {
+                    tracing::warn!("Unknown ability: {}", ability);
+                }
+            }
         }
     }
 }
