@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 11 of 18 (Combat System)
-Plan: Not started
-Status: Ready for planning
-Last activity: 2026-02-14 — Phase 10 verified and complete
+Plan: 1 of 8 complete
+Status: In progress
+Last activity: 2026-02-15 — Completed 11-01-PLAN.md
 
-Progress: [███░░░░░░░] 27% (of v2.0 milestone — 3/11 phases)
+Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phases)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [███░░░░░░░] 27% (of v2.0 milestone — 3/11 phase
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 12
+- Total plans completed: 13
 - Average duration: 5.5 min
-- Total execution time: 1.12 hours
+- Total execution time: 1.24 hours
 
 **By Phase (v2.0):**
 
@@ -44,12 +44,13 @@ Progress: [███░░░░░░░] 27% (of v2.0 milestone — 3/11 phase
 | 08    | 4     | 16m    | 4.0m     |
 | 09    | 4     | 26m    | 6.5m     |
 | 10    | 4     | 27m    | 6.8m     |
+| 11    | 1     | 4m     | 4.0m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 10-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min
+- Plans 08-01 to 11-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min
 - Trend: Consistently fast execution (2-8min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 in progress
 
 *Will update after each plan completion*
 
@@ -122,6 +123,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 10-04 | Rally point can be set anywhere on map | Not restricted to walkable tiles, units pathfind as close as possible |
 | 10-04 | Single-waypoint path for rally points | MovementTarget with [rally_position], units pathfind directly |
 | 10-04 | Rally point only on production buildings | TownHall, Barracks, Armory, TechLab only (checked via can_produce()) |
+| 11-01 | I16F16 literals via from_bits for multipliers | from_num not const, use from_bits(98304) for 1.5, from_bits(32768) for 0.5 |
+| 11-01 | Armor reduction after type multiplier | Type effectiveness matters before flat reduction (Tank vs Building gets full 1.5x before armor) |
+| 11-01 | Minimum 1 damage clamp | Prevents zero-damage attacks from armor stacking, ensures all attacks have impact |
+| 11-01 | Structure armor on all buildings | Unified armor class for all 8 building types (no per-building variation) |
 
 ### Pending Todos
 
@@ -150,6 +155,14 @@ Key architectural decisions from v1.0 that carry forward:
 - ✅ 181 tests passing (up from 176)
 - Ready for Phase 11 (Combat balance and tactical gameplay)
 
+**Phase 11 (Combat System):**
+- ⚙️ IN PROGRESS - 1/8 plans complete
+- ✅ 11-01: Damage type/armor class multiplier system with armor reduction
+- ✅ Structure armor class added for buildings
+- ✅ Damage pipeline: base → buff → type → armor → reinforce
+- ✅ 193 tests passing (up from 181)
+- Next: 11-02 Friendly fire (CMBT-01)
+
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
 - Performance budgeting needed for pathfinding on 96x96 with dynamic obstacles
@@ -158,11 +171,11 @@ Key architectural decisions from v1.0 that carry forward:
 
 ## Session Continuity
 
-Last session: 2026-02-14
-Stopped at: Phase 10 verified and complete
+Last session: 2026-02-15
+Stopped at: Completed 11-01-PLAN.md (damage multiplier system)
 Resume file: None
-Next up: Phase 11 (Combat System) — plan and execute
+Next up: Phase 11 Plan 02 (Friendly fire - CMBT-01)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-14 — Phase 10 VERIFIED and COMPLETE*
+*Last updated: 2026-02-15 — Phase 11-01 COMPLETE*
