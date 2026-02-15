@@ -88,25 +88,39 @@ impl GameMap {
     }
 
     /// Get walkable 4-directional neighbors (up/down/left/right, no diagonals)
+    /// Respects elevation constraints: only allows movement between tiles with elevation difference <= 1
     pub fn neighbors(&self, pos: (usize, usize)) -> Vec<(usize, usize)> {
         let (x, y) = pos;
         let mut result = Vec::with_capacity(4);
+        let current_elev = self.get_elevation(x, y);
 
         // Up
         if y > 0 && self.is_walkable(x, y - 1) {
-            result.push((x, y - 1));
+            let neighbor_elev = self.get_elevation(x, y - 1);
+            if current_elev.abs_diff(neighbor_elev) <= 1 {
+                result.push((x, y - 1));
+            }
         }
         // Down
         if y + 1 < self.height && self.is_walkable(x, y + 1) {
-            result.push((x, y + 1));
+            let neighbor_elev = self.get_elevation(x, y + 1);
+            if current_elev.abs_diff(neighbor_elev) <= 1 {
+                result.push((x, y + 1));
+            }
         }
         // Left
         if x > 0 && self.is_walkable(x - 1, y) {
-            result.push((x - 1, y));
+            let neighbor_elev = self.get_elevation(x - 1, y);
+            if current_elev.abs_diff(neighbor_elev) <= 1 {
+                result.push((x - 1, y));
+            }
         }
         // Right
         if x + 1 < self.width && self.is_walkable(x + 1, y) {
-            result.push((x + 1, y));
+            let neighbor_elev = self.get_elevation(x + 1, y);
+            if current_elev.abs_diff(neighbor_elev) <= 1 {
+                result.push((x + 1, y));
+            }
         }
 
         result
@@ -292,5 +306,136 @@ mod tests {
             let in_building_y = y >= 4 && y <= 6;
             assert!(!(in_building_x && in_building_y), "Path should not cross building at ({}, {})", x, y);
         }
+    }
+
+    #[test]
+    fn test_elevation_default_zero() {
+        let map = GameMap::new(10, 10);
+
+        // All cells should have elevation 0 by default
+        for y in 0..10 {
+            for x in 0..10 {
+                assert_eq!(map.get_elevation(x, y), 0, "Cell ({}, {}) should have elevation 0", x, y);
+            }
+        }
+    }
+
+    #[test]
+    fn test_set_get_elevation() {
+        let mut map = GameMap::new(10, 10);
+
+        // Set and verify elevation
+        map.set_elevation(5, 5, 1);
+        assert_eq!(map.get_elevation(5, 5), 1, "Elevation should be 1 after set");
+
+        // Set different value
+        map.set_elevation(3, 7, 2);
+        assert_eq!(map.get_elevation(3, 7), 2, "Elevation should be 2 after set");
+
+        // Original cell unchanged
+        assert_eq!(map.get_elevation(5, 5), 1, "Original cell should still be 1");
+    }
+
+    #[test]
+    fn test_elevation_out_of_bounds() {
+        let mut map = GameMap::new(10, 10);
+
+        // get_elevation on out-of-bounds returns 0
+        assert_eq!(map.get_elevation(100, 100), 0, "Out of bounds should return 0");
+        assert_eq!(map.get_elevation(10, 5), 0, "Out of bounds should return 0");
+
+        // set_elevation out-of-bounds doesn't panic
+        map.set_elevation(100, 100, 5);  // Should not panic
+        map.set_elevation(10, 5, 3);     // Should not panic
+    }
+
+    #[test]
+    fn test_ramp_allows_movement() {
+        let mut map = GameMap::new(10, 10);
+
+        // Set up a ramp: elevation 0 at (5,5) and elevation 1 at (5,6)
+        map.set_elevation(5, 5, 0);
+        map.set_elevation(5, 6, 1);
+
+        // neighbors() from (5,5) should include (5,6) because abs_diff(0,1) = 1 <= 1
+        let neighbors = map.neighbors((5, 5));
+        assert!(neighbors.contains(&(5, 6)), "Ramp tile should be in neighbors (elevation diff = 1)");
+
+        // Reverse direction should also work
+        let neighbors_up = map.neighbors((5, 6));
+        assert!(neighbors_up.contains(&(5, 5)), "Ramp should allow movement down (elevation diff = 1)");
+    }
+
+    #[test]
+    fn test_cliff_blocks_movement() {
+        let mut map = GameMap::new(10, 10);
+
+        // Set up a cliff: elevation 0 at (5,5) and elevation 2 at (5,6)
+        map.set_elevation(5, 5, 0);
+        map.set_elevation(5, 6, 2);
+
+        // Both tiles are walkable
+        assert!(map.is_walkable(5, 5));
+        assert!(map.is_walkable(5, 6));
+
+        // But neighbors() should exclude the cliff tile because abs_diff(0,2) = 2 > 1
+        let neighbors = map.neighbors((5, 5));
+        assert!(!neighbors.contains(&(5, 6)), "Cliff tile should NOT be in neighbors (elevation diff = 2)");
+
+        // Reverse direction should also be blocked
+        let neighbors_up = map.neighbors((5, 6));
+        assert!(!neighbors_up.contains(&(5, 5)), "Cliff should block movement down (elevation diff = 2)");
+    }
+
+    #[test]
+    fn test_path_through_ramp() {
+        let mut map = GameMap::new(10, 10);
+
+        // Create a vertical ramp path from (5,0) to (5,9)
+        // Low ground (0,0) to (5,4) - elevation 0
+        // Ramp at (5,5) - elevation 1
+        // High ground (5,6) to (5,9) - elevation 1
+        for y in 0..5 {
+            map.set_elevation(5, y, 0);
+        }
+        map.set_elevation(5, 5, 1);
+        for y in 6..10 {
+            map.set_elevation(5, y, 1);
+        }
+
+        // A* should find path from low ground through ramp to high ground
+        let result = map.find_path((5, 0), (5, 9));
+        assert!(result.is_some(), "Path should exist through ramp");
+
+        let (path, _) = result.unwrap();
+        assert_eq!(path[0], (5, 0), "Path should start at low ground");
+        assert_eq!(path[path.len() - 1], (5, 9), "Path should end at high ground");
+
+        // Path should go through the ramp tile (5,5)
+        assert!(path.contains(&(5, 5)), "Path should go through ramp tile");
+    }
+
+    #[test]
+    fn test_path_blocked_by_cliff() {
+        let mut map = GameMap::new(10, 10);
+
+        // Create a cliff barrier at x=5
+        // Left side (x < 5) is elevation 0
+        // Right side (x > 5) is elevation 2 (cliff)
+        for y in 0..10 {
+            for x in 0..5 {
+                map.set_elevation(x, y, 0);
+            }
+            map.set_elevation(5, y, 2);  // Vertical cliff wall
+            for x in 6..10 {
+                map.set_elevation(x, y, 0);
+            }
+        }
+
+        // Try to path from left side to right side
+        let result = map.find_path((2, 5), (8, 5));
+
+        // Path should NOT exist because crossing x=5 requires elevation diff of 2
+        assert!(result.is_none(), "Path should not exist across cliff (elevation diff = 2)");
     }
 }
