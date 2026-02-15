@@ -118,13 +118,13 @@ pub fn start_channeling(
     });
 }
 
-/// Spawn resource nodes at fixed positions
+/// Spawn resource nodes at fixed positions for 96x96 map
 pub fn spawn_resource_nodes(commands: &mut Commands) {
-    // Spawn 4 resource nodes
-    commands.spawn(ResourceNode::new(ObjectiveId::new(10), (12, 16)));
-    commands.spawn(ResourceNode::new(ObjectiveId::new(11), (52, 16)));
-    commands.spawn(ResourceNode::new(ObjectiveId::new(12), (12, 48)));
-    commands.spawn(ResourceNode::new(ObjectiveId::new(13), (52, 48)));
+    // Spawn 4 resource nodes symmetrically
+    commands.spawn(ResourceNode::new(ObjectiveId::new(10), (20, 24)));
+    commands.spawn(ResourceNode::new(ObjectiveId::new(11), (76, 24)));
+    commands.spawn(ResourceNode::new(ObjectiveId::new(12), (20, 72)));
+    commands.spawn(ResourceNode::new(ObjectiveId::new(13), (76, 72)));
 }
 
 #[cfg(test)]

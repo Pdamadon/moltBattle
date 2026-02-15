@@ -95,7 +95,7 @@ pub fn capture_system(
     }
 }
 
-/// VP generation system - owned control points generate VP every 10 ticks
+/// VP generation system - owned control points generate 1 VP per tick
 pub fn vp_generation_system(
     mut control_points: Query<&mut ControlPoint>,
     mut match_state: ResMut<MatchState>,
@@ -106,23 +106,17 @@ pub fn vp_generation_system(
 
     for mut point in control_points.iter_mut() {
         if let Some(owner) = point.owner {
-            point.vp_accumulator += 1;
-
-            // Every 10 ticks, grant 1 VP
-            if point.vp_accumulator >= 10 {
-                match_state.add_vp(owner, 1);
-                point.vp_accumulator = 0;
-            }
+            match_state.add_vp(owner, 1);
         }
     }
 }
 
-/// Spawn control points at fixed positions
+/// Spawn control points at fixed positions for 96x96 map
 pub fn spawn_control_points(commands: &mut Commands) {
-    // Spawn 3 control points: A, B, C
-    commands.spawn(ControlPoint::new(ObjectiveId::new(0), (16, 32)));
-    commands.spawn(ControlPoint::new(ObjectiveId::new(1), (32, 32)));
-    commands.spawn(ControlPoint::new(ObjectiveId::new(2), (48, 32)));
+    // Spawn 3 control points: A, B, C at map center (y=48)
+    commands.spawn(ControlPoint::new(ObjectiveId::new(0), (32, 48)));
+    commands.spawn(ControlPoint::new(ObjectiveId::new(1), (48, 48)));
+    commands.spawn(ControlPoint::new(ObjectiveId::new(2), (64, 48)));
 }
 
 #[cfg(test)]
@@ -201,14 +195,14 @@ mod tests {
         world.spawn(point);
         world.flush();
 
-        // Run VP generation for 10 ticks
+        // Run VP generation for 10 ticks (1 VP per tick)
         for _ in 0..10 {
             world.run_system_once(vp_generation_system);
         }
 
-        // Verify 1 VP was added
+        // Verify 10 VP was added (1 VP per tick)
         let match_state = world.resource::<MatchState>();
-        assert_eq!(match_state.vp[0], 1, "Team 0 should have 1 VP after 10 ticks");
+        assert_eq!(match_state.vp[0], 10, "Team 0 should have 10 VP after 10 ticks");
         assert_eq!(match_state.vp[1], 0, "Team 1 should have 0 VP");
     }
 

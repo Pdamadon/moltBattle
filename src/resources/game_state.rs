@@ -10,7 +10,7 @@ pub enum MatchPhase {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WinReason {
-    VpThreshold, // First to 500 VP
+    VpThreshold, // First to 1000 VP
     TimeLimit,   // 12 minutes elapsed, highest VP wins
     Forfeit,     // One team disconnected/forfeited
 }
@@ -41,7 +41,7 @@ impl MatchState {
         self.phase = MatchPhase::Running;
     }
 
-    /// Adds VP to a team and checks for VP threshold win condition (>= 500)
+    /// Adds VP to a team and checks for VP threshold win condition (>= 1000)
     pub fn add_vp(&mut self, team: u8, amount: u32) {
         if self.phase != MatchPhase::Running {
             return;
@@ -51,7 +51,7 @@ impl MatchState {
         self.vp[team_index] = self.vp[team_index].saturating_add(amount);
 
         // Check VP threshold win condition
-        if self.vp[team_index] >= 500 {
+        if self.vp[team_index] >= 1000 {
             self.end_match(team, WinReason::VpThreshold);
         }
     }
@@ -116,9 +116,9 @@ impl Default for MatchState {
 }
 
 // VP generation rules (documented here, implemented by objectives system later):
-// - Each owned control point generates +1 VP per second = +1 VP every 10 ticks
+// - Each owned control point generates +1 VP per tick
 // - VP accumulates for each team independently
-// - First team to 500 VP wins immediately
+// - First team to 1000 VP wins immediately
 // - At 12 minutes (7200 ticks), time limit triggers, highest VP wins
 
 #[cfg(test)]
@@ -131,20 +131,20 @@ mod tests {
         state.start();
 
         // Add VP incrementally
-        state.add_vp(0, 100);
-        assert!(state.is_running());
-        assert_eq!(state.vp[0], 100);
-
         state.add_vp(0, 200);
         assert!(state.is_running());
-        assert_eq!(state.vp[0], 300);
+        assert_eq!(state.vp[0], 200);
+
+        state.add_vp(0, 400);
+        assert!(state.is_running());
+        assert_eq!(state.vp[0], 600);
 
         // Reach threshold
-        state.add_vp(0, 200);
+        state.add_vp(0, 400);
         assert!(state.is_ended());
         assert_eq!(state.winner, Some(0));
         assert_eq!(state.win_reason, Some(WinReason::VpThreshold));
-        assert_eq!(state.vp[0], 500);
+        assert_eq!(state.vp[0], 1000);
     }
 
     #[test]
@@ -196,8 +196,8 @@ mod tests {
         assert!(state.is_running());
         assert!(!state.is_ended());
 
-        // Add VP to 500
-        state.add_vp(0, 500);
+        // Add VP to 1000
+        state.add_vp(0, 1000);
         assert_eq!(state.phase, MatchPhase::Ended);
         assert!(!state.is_running());
         assert!(state.is_ended());
