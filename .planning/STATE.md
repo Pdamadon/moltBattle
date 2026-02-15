@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 11 of 18 (Combat System)
-Plan: 3 of 4 complete
-Status: In progress
-Last activity: 2026-02-15 — Completed 11-02-PLAN.md
+Plan: 4 of 4 complete
+Status: Phase complete ✅
+Last activity: 2026-02-15 — Completed 11-04-PLAN.md
 
-Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phases)
+Progress: [█████░░░░░] 45% (of v2.0 milestone — 5/11 phases)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phase
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 15
-- Average duration: 5.9 min
-- Total execution time: 1.48 hours
+- Total plans completed: 16
+- Average duration: 5.8 min
+- Total execution time: 1.56 hours
 
 **By Phase (v2.0):**
 
@@ -44,13 +44,13 @@ Progress: [████░░░░░░] 36% (of v2.0 milestone — 4/11 phase
 | 08    | 4     | 16m    | 4.0m     |
 | 09    | 4     | 26m    | 6.5m     |
 | 10    | 4     | 27m    | 6.8m     |
-| 11    | 3     | 20m    | 6.7m     |
+| 11    | 4     | 25m    | 6.3m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 11-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min
+- Plans 08-01 to 11-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min
 - Trend: Consistently fast execution (2-9min), occasional longer plans (13min for integration-heavy tasks)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 in progress (3/4 plans)
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅
 
 *Will update after each plan completion*
 
@@ -133,6 +133,11 @@ Key architectural decisions from v1.0 that carry forward:
 | 11-03 | Ability components attached in spawn_unit | Match on unit_type and insert ability components after spawning base components |
 | 11-03 | Single cooldown system for all abilities | One system handles all cooldown decrements, avoids ordering issues |
 | 11-03 | SniperSetup tracks velocity for movement | Checks FixedVel.dx != 0 or FixedVel.dy != 0 to detect movement |
+| 11-04 | Sniper setup gate checked before attack | Prevents attacks while is_setup is false, simpler than mid-pipeline check |
+| 11-04 | Headshot bonus after armor, before ReinforceBuff | Precision shot concept: affected by defensive buffs but not armor |
+| 11-04 | Slowed component insert() overwrites existing | Automatic duration refresh, no explicit refresh logic needed |
+| 11-04 | Speed reduction via fixed-point percentage | base_speed * (100 - slow_pct) / 100 for deterministic cross-platform behavior |
+| 11-04 | ability_cooldown_system after cooldown_tick_system | Groups all cooldown logic, updates before worker_ai decisions |
 
 ### Pending Todos
 
@@ -162,15 +167,17 @@ Key architectural decisions from v1.0 that carry forward:
 - Ready for Phase 11 (Combat balance and tactical gameplay)
 
 **Phase 11 (Combat System):**
-- ⚙️ IN PROGRESS - 3/4 plans complete
+- ✅ COMPLETE - All requirements met (CMBT-01 through CMBT-08, ABIL-04 through ABIL-07)
 - ✅ 11-01: Damage type/armor class multiplier system with armor reduction
 - ✅ 11-02: Splash damage (Tank) and cone attack (Firebat) with 3-tier falloff and facing direction
 - ✅ 11-03: Unit ability components (DetectorPing, DisruptionNova, ConcussiveShells, SniperSetup) and cooldown system
+- ✅ 11-04: Sniper setup gate, headshot bonus, Marauder slow, movement speed reduction, ability systems in tick schedule
 - ✅ Structure armor class added for buildings
-- ✅ Damage pipeline: base → buff → type → armor → reinforce
+- ✅ Damage pipeline: base → buff → type → armor (+ headshot for Sniper) → reinforce
 - ✅ AoE mechanics with deferred damage application
-- ✅ 210 tests passing (up from 193)
-- Next: 11-04 (final combat mechanics per PRD)
+- ✅ Debuff mechanics with deferred slow application
+- ✅ 218 tests passing (up from 193)
+- Ready for Phase 12 (Fog of war expansion with detection mechanics)
 
 **Future concerns:**
 - Map expansion to 96x96 deferred to Phase 13 (currently 64x64)
@@ -181,10 +188,10 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-15
-Stopped at: Completed 11-02-PLAN.md (AoE attacks)
+Stopped at: Completed 11-04-PLAN.md (combat abilities integration)
 Resume file: None
-Next up: Phase 11 Plan 04 (final combat mechanics per PRD)
+Next up: Phase 12 (Fog of war expansion with detection mechanics)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Phase 11-02 COMPLETE (3/4 plans done)*
+*Last updated: 2026-02-15 — Phase 11 COMPLETE (4/4 plans done)*
