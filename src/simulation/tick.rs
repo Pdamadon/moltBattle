@@ -11,6 +11,7 @@ use crate::systems::combat::{combat_system, death_system};
 use crate::systems::objectives::{capture_system, vp_generation_system};
 use crate::systems::resources::{channeling_system, resource_respawn_system};
 use crate::systems::tactics::{buff_tick_system, cooldown_tick_system};
+use crate::systems::upgrades::upgrade_research_system;
 use crate::systems::worker_ai::worker_ai_system;
 use crate::systems::construction::{construction_system, building_destruction_system, turret_attack_system};
 use crate::systems::production::production_system;
@@ -121,6 +122,7 @@ impl Simulation {
         // to eliminate all scheduling ambiguities
         let mut schedule = Schedule::default();
 
+        // Split into multiple add_systems calls to avoid tuple limit
         schedule.add_systems(
             (
                 fog_system,
@@ -133,6 +135,11 @@ impl Simulation {
                 resource_respawn_system.after(channeling_system),
                 buff_tick_system.after(resource_respawn_system),
                 cooldown_tick_system.after(buff_tick_system),
+            )
+        );
+
+        schedule.add_systems(
+            (
                 // Ability systems (Phase 11)
                 ability_cooldown_system.after(cooldown_tick_system),
                 sniper_setup_system.after(ability_cooldown_system),
@@ -145,8 +152,10 @@ impl Simulation {
                 building_destruction_system.after(construction_system),
                 turret_attack_system.after(building_destruction_system),
                 production_system.after(turret_attack_system),
+                // Upgrade system (Phase 12)
+                upgrade_research_system.after(production_system),
                 // Win check runs last
-                win_check_system.after(production_system),
+                win_check_system.after(upgrade_research_system),
             )
         );
 
@@ -610,6 +619,68 @@ mod tests {
                     slowed.duration_remaining
                 );
             }
+        }
+    }
+
+    #[test]
+    fn test_upgrade_research_end_to_end() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::components::unit::Health;
+        use crate::math::combat::Hp;
+        use crate::math::position::FixedPos;
+        use crate::resources::upgrades::{TeamUpgrades, UpgradeState, UpgradeType};
+        use crate::types::ids::{BuildingId, TeamId};
+
+        // Create Simulation with full match setup
+        let mut sim = Simulation::new_with_setup(42);
+
+        // Spawn a completed Armory with UpgradeState
+        {
+            let world = sim.world_mut();
+            world.spawn((
+                Building {
+                    id: BuildingId::new(100),
+                    building_type: BuildingType::Armory,
+                    team: TeamId::new(0),
+                    position: (30, 30),
+                    footprint: (3, 3),
+                    vision_radius: 5,
+                },
+                UpgradeState {
+                    upgrade_type: UpgradeType::WeaponLv1,
+                    ticks_remaining: 5,
+                },
+                Health {
+                    current: Hp::from_num(1000),
+                    max: Hp::from_num(1000),
+                },
+                FixedPos::new(30, 30),
+            ));
+            world.flush();
+        }
+
+        // Verify initial state
+        {
+            let team_upgrades = sim.world().resource::<TeamUpgrades>();
+            assert_eq!(team_upgrades.weapon_level[0], 0, "Weapon level should start at 0");
+        }
+
+        // Run 5 ticks (should complete upgrade)
+        for _ in 0..5 {
+            sim.tick();
+        }
+
+        // Verify upgrade completed
+        {
+            let team_upgrades = sim.world().resource::<TeamUpgrades>();
+            assert_eq!(team_upgrades.weapon_level[0], 1, "Weapon level should be 1 after completion");
+        }
+
+        // Verify UpgradeState removed
+        {
+            let mut query = sim.world_mut().query::<&UpgradeState>();
+            let upgrade_states: Vec<_> = query.iter(sim.world()).collect();
+            assert_eq!(upgrade_states.len(), 0, "UpgradeState should be removed after completion");
         }
     }
 }

@@ -6,6 +6,7 @@ use crate::math::position::{FixedPos, FixedVel, Pos, Vel};
 use crate::resources::balance::BalanceConfig;
 use crate::resources::economy::TeamResources;
 use crate::resources::events::EventLog;
+use crate::resources::upgrades::TeamUpgrades;
 use crate::simulation::rng::SimRng;
 use crate::systems::tactics::{OverchargeBuff, ReinforceBuff};
 use crate::types::event::GameEvent;
@@ -117,6 +118,7 @@ pub fn combat_system(
     mut attackers: Query<(Entity, &Unit, &FixedPos, &FixedVel, &mut AttackState, Option<&OverchargeBuff>, Option<&SniperSetup>, Option<&ConcussiveShells>), With<Alive>>,
     mut targets: Query<(Entity, &Unit, &FixedPos, &mut Health, Option<&ReinforceBuff>), With<Alive>>,
     mut events: ResMut<EventLog>,
+    team_upgrades: Res<TeamUpgrades>,
 ) {
     // Collect all unit positions for splash calculations (before mutable borrows)
     let all_unit_data: Vec<(Entity, TeamId, FixedPos)> = targets.iter()
@@ -173,10 +175,14 @@ pub fn combat_system(
             // Calculate damage (same for all cone targets)
             let base_damage = attacker_stats.attack_damage;
 
+            // Add weapon upgrade bonus
+            let weapon_bonus = Dmg::from_num(team_upgrades.weapon_level[attacker_unit.team.0 as usize]);
+            let effective_base_damage = base_damage + weapon_bonus;
+
             // Apply Overcharge buff
             let buffed_damage = match overcharge_buff {
-                Some(buff) => (base_damage * Dmg::from_num(buff.damage_multiplier_pct)) / Dmg::from_num(100),
-                None => base_damage,
+                Some(buff) => (effective_base_damage * Dmg::from_num(buff.damage_multiplier_pct)) / Dmg::from_num(100),
+                None => effective_base_damage,
             };
 
             let damage_type = attacker_unit.unit_type.damage_type();
@@ -188,9 +194,11 @@ pub fn combat_system(
                 let multiplier = damage_multiplier(damage_type, armor_class);
                 let type_modified_damage = buffed_damage * multiplier;
 
-                // Apply flat armor reduction
+                // Apply flat armor reduction with upgrade bonus
                 let target_stats = target_unit.unit_type.stats();
-                let armor_reduced_damage = apply_armor_reduction(type_modified_damage, target_stats.armor_value);
+                let armor_bonus = team_upgrades.armor_level[target_unit.team.0 as usize] as i32;
+                let effective_armor = target_stats.armor_value + armor_bonus;
+                let armor_reduced_damage = apply_armor_reduction(type_modified_damage, effective_armor);
 
                 // Apply Reinforce buff
                 let final_damage = match target_reinforce_buff {
@@ -240,13 +248,17 @@ pub fn combat_system(
         // Attack the first (closest) target
         let (target_entity, target_unit, target_pos, mut target_health, target_reinforce_buff, _) = valid_targets.remove(0);
 
-        // Calculate damage with full pipeline: base -> buff -> type multiplier -> armor -> reinforce
+        // Calculate damage with full pipeline: base -> weapon upgrade -> buff -> type multiplier -> armor (+ upgrade) -> reinforce
         let base_damage = attacker_stats.attack_damage;
+
+        // Add weapon upgrade bonus
+        let weapon_bonus = Dmg::from_num(team_upgrades.weapon_level[attacker_unit.team.0 as usize]);
+        let effective_base_damage = base_damage + weapon_bonus;
 
         // Apply Overcharge buff to attacker's damage
         let buffed_damage = match overcharge_buff {
-            Some(buff) => (base_damage * Dmg::from_num(buff.damage_multiplier_pct)) / Dmg::from_num(100),
-            None => base_damage,
+            Some(buff) => (effective_base_damage * Dmg::from_num(buff.damage_multiplier_pct)) / Dmg::from_num(100),
+            None => effective_base_damage,
         };
 
         // Apply damage type vs armor class multiplier
@@ -255,9 +267,11 @@ pub fn combat_system(
         let multiplier = damage_multiplier(damage_type, armor_class);
         let type_modified_damage = buffed_damage * multiplier;
 
-        // Apply flat armor reduction (minimum 1 damage)
+        // Apply flat armor reduction (minimum 1 damage) with upgrade bonus
         let target_stats = target_unit.unit_type.stats();
-        let mut armor_reduced_damage = apply_armor_reduction(type_modified_damage, target_stats.armor_value);
+        let armor_bonus = team_upgrades.armor_level[target_unit.team.0 as usize] as i32;
+        let effective_armor = target_stats.armor_value + armor_bonus;
+        let mut armor_reduced_damage = apply_armor_reduction(type_modified_damage, effective_armor);
 
         // Sniper headshot bonus: +25 damage if target below 50% HP
         if attacker_unit.unit_type == UnitType::Sniper {
@@ -395,6 +409,7 @@ mod tests {
         world.insert_resource(SimRng::new(42));
         world.insert_resource(TeamResources::default());
         world.insert_resource(BalanceConfig::load());
+        world.insert_resource(crate::resources::upgrades::TeamUpgrades::default());
         world
     }
 
@@ -1267,6 +1282,233 @@ mod tests {
         // Verify slow duration refreshed to 15
         let slowed = world.get::<Slowed>(target_entity).expect("Target should have Slowed component");
         assert_eq!(slowed.duration_remaining, 15, "Slow duration should refresh to 15 ticks");
+    }
+
+    #[test]
+    fn test_weapon_upgrade_increases_damage() {
+        let mut world = create_test_world();
+
+        // Set weapon_level[0] = 1
+        {
+            let mut team_upgrades = world.resource_mut::<crate::resources::upgrades::TeamUpgrades>();
+            team_upgrades.weapon_level[0] = 1;
+        }
+
+        // Spawn Tank attacker (team 0) and target (team 1)
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Get initial target health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Tank (Explosive, 25 dmg + 1 weapon upgrade = 26) vs Tank (Armored, armor 1)
+        // Damage: 26 * 1.0 (Explosive vs Armored) - 1 (armor) = 25
+        let base_damage = UnitType::Tank.stats().attack_damage;
+        let weapon_bonus = Dmg::from_num(1);
+        let effective_base = base_damage + weapon_bonus;
+        let type_modified = effective_base * Dmg::from_num(1); // Explosive vs Armored = 1.0x
+        let expected_damage = apply_armor_reduction(type_modified, 1);
+
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert_eq!(health.current, initial_health - expected_damage, "Weapon upgrade should add +1 damage");
+    }
+
+    #[test]
+    fn test_armor_upgrade_reduces_damage() {
+        let mut world = create_test_world();
+
+        // Set armor_level[1] = 2
+        {
+            let mut team_upgrades = world.resource_mut::<crate::resources::upgrades::TeamUpgrades>();
+            team_upgrades.armor_level[1] = 2;
+        }
+
+        // Spawn Tank attacker (team 0) and target (team 1)
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Get initial target health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Tank (Explosive, 25 dmg) vs Tank (Armored, armor 1 + 2 armor upgrade = 3)
+        // Damage: 25 * 1.0 (Explosive vs Armored) - 3 (armor) = 22
+        let base_damage = UnitType::Tank.stats().attack_damage;
+        let type_modified = base_damage * Dmg::from_num(1); // Explosive vs Armored = 1.0x
+        let expected_damage = apply_armor_reduction(type_modified, 1 + 2); // base armor + upgrade
+
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert_eq!(health.current, initial_health - expected_damage, "Armor upgrade should add +2 armor");
+    }
+
+    #[test]
+    fn test_weapon_armor_combined() {
+        let mut world = create_test_world();
+
+        // Set weapon_level[0] = 3 and armor_level[1] = 2
+        {
+            let mut team_upgrades = world.resource_mut::<crate::resources::upgrades::TeamUpgrades>();
+            team_upgrades.weapon_level[0] = 3;
+            team_upgrades.armor_level[1] = 2;
+        }
+
+        // Spawn Tank attacker (team 0) and target (team 1)
+        let attacker_id = UnitId::new(0, 0);
+        let target_id = UnitId::new(1, 0);
+
+        spawn_unit(&mut world.commands(), UnitType::Tank, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, target_id, TeamId::new(1), FixedPos::new(12, 10));
+        world.flush();
+
+        // Get initial target health
+        let initial_health = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Tank (Explosive, 25 dmg + 3 weapon = 28) vs Tank (Armored, armor 1 + 2 armor = 3)
+        // Damage: 28 * 1.0 - 3 = 25
+        let base_damage = UnitType::Tank.stats().attack_damage;
+        let weapon_bonus = Dmg::from_num(3);
+        let effective_base = base_damage + weapon_bonus;
+        let type_modified = effective_base * Dmg::from_num(1); // Explosive vs Armored = 1.0x
+        let expected_damage = apply_armor_reduction(type_modified, 1 + 2);
+
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health) = query.iter(&world).find(|(u, _)| u.id == target_id).unwrap();
+        assert_eq!(health.current, initial_health - expected_damage, "Both upgrades should apply");
+    }
+
+    #[test]
+    fn test_upgrades_apply_to_all_units() {
+        let mut world = create_test_world();
+
+        // Set weapon_level[0] = 1
+        {
+            let mut team_upgrades = world.resource_mut::<crate::resources::upgrades::TeamUpgrades>();
+            team_upgrades.weapon_level[0] = 1;
+        }
+
+        // Spawn Marine and Tank attackers (team 0) and two targets (team 1)
+        let marine_id = UnitId::new(0, 0);
+        let tank_id = UnitId::new(0, 1);
+        let target1_id = UnitId::new(1, 0);
+        let target2_id = UnitId::new(1, 1);
+
+        spawn_unit(&mut world.commands(), UnitType::Marine, marine_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Tank, tank_id, TeamId::new(0), FixedPos::new(10, 12));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target1_id, TeamId::new(1), FixedPos::new(11, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target2_id, TeamId::new(1), FixedPos::new(11, 12));
+        world.flush();
+
+        // Get initial target healths
+        let initial_health1 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target1_id).unwrap().1.current
+        };
+        let initial_health2 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target2_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Both Marine and Tank should benefit from weapon upgrade
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health1) = query.iter(&world).find(|(u, _)| u.id == target1_id).unwrap();
+        let (_, health2) = query.iter(&world).find(|(u, _)| u.id == target2_id).unwrap();
+
+        assert!(health1.current < initial_health1, "Marine attack should benefit from weapon upgrade");
+        assert!(health2.current < initial_health2, "Tank attack should benefit from weapon upgrade");
+    }
+
+    #[test]
+    fn test_firebat_cone_with_upgrades() {
+        let mut world = create_test_world();
+
+        // Set weapon_level[0] = 2 and armor_level[1] = 1
+        {
+            let mut team_upgrades = world.resource_mut::<crate::resources::upgrades::TeamUpgrades>();
+            team_upgrades.weapon_level[0] = 2;
+            team_upgrades.armor_level[1] = 1;
+        }
+
+        // Spawn Firebat facing east with two enemies in cone
+        let attacker_id = UnitId::new(0, 0);
+        let target1_id = UnitId::new(1, 0);
+        let target2_id = UnitId::new(1, 1);
+
+        let firebat_entity = spawn_unit(&mut world.commands(), UnitType::Firebat, attacker_id, TeamId::new(0), FixedPos::new(10, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target1_id, TeamId::new(1), FixedPos::new(12, 10));
+        spawn_unit(&mut world.commands(), UnitType::Marine, target2_id, TeamId::new(1), FixedPos::new(11, 11));
+        world.flush();
+
+        // Set Firebat velocity to east
+        {
+            let mut query = world.query::<&mut FixedVel>();
+            let mut vel = query.get_mut(&mut world, firebat_entity).unwrap();
+            vel.dx = Vel::from_num(1);
+            vel.dy = Vel::from_num(0);
+        }
+
+        // Get initial healths
+        let initial1 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target1_id).unwrap().1.current
+        };
+        let initial2 = {
+            let mut query = world.query::<(&Unit, &Health)>();
+            query.iter(&world).find(|(u, _)| u.id == target2_id).unwrap().1.current
+        };
+
+        // Run combat system
+        world.run_system_once(combat_system).unwrap();
+
+        // Verify both targets took damage with weapon/armor upgrades applied
+        let mut query = world.query::<(&Unit, &Health)>();
+        let (_, health1) = query.iter(&world).find(|(u, _)| u.id == target1_id).unwrap();
+        let (_, health2) = query.iter(&world).find(|(u, _)| u.id == target2_id).unwrap();
+
+        // Verify both took damage from Firebat cone attack
+        assert!(health1.current < initial1, "Firebat cone attack should benefit from weapon upgrade");
+        assert!(health2.current < initial2, "Firebat cone attack should benefit from weapon upgrade");
+
+        // Calculate actual and expected damage
+        let damage1 = initial1 - health1.current;
+        let damage2 = initial2 - health2.current;
+
+        // Both targets should take same damage (same type, cone hits all equally)
+        assert_eq!(damage1, damage2, "Both cone targets should take equal damage");
+
+        // Damage should be greater than base (due to weapon upgrade)
+        // Base: 15 (Firebat Fire damage), with +2 weapon upgrade and -1 armor (Marine base 0 + upgrade 1)
+        let base_no_upgrades = UnitType::Firebat.stats().attack_damage;
+        assert!(damage1 > base_no_upgrades, "Weapon upgrade should increase cone damage");
     }
 }
 
