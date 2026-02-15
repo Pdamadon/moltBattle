@@ -9,3 +9,4 @@ pub mod economy;
 pub mod construction;
 pub mod production;
 pub mod abilities;
+pub mod upgrades;

@@ -132,6 +132,10 @@ pub enum GameEvent {
         team: u8,
         position: (u16, u16),
     },
+    UpgradeComplete {
+        team: u8,
+        upgrade_type: String,
+    },
 
     // LOD2 events (summary)
     MatchStarted {
@@ -178,7 +182,8 @@ impl GameEvent {
             | GameEvent::WorkerReassigned { .. }
             | GameEvent::BuildingComplete { .. }
             | GameEvent::BuildingDestroyed { .. }
-            | GameEvent::UnitProduced { .. } => LodLevel::Lod1,
+            | GameEvent::UnitProduced { .. }
+            | GameEvent::UpgradeComplete { .. } => LodLevel::Lod1,
 
             // LOD2 events
             GameEvent::MatchStarted { .. }

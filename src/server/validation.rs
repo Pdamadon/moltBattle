@@ -38,6 +38,9 @@ pub enum ValidationError {
     BuildingNotOwned { building_id: u16, agent_team: u8 },
     NotUnderConstruction { building_id: u16 },
     InsufficientSupply { used: u32, cap: u32, need: u32 },
+    UpgradeInProgress { building_id: u16 },
+    InvalidUpgradeType { received: String },
+    UpgradeNotAvailable { upgrade: String, reason: String },
 }
 
 impl ValidationError {
@@ -160,6 +163,18 @@ impl ValidationError {
             ValidationError::InsufficientSupply { used, cap, need } => (
                 "insufficient_supply",
                 format!("Need {} supply but only have {}/{} available", need, cap - used, cap),
+            ),
+            ValidationError::UpgradeInProgress { building_id } => (
+                "upgrade_in_progress",
+                format!("Building {} is already researching an upgrade", building_id),
+            ),
+            ValidationError::InvalidUpgradeType { received } => (
+                "invalid_upgrade_type",
+                format!("Unknown upgrade type '{}'", received),
+            ),
+            ValidationError::UpgradeNotAvailable { upgrade, reason } => (
+                "upgrade_not_available",
+                format!("Upgrade '{}' not available: {}", upgrade, reason),
             ),
         };
 
@@ -801,6 +816,146 @@ pub fn validate_set_rally_point(
 
     // NOTE: Do NOT require target to be walkable — rally point can be set anywhere on map
     // (units will pathfind as close as possible)
+
+    Ok(())
+}
+
+/// Validate a Research action
+pub fn validate_research_action(
+    building_id: u16,
+    upgrade_type_str: &str,
+    team: u8,
+    world: &mut World,
+    balance: &BalanceConfig,
+    team_resources: &TeamResources,
+) -> Result<(), ValidationError> {
+    use crate::components::building::ConstructionState;
+    use crate::resources::upgrades::{UpgradeType, UpgradeState, TeamUpgrades};
+
+    // 1. Find building by BuildingId
+    let mut building_query = world.query::<(&Building, Option<&ConstructionState>, Option<&UpgradeState>)>();
+    let building_result = building_query
+        .iter(world)
+        .find(|(b, _, _)| b.id.0 == building_id);
+
+    let (building, construction_state, upgrade_state) = match building_result {
+        Some(result) => result,
+        None => return Err(ValidationError::BuildingNotFound { building_id }),
+    };
+
+    // 2. Check ownership
+    if building.team.0 != team {
+        return Err(ValidationError::BuildingNotOwned {
+            building_id,
+            agent_team: team,
+        });
+    }
+
+    // 3. Check building is completed (no ConstructionState)
+    if construction_state.is_some() {
+        return Err(ValidationError::NotUnderConstruction { building_id });
+    }
+
+    // 4. Check building does NOT already have UpgradeState (one upgrade at a time — UPGR-04)
+    if upgrade_state.is_some() {
+        return Err(ValidationError::UpgradeInProgress { building_id });
+    }
+
+    // 5. Parse UpgradeType from string
+    let upgrade_type = UpgradeType::from_str(upgrade_type_str)
+        .ok_or_else(|| ValidationError::InvalidUpgradeType {
+            received: upgrade_type_str.to_string(),
+        })?;
+
+    // 6. Check UpgradeType is valid for this building type (Armory for weapon/armor, TechLab for abilities)
+    if !upgrade_type.is_valid_for_building(building.building_type) {
+        return Err(ValidationError::UpgradeNotAvailable {
+            upgrade: upgrade_type_str.to_string(),
+            reason: format!(
+                "Building type {:?} cannot research this upgrade",
+                building.building_type
+            ),
+        });
+    }
+
+    // 7. Check TeamUpgrades.can_research (sequential ordering — UPGR-03, not already researched)
+    let team_upgrades = world.resource::<TeamUpgrades>();
+    if !team_upgrades.can_research(team, upgrade_type) {
+        return Err(ValidationError::UpgradeNotAvailable {
+            upgrade: upgrade_type_str.to_string(),
+            reason: "prerequisite not met or already researched".to_string(),
+        });
+    }
+
+    // 8. Get upgrade costs from balance config
+    let (cost_minerals, cost_gas) = match upgrade_type {
+        UpgradeType::WeaponLv1 => {
+            let config = &balance.upgrades.weapon[0];
+            (config.minerals, config.gas)
+        }
+        UpgradeType::WeaponLv2 => {
+            let config = &balance.upgrades.weapon[1];
+            (config.minerals, config.gas)
+        }
+        UpgradeType::WeaponLv3 => {
+            let config = &balance.upgrades.weapon[2];
+            (config.minerals, config.gas)
+        }
+        UpgradeType::ArmorLv1 => {
+            let config = &balance.upgrades.armor[0];
+            (config.minerals, config.gas)
+        }
+        UpgradeType::ArmorLv2 => {
+            let config = &balance.upgrades.armor[1];
+            (config.minerals, config.gas)
+        }
+        UpgradeType::ArmorLv3 => {
+            let config = &balance.upgrades.armor[2];
+            (config.minerals, config.gas)
+        }
+        UpgradeType::StimPack => {
+            let config = balance.upgrades.abilities.get("StimPack").ok_or_else(|| {
+                ValidationError::InvalidUpgradeType {
+                    received: upgrade_type_str.to_string(),
+                }
+            })?;
+            (config.minerals, config.gas)
+        }
+        UpgradeType::SiegeMode => {
+            let config = balance.upgrades.abilities.get("SiegeMode").ok_or_else(|| {
+                ValidationError::InvalidUpgradeType {
+                    received: upgrade_type_str.to_string(),
+                }
+            })?;
+            (config.minerals, config.gas)
+        }
+        UpgradeType::Cloak => {
+            let config = balance.upgrades.abilities.get("Cloak").ok_or_else(|| {
+                ValidationError::InvalidUpgradeType {
+                    received: upgrade_type_str.to_string(),
+                }
+            })?;
+            (config.minerals, config.gas)
+        }
+    };
+
+    // 9. Check team has sufficient minerals and gas
+    let minerals = team_resources.get_minerals(team);
+    let gas = team_resources.get_gas(team);
+
+    if minerals < cost_minerals as i32 {
+        return Err(ValidationError::InsufficientMinerals {
+            have: minerals,
+            need: cost_minerals,
+        });
+    }
+
+    if gas < cost_gas as i32 {
+        return Err(ValidationError::InsufficientGas {
+            have: gas,
+            need: cost_gas,
+        });
+    }
 
     Ok(())
 }
@@ -1616,6 +1771,157 @@ mod tests {
                 assert_eq!(map_height, 64);
             }
             _ => panic!("Expected TargetOutOfBounds error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_research_action_valid() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+        use crate::resources::upgrades::TeamUpgrades;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let mut resources = TeamResources::default();
+        resources.add_minerals(0, 500);
+        resources.add_gas(0, 500);
+
+        // Insert TeamUpgrades resource
+        world.insert_resource(TeamUpgrades::default());
+
+        // Spawn a completed Armory
+        world.spawn(Building {
+            id: crate::types::ids::BuildingId::new(10),
+            building_type: BuildingType::Armory,
+            team: TeamId::new(0),
+            position: (20, 20),
+            footprint: (3, 3),
+            vision_radius: 5,
+        });
+        world.flush();
+
+        // Valid research should succeed
+        let result = super::validate_research_action(10, "WeaponLv1", 0, &mut world, &balance, &resources);
+        assert!(result.is_ok(), "Valid research action should succeed");
+    }
+
+    #[test]
+    fn test_validate_research_already_in_progress() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+        use crate::resources::upgrades::{TeamUpgrades, UpgradeState, UpgradeType};
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let mut resources = TeamResources::default();
+        resources.add_minerals(0, 500);
+        resources.add_gas(0, 500);
+
+        world.insert_resource(TeamUpgrades::default());
+
+        // Spawn a completed Armory with UpgradeState
+        world.spawn((
+            Building {
+                id: crate::types::ids::BuildingId::new(10),
+                building_type: BuildingType::Armory,
+                team: TeamId::new(0),
+                position: (20, 20),
+                footprint: (3, 3),
+                vision_radius: 5,
+            },
+            UpgradeState {
+                upgrade_type: UpgradeType::WeaponLv1,
+                ticks_remaining: 50,
+            },
+        ));
+        world.flush();
+
+        // Try to research another upgrade while one is in progress
+        let result = super::validate_research_action(10, "ArmorLv1", 0, &mut world, &balance, &resources);
+        assert!(result.is_err(), "Should not be able to research when upgrade in progress");
+        match result.unwrap_err() {
+            ValidationError::UpgradeInProgress { building_id } => {
+                assert_eq!(building_id, 10);
+            }
+            _ => panic!("Expected UpgradeInProgress error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_research_wrong_building() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+        use crate::resources::upgrades::TeamUpgrades;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let mut resources = TeamResources::default();
+        resources.add_minerals(0, 500);
+        resources.add_gas(0, 500);
+
+        world.insert_resource(TeamUpgrades::default());
+
+        // Spawn a completed TechLab
+        world.spawn(Building {
+            id: crate::types::ids::BuildingId::new(10),
+            building_type: BuildingType::TechLab,
+            team: TeamId::new(0),
+            position: (20, 20),
+            footprint: (3, 3),
+            vision_radius: 5,
+        });
+        world.flush();
+
+        // Try to research weapon upgrade at TechLab (should be Armory only)
+        let result = super::validate_research_action(10, "WeaponLv1", 0, &mut world, &balance, &resources);
+        assert!(result.is_err(), "Weapon upgrade should fail at TechLab");
+        match result.unwrap_err() {
+            ValidationError::UpgradeNotAvailable { upgrade, reason } => {
+                assert_eq!(upgrade, "WeaponLv1");
+                assert!(reason.contains("cannot research"));
+            }
+            _ => panic!("Expected UpgradeNotAvailable error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_research_sequential_ordering() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::resources::balance::BalanceConfig;
+        use crate::resources::economy::TeamResources;
+        use crate::resources::upgrades::TeamUpgrades;
+
+        let mut world = World::new();
+        let balance = BalanceConfig::load();
+        let mut resources = TeamResources::default();
+        resources.add_minerals(0, 500);
+        resources.add_gas(0, 500);
+
+        world.insert_resource(TeamUpgrades::default());
+
+        // Spawn a completed Armory
+        world.spawn(Building {
+            id: crate::types::ids::BuildingId::new(10),
+            building_type: BuildingType::Armory,
+            team: TeamId::new(0),
+            position: (20, 20),
+            footprint: (3, 3),
+            vision_radius: 5,
+        });
+        world.flush();
+
+        // Try to research WeaponLv2 without Lv1
+        let result = super::validate_research_action(10, "WeaponLv2", 0, &mut world, &balance, &resources);
+        assert!(result.is_err(), "WeaponLv2 should fail without Lv1");
+        match result.unwrap_err() {
+            ValidationError::UpgradeNotAvailable { upgrade, reason } => {
+                assert_eq!(upgrade, "WeaponLv2");
+                assert!(reason.contains("prerequisite"));
+            }
+            _ => panic!("Expected UpgradeNotAvailable error"),
         }
     }
 }
