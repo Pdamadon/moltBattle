@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 
 ## Current Position
 
-Phase: 17 of 18 (Competitive Infrastructure) — IN PROGRESS
-Plan: 2 of 3 complete
-Status: In progress
-Last activity: 2026-02-16 — Completed 17-02-PLAN.md
+Phase: 17 of 18 (Competitive Infrastructure) — COMPLETE
+Plan: 3 of 3 complete
+Status: Phase complete
+Last activity: 2026-02-16 — Completed 17-03-PLAN.md
 
-Progress: [████████░░] 90% (of v2.0 milestone — 46/46+ plans)
+Progress: [█████████░] 94% (of v2.0 milestone — 47/50 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [████████░░] 90% (of v2.0 milestone — 46/46+ pla
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 42
+- Total plans completed: 43
 - Average duration: 4.7 min
-- Total execution time: 3.33 hours
+- Total execution time: 3.42 hours
 
 **By Phase (v2.0):**
 
@@ -50,13 +50,13 @@ Progress: [████████░░] 90% (of v2.0 milestone — 46/46+ pla
 | 14    | 3     | 13m    | 4.3m     |
 | 15    | 6     | 14m    | 2.3m     |
 | 16    | 4     | 9.4m   | 2.4m     |
-| 17    | 2     | 13m    | 6.5m     |
+| 17    | 3     | 18.4m  | 6.1m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 17-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 2min, 2min, 1.5min, 1.6min, 1.5min, 2min, 2.5min, 2.9min, 7min, 6min
-- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 1.5-3min (no logic), backend API plans 2min (simple wiring), database foundation 7min, database integration 6min
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 complete ✅, Phase 15 complete ✅, Phase 16 complete ✅
+- Plans 08-01 to 17-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 2min, 2min, 1.5min, 1.6min, 1.5min, 2min, 2.5min, 2.9min, 7min, 6min, 5.4min
+- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 1.5-3min (no logic), backend API plans 2min (simple wiring), database foundation 7min, database integration 6min, matchmaking 5.4min
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 complete ✅, Phase 15 complete ✅, Phase 16 complete ✅, Phase 17 complete ✅
 
 *Will update after each plan completion*
 
@@ -222,6 +222,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 17-02 | persist_match_result uses transaction | Atomically updates ELO and records match, no race condition |
 | 17-02 | serde rename_all = "camelCase" for REST responses | Automatic field conversion to match TypeScript frontend types |
 | 17-02 | get_matches merges DB + in-memory live matches | Complete listing includes both completed and currently running matches |
+| 17-03 | CHALLENGE_TIMEOUT_SECS = 60 | 1 minute is reasonable for human agents, prevents stale challenges |
+| 17-03 | Rate limit: 3 pending challenges per agent | Prevents spam, reasonable for tournament scenarios |
+| 17-03 | Lifecycle messages for both queue and challenge matches | Unified agent experience for all match types |
+| 17-03 | Cleanup runs every 10 seconds | Balances server load with cleanup latency (acceptable 10s lag) |
 
 ### Pending Todos
 
@@ -316,13 +320,13 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-16
-Stopped at: Completed 17-02-PLAN.md
+Stopped at: Completed 17-03-PLAN.md (Phase 17 complete)
 Resume file: None
-Next up: Phase 17 Plan 03 (Matchmaking Queue)
+Next up: Phase 18 (AI Agents & Tournament Infrastructure)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-16 — Completed 17-02 (Match persistence and REST API integration)*
+*Last updated: 2026-02-16 — Completed 17-03 (Matchmaking queue and direct challenges) - PHASE 17 COMPLETE*
 
 **Phase 14 (Agent API & Win Conditions):**
 - ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
@@ -382,3 +386,30 @@ Next up: Phase 17 Plan 03 (Matchmaking Queue)
 - ✅ Battlefield.tsx renders ProductionIndicators after HealthBars
 - ✅ TypeScript compiles clean, production build succeeds in 2.00s
 - ✅ Phase 15 complete - viewer fully updated for v2.0 (all 6 plans including gap closure)
+
+**Phase 16 (Web Portal):**
+- ✅ 16-01 COMPLETE - TypeScript scaffolding and project structure
+- ✅ 16-02 COMPLETE - REST API routes and mock data handlers
+- ✅ 16-03 COMPLETE - Leaderboard and match list UI components
+- ✅ 16-04 COMPLETE - Match detail view with per-team timeline
+- ✅ Phase 16 complete - web portal frontend ready for live data
+
+**Phase 17 (Competitive Infrastructure):**
+- ✅ 17-01 COMPLETE - Database foundation (SQLite, ELO, migrations)
+- ✅ migrations/001_init.sql with agents/matches tables
+- ✅ src/server/competitive/db.rs (create_pool, run_migrations, ensure_agent_exists)
+- ✅ src/server/competitive/elo.rs (calculate_elo_change)
+- ✅ AppState has db_pool field, tests use in-memory SQLite
+- ✅ 17-02 COMPLETE - Match persistence and REST API integration
+- ✅ src/server/competitive/persistence.rs (persist_match_result, get_leaderboard, get_match_list, get_match_detail, get_agent_profile)
+- ✅ MatchOrchestrator has db_pool field, send_match_end calls persist_match_result
+- ✅ REST routes use State(Arc<AppState>) and serde rename_all = "camelCase"
+- ✅ All 300 tests passing, web portal now shows real match data
+- ✅ 17-03 COMPLETE - Matchmaking queue and direct challenges
+- ✅ Challenge protocol messages (Challenge, ChallengeAccept, ChallengeDecline)
+- ✅ Challenge handlers with rate limiting (max 3 pending per agent)
+- ✅ CHALLENGE_TIMEOUT_SECS=60, background cleanup every 10 seconds
+- ✅ Match lifecycle state machine (Lobby → Countdown → Running → Complete)
+- ✅ Lifecycle messages sent for both queue-paired and challenge-paired matches
+- ✅ All 303 tests passing
+- ✅ Phase 17 complete - competitive infrastructure fully operational
