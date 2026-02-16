@@ -41,7 +41,7 @@ The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full r
 - [x] **Phase 12: Upgrades & Tech** - Research unlocks weapons, armor, and advanced abilities
 - [x] **Phase 13: Map Expansion & Terrain** - 96x96 map with high ground, expansions, and control points
 - [x] **Phase 14: Agent API & Win Conditions** - Updated API supports RTS commands and win conditions
-- [ ] **Phase 15: Viewer Update** - 3D viewer renders RTS features (buildings, production, terrain)
+- [x] **Phase 15: Viewer Update** - 3D viewer renders RTS features (buildings, production, terrain)
 - [ ] **Phase 16: Web Portal** - Landing page, leaderboards, match browsing, agent profiles
 - [ ] **Phase 17: Competitive Infrastructure** - Matchmaking, ELO ranking, match lifecycle
 - [ ] **Phase 18: Developer Experience** - Documentation and starter bot for RTS mechanics
@@ -200,14 +200,15 @@ Plans:
   2. 3D viewer renders new unit types with distinct visual models (9 unit types)
   3. 3D viewer shows resource harvesting activity (workers carrying cargo, mineral/gas indicators)
   4. 3D viewer displays 96x96 map with terrain elevation (high ground, ramps, cliffs)
-**Plans**: 5 plans
+**Plans**: 6 plans
 
 Plans:
-- [ ] 15-01-PLAN.md — Protocol types + game store update for v2.0 data (buildings, economy, terrain)
-- [ ] 15-02-PLAN.md — Terrain component with 96x96 elevation + viewer resize from 64 to 96
-- [ ] 15-03-PLAN.md — Buildings component (8 types, construction progress, health bars)
-- [ ] 15-04-PLAN.md — Unit types update (9 types with distinct geometries)
-- [ ] 15-05-PLAN.md — Resource visualization (mineral patches, gas geysers, harvesting indicators)
+- [x] 15-01-PLAN.md — Protocol types + game store update for v2.0 data (buildings, economy, terrain)
+- [x] 15-02-PLAN.md — Terrain component with 96x96 elevation + viewer resize from 64 to 96
+- [x] 15-03-PLAN.md — Buildings component (8 types, construction progress, health bars)
+- [x] 15-04-PLAN.md — Unit types update (9 types with distinct geometries)
+- [x] 15-05-PLAN.md — Resource visualization (mineral patches, gas geysers, harvesting indicators)
+- [x] 15-06-PLAN.md — Gap closure: Production queue visualization (progress bar + queue label on buildings)
 
 ### Phase 16: Web Portal
 **Goal**: Web portal provides match browsing, leaderboards, and agent profiles
@@ -266,11 +267,11 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 11. Combat System | v2.0 | 4/4 | Complete | 2026-02-15 |
 | 12. Upgrades & Tech | v2.0 | 6/6 | Complete | 2026-02-15 |
 | 13. Map Expansion & Terrain | v2.0 | 4/4 | Complete | 2026-02-15 |
-| 14. Agent API & Win Conditions | v2.0 | 0/3 | Not started | - |
-| 15. Viewer Update | v2.0 | 0/5 | Not started | - |
+| 14. Agent API & Win Conditions | v2.0 | 3/3 | Complete | 2026-02-15 |
+| 15. Viewer Update | v2.0 | 6/6 | Complete | 2026-02-15 |
 | 16. Web Portal | v2.0 | 0/TBD | Not started | - |
 | 17. Competitive Infrastructure | v2.0 | 0/TBD | Not started | - |
 | 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
 
 ---
-*Last updated: 2026-02-15 — Phase 13 complete*
+*Last updated: 2026-02-15 — Phase 15 complete*

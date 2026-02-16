@@ -142,10 +142,10 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Viewer Update
 
-- [ ] **VIEW-07**: 3D viewer renders buildings with construction progress indicators
-- [ ] **VIEW-08**: 3D viewer renders new unit types with distinct visual models
-- [ ] **VIEW-09**: 3D viewer shows resource harvesting activity (workers carrying cargo)
-- [ ] **VIEW-10**: 3D viewer displays 96x96 map with terrain elevation
+- [x] **VIEW-07**: 3D viewer renders buildings with construction progress indicators
+- [x] **VIEW-08**: 3D viewer renders new unit types with distinct visual models
+- [x] **VIEW-09**: 3D viewer shows resource harvesting activity (workers carrying cargo)
+- [x] **VIEW-10**: 3D viewer displays 96x96 map with terrain elevation
 
 ### Balance & Config
 
@@ -283,10 +283,10 @@ Updated during roadmap creation.
 | WIN-02 | Phase 14 | Complete |
 | WIN-03 | Phase 14 | Complete |
 | WIN-04 | Phase 14 | Complete |
-| VIEW-07 | Phase 15 | Pending |
-| VIEW-08 | Phase 15 | Pending |
-| VIEW-09 | Phase 15 | Pending |
-| VIEW-10 | Phase 15 | Pending |
+| VIEW-07 | Phase 15 | Complete |
+| VIEW-08 | Phase 15 | Complete |
+| VIEW-09 | Phase 15 | Complete |
+| VIEW-10 | Phase 15 | Complete |
 | PORTAL-01 | Phase 16 | Pending |
 | PORTAL-02 | Phase 16 | Pending |
 | PORTAL-03 | Phase 16 | Pending |
