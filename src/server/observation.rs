@@ -1,11 +1,13 @@
 use bevy_ecs::prelude::*;
 use crate::components::objective::{ControlPoint, ResourceNode, Channeling};
 use crate::components::unit::{Alive, Health, Unit};
+use crate::components::building::{Building, ConstructionState, ProductionQueue};
 use crate::math::position::FixedPos;
+use crate::math::combat::Hp;
 use crate::resources::events::EventLog;
 use crate::resources::game_state::MatchState;
 use crate::resources::visibility::TeamVisibility;
-use crate::server::protocol::{ControlPointSnapshot, EventSnapshot, ResourceNodeSnapshot, ServerMessage, UnitSnapshot};
+use crate::server::protocol::{ControlPointSnapshot, EventSnapshot, ResourceNodeSnapshot, ServerMessage, UnitSnapshot, BuildingSnapshot, ProductionQueueSnapshot};
 use crate::systems::resources::TeamEnergy;
 use crate::types::event::{GameEvent, LodLevel};
 
@@ -200,8 +202,109 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
         }
     }
 
-    // TODO: Add team-specific resources, buildings, upgrades, production queues
-    // For now, return placeholder values for these fields (Phase 14+)
+    // Read TeamResources for minerals, gas, supply
+    let (minerals, gas, supply_used, supply_cap) = {
+        let team_resources = world.get_resource::<crate::resources::economy::TeamResources>()
+            .expect("TeamResources should exist");
+        if full_view {
+            (0, 0, 0, 0)  // Not team-specific for full view
+        } else {
+            (
+                team_resources.get_minerals(team),
+                team_resources.get_gas(team),
+                team_resources.supply_used[team as usize],
+                team_resources.supply_cap[team as usize],
+            )
+        }
+    };
+
+    // Query buildings with fog filtering
+    let mut buildings = Vec::new();
+    {
+        let mut building_query = world.query::<(&Building, &Health, Option<&ConstructionState>)>();
+        for (building, health, construction) in building_query.iter(world) {
+            let visible = full_view
+                || building.team.0 == team
+                || team_grid.is_visible(building.position.0, building.position.1);
+            if visible {
+                buildings.push(BuildingSnapshot {
+                    building_id: building.id.0,
+                    building_type: building.building_type.balance_key().to_string(),
+                    x: building.position.0 as u16,
+                    y: building.position.1 as u16,
+                    hp: health.current.to_num::<i32>(),
+                    max_hp: health.max.to_num::<i32>(),
+                    team: building.team.0,
+                    is_constructing: construction.is_some(),
+                    construction_progress: construction.map(|c| c.progress as u8).unwrap_or(100),
+                });
+            }
+        }
+    }
+
+    // Read TeamUpgrades for researched upgrades list
+    let upgrades = if full_view {
+        vec![]
+    } else {
+        let team_upgrades = world.get_resource::<crate::resources::upgrades::TeamUpgrades>()
+            .expect("TeamUpgrades should exist");
+        let mut list = Vec::new();
+        if team_upgrades.weapon_level[team as usize] >= 1 { list.push("WeaponLv1".to_string()); }
+        if team_upgrades.weapon_level[team as usize] >= 2 { list.push("WeaponLv2".to_string()); }
+        if team_upgrades.weapon_level[team as usize] >= 3 { list.push("WeaponLv3".to_string()); }
+        if team_upgrades.armor_level[team as usize] >= 1 { list.push("ArmorLv1".to_string()); }
+        if team_upgrades.armor_level[team as usize] >= 2 { list.push("ArmorLv2".to_string()); }
+        if team_upgrades.armor_level[team as usize] >= 3 { list.push("ArmorLv3".to_string()); }
+        if team_upgrades.unlocked_stim_pack[team as usize] { list.push("StimPack".to_string()); }
+        if team_upgrades.unlocked_siege_mode[team as usize] { list.push("SiegeMode".to_string()); }
+        if team_upgrades.unlocked_cloak[team as usize] { list.push("Cloak".to_string()); }
+        list
+    };
+
+    // Query production queues (own buildings only)
+    let production_queues = if full_view {
+        vec![]
+    } else {
+        // Collect production queue data first to avoid borrow conflicts
+        let mut pq_data: Vec<(u16, Vec<String>, Option<u32>)> = Vec::new();
+        {
+            let mut pq_query = world.query::<(&Building, &ProductionQueue)>();
+            for (building, queue) in pq_query.iter(world) {
+                if building.team.0 == team && !queue.queue.is_empty() {
+                    pq_data.push((building.id.0, queue.queue.clone(), queue.current_timer));
+                }
+            }
+        }
+
+        let balance = world.get_resource::<crate::resources::balance::BalanceConfig>().unwrap();
+        let mut queues = Vec::new();
+        for (building_id, queue, current_timer) in pq_data {
+            let current_progress = if let Some(timer) = current_timer {
+                let unit_type_str = &queue[0];
+                let build_time = if unit_type_str == "Worker" {
+                    balance.worker.stats.build_time
+                } else if let Some(config) = balance.units.get(unit_type_str.as_str()) {
+                    config.stats.build_time
+                } else {
+                    50
+                };
+                if build_time > 0 {
+                    ((build_time - timer) * 100 / build_time) as u8
+                } else {
+                    100
+                }
+            } else {
+                0
+            };
+            queues.push(ProductionQueueSnapshot {
+                building_id,
+                queue,
+                current_progress,
+            });
+        }
+        queues
+    };
+
     ServerMessage::Observe {
         tick,
         units,
@@ -210,13 +313,13 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
         vp,
         energy,
         events,
-        minerals: 0,  // TODO: Extract from TeamResources
-        gas: 0,       // TODO: Extract from TeamResources
-        supply_used: 0,  // TODO: Extract from TeamResources
-        supply_cap: 0,   // TODO: Extract from TeamResources
-        buildings: vec![],  // TODO: Query building components
-        upgrades: vec![],   // TODO: Extract from TeamUpgrades
-        production_queues: vec![],  // TODO: Query ProductionQueue components
+        minerals,
+        gas,
+        supply_used,
+        supply_cap,
+        buildings,
+        upgrades,
+        production_queues,
     }
 }
 
@@ -234,6 +337,9 @@ mod tests {
         world.insert_resource(MatchState::new());
         world.insert_resource(EventLog::new());
         world.insert_resource(TeamEnergy::new());
+        world.insert_resource(crate::resources::economy::TeamResources::default());
+        world.insert_resource(crate::resources::upgrades::TeamUpgrades::default());
+        world.insert_resource(crate::resources::balance::BalanceConfig::load());
 
         world
     }
@@ -389,6 +495,137 @@ mod tests {
             assert!(!units[0].alive, "Dead unit should have alive=false");
             // Resource nodes can be empty in this test
             assert!(resource_nodes.is_empty() || !resource_nodes.is_empty());
+        } else {
+            panic!("Expected Observe message");
+        }
+    }
+
+    #[test]
+    fn test_observation_includes_rts_data() {
+        use crate::resources::economy::TeamResources;
+        use crate::resources::upgrades::TeamUpgrades;
+        use crate::resources::balance::BalanceConfig;
+        use crate::types::ids::BuildingId;
+
+        let mut world = setup_test_world();
+
+        // Insert TeamResources with specific values
+        let resources = TeamResources::new(500, 200, 10, 20);
+        world.insert_resource(resources);
+
+        // Insert TeamUpgrades with some researched upgrades
+        let mut upgrades = TeamUpgrades::default();
+        upgrades.weapon_level[0] = 2;  // WeaponLv1 and WeaponLv2 researched
+        upgrades.armor_level[0] = 1;   // ArmorLv1 researched
+        upgrades.unlocked_stim_pack[0] = true;
+        world.insert_resource(upgrades);
+
+        // Insert BalanceConfig
+        world.insert_resource(BalanceConfig::load());
+
+        // Spawn a building for team 0
+        world.spawn((
+            Building {
+                id: BuildingId::new(1),
+                building_type: crate::components::building::BuildingType::Barracks,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (3, 2),
+                vision_radius: 5,
+            },
+            Health {
+                current: Hp::from_num(500),
+                max: Hp::from_num(1000),
+            },
+        ));
+        world.flush();
+
+        // Build observation for team 0
+        let obs = build_observation(&mut world, 0, 0);
+
+        if let ServerMessage::Observe { minerals, gas, supply_used, supply_cap, buildings, upgrades, .. } = obs {
+            assert_eq!(minerals, 500, "Should have correct minerals");
+            assert_eq!(gas, 200, "Should have correct gas");
+            assert_eq!(supply_used, 10, "Should have correct supply_used");
+            assert_eq!(supply_cap, 20, "Should have correct supply_cap");
+
+            assert_eq!(buildings.len(), 1, "Should see 1 building");
+            assert_eq!(buildings[0].building_id, 1);
+            assert_eq!(buildings[0].building_type, "Barracks");
+            assert_eq!(buildings[0].team, 0);
+            assert_eq!(buildings[0].hp, 500);
+            assert_eq!(buildings[0].max_hp, 1000);
+
+            assert!(upgrades.contains(&"WeaponLv1".to_string()), "Should include WeaponLv1");
+            assert!(upgrades.contains(&"WeaponLv2".to_string()), "Should include WeaponLv2");
+            assert!(upgrades.contains(&"ArmorLv1".to_string()), "Should include ArmorLv1");
+            assert!(upgrades.contains(&"StimPack".to_string()), "Should include StimPack");
+            assert_eq!(upgrades.len(), 4, "Should have exactly 4 upgrades");
+        } else {
+            panic!("Expected Observe message");
+        }
+    }
+
+    #[test]
+    fn test_enemy_buildings_fog_filtered() {
+        use crate::resources::economy::TeamResources;
+        use crate::resources::upgrades::TeamUpgrades;
+        use crate::resources::balance::BalanceConfig;
+        use crate::types::ids::BuildingId;
+
+        let mut world = setup_test_world();
+        world.insert_resource(TeamResources::default());
+        world.insert_resource(TeamUpgrades::default());
+        world.insert_resource(BalanceConfig::load());
+
+        // Spawn a building for team 0 at visible position (10, 10)
+        world.spawn((
+            Building {
+                id: BuildingId::new(1),
+                building_type: crate::components::building::BuildingType::Barracks,
+                team: TeamId::new(0),
+                position: (10, 10),
+                footprint: (3, 2),
+                vision_radius: 5,
+            },
+            Health {
+                current: Hp::from_num(1000),
+                max: Hp::from_num(1000),
+            },
+        ));
+
+        // Spawn a building for team 1 at invisible position (50, 50)
+        world.spawn((
+            Building {
+                id: BuildingId::new(2),
+                building_type: crate::components::building::BuildingType::TownHall,
+                team: TeamId::new(1),
+                position: (50, 50),
+                footprint: (3, 3),
+                vision_radius: 8,
+            },
+            Health {
+                current: Hp::from_num(1500),
+                max: Hp::from_num(1500),
+            },
+        ));
+        world.flush();
+
+        // Manually reveal area around team 0's building (vision radius 5)
+        let mut visibility = world.get_resource_mut::<TeamVisibility>().unwrap();
+        visibility.grids[0].reveal_circle(10, 10, 5);
+        drop(visibility);
+
+        // Build observation for team 0
+        let obs = build_observation(&mut world, 0, 0);
+
+        if let ServerMessage::Observe { buildings, .. } = obs {
+            // Should see: 1 own building (always visible)
+            // Should NOT see: enemy building at invisible position
+            assert_eq!(buildings.len(), 1, "Should only see own building, not distant enemy");
+            assert_eq!(buildings[0].building_id, 1, "Should see own building");
+            assert_eq!(buildings[0].team, 0);
+            assert!(!buildings.iter().any(|b| b.building_id == 2), "Should not see enemy building at invisible position");
         } else {
             panic!("Expected Observe message");
         }
