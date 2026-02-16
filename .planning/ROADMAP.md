@@ -220,10 +220,13 @@ Plans:
   3. Live matches page lists ongoing matches with "Watch" links to 3D viewer
   4. Match detail page embeds 3D replay viewer
   5. Agent profile page shows match history, ELO chart, stats
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] TBD
+- [ ] 16-01-PLAN.md — React Router, TanStack Query, API client, shared layout, TypeScript types
+- [ ] 16-02-PLAN.md — Rust REST API stubs with mock data + static file serving
+- [ ] 16-03-PLAN.md — Landing page, leaderboard page, live matches page
+- [ ] 16-04-PLAN.md — Match detail page with embedded viewer + agent profile page with ELO chart
 
 ### Phase 17: Competitive Infrastructure
 **Goal**: Matchmaking and ELO ranking enable competitive play
@@ -269,7 +272,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 13. Map Expansion & Terrain | v2.0 | 4/4 | Complete | 2026-02-15 |
 | 14. Agent API & Win Conditions | v2.0 | 3/3 | Complete | 2026-02-15 |
 | 15. Viewer Update | v2.0 | 6/6 | Complete | 2026-02-15 |
-| 16. Web Portal | v2.0 | 0/TBD | Not started | - |
+| 16. Web Portal | v2.0 | 0/4 | Not started | - |
 | 17. Competitive Infrastructure | v2.0 | 0/TBD | Not started | - |
 | 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
 
