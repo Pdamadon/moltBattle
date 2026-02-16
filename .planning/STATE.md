@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 
 ## Current Position
 
-Phase: 14 of 18 in progress (Agent API & Win Conditions)
-Plan: 14-01 of 3 complete
-Status: In progress
-Last activity: 2026-02-16 — Completed 14-01-PLAN.md (protocol variants and RTS observations)
+Phase: 14 of 18 complete (Agent API & Win Conditions)
+Plan: 14-03 of 3 complete
+Status: Phase complete
+Last activity: 2026-02-16 — Completed 14-03-PLAN.md (agent action handlers)
 
-Progress: [█████░░░░░] 59% (of v2.0 milestone — 27/46 plans)
+Progress: [█████░░░░░] 63% (of v2.0 milestone — 29/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [█████░░░░░] 59% (of v2.0 milestone — 27/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 27
-- Average duration: 5.9 min
-- Total execution time: 2.66 hours
+- Total plans completed: 29
+- Average duration: 5.8 min
+- Total execution time: 2.79 hours
 
 **By Phase (v2.0):**
 
@@ -47,13 +47,13 @@ Progress: [█████░░░░░] 59% (of v2.0 milestone — 27/46 plan
 | 11    | 4     | 25m    | 6.3m     |
 | 12    | 6     | 35m    | 5.8m     |
 | 13    | 4     | 58m    | 14.5m    |
-| 14    | 1     | 4m     | 4.0m     |
+| 14    | 3     | 13m    | 4.3m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 14-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min
+- Plans 08-01 to 14-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min
 - Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 in progress
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 complete ✅
 
 *Will update after each plan completion*
 
@@ -281,20 +281,22 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-16
-Stopped at: Completed 14-02-PLAN.md
+Stopped at: Completed 14-03-PLAN.md
 Resume file: None
-Next up: Phase 14 Plan 03 (Agent action handlers)
+Next up: Phase 15 (Agent SDK)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-16 — Completed 14-02-PLAN.md (Elimination and time limit win conditions) ✅*
+*Last updated: 2026-02-16 — Completed 14-03-PLAN.md (Agent action handlers for Gather, AttackBuilding, Surrender) ✅*
 
 **Phase 14 (Agent API & Win Conditions):**
 - ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
 - ✅ 14-02 COMPLETE - Elimination and time limit win conditions
-- ✅ Elimination detection checks both units AND buildings per team
-- ✅ Resource value tiebreaker (minerals + gas) for VP ties at time limit
-- ✅ Time limit corrected to 20 minutes (12000 ticks)
-- ✅ win_check_system handles all 5 win conditions with priority ordering
-- ✅ 285 tests passing (up from 279)
-- 🔄 14-03 pending - Agent action handlers for Gather, AttackBuilding, Surrender
+- ✅ 14-03 COMPLETE - Agent action handlers for Gather, AttackBuilding, Surrender
+- ✅ Gather action handler sets worker HarvestState to target specific resource
+- ✅ AttackBuilding action handler moves unit toward enemy building via pathfinding
+- ✅ Surrender handling stub in session.rs (full wiring deferred)
+- ✅ Map dimensions read from GameMap resource (not hardcoded 64x64)
+- ✅ validate_gather_action and validate_attack_building_action with 7 new tests
+- ✅ 296 tests passing (up from 285)
+- ✅ Phase 14 complete - agent API pipeline functional
