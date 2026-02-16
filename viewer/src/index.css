@@ -293,3 +293,107 @@ body {
 .leaderboard-table .top-three:hover {
   background: linear-gradient(90deg, rgba(255, 215, 0, 0.15) 0%, rgba(45, 55, 72, 1) 100%);
 }
+
+/* Agent profile page styles */
+.agent-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 3rem;
+}
+
+.chart-container {
+  background: #2d3748;
+  border: 1px solid #4a5568;
+  border-radius: 0.5rem;
+  padding: 2rem;
+  margin-bottom: 3rem;
+}
+
+.chart-container h2 {
+  margin-bottom: 1.5rem;
+  font-size: 1.5rem;
+  color: #e2e8f0;
+}
+
+.history-section {
+  margin-bottom: 3rem;
+}
+
+.history-section h2 {
+  margin-bottom: 1.5rem;
+  font-size: 1.5rem;
+  color: #e2e8f0;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #2d3748;
+  border: 1px solid #4a5568;
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.history-table th,
+.history-table td {
+  padding: 1rem;
+  text-align: left;
+  border-bottom: 1px solid #4a5568;
+}
+
+.history-table th {
+  background: #374151;
+  color: #a0aec0;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+.history-table tbody tr:hover {
+  background: #374151;
+}
+
+.history-table td a {
+  color: #63b3ed;
+  text-decoration: none;
+}
+
+.history-table td a:hover {
+  text-decoration: underline;
+}
+
+.result-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.result-win {
+  background: #48bb78;
+  color: #1a202c;
+}
+
+.result-loss {
+  background: #f56565;
+  color: #1a202c;
+}
+
+.result-draw {
+  background: #718096;
+  color: #1a202c;
+}
+
+.elo-positive {
+  color: #48bb78;
+  font-weight: 600;
+}
+
+.elo-negative {
+  color: #f56565;
+  font-weight: 600;
+}
