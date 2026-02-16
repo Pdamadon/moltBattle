@@ -3,6 +3,7 @@ import { useGameStore } from '../store/gameStore';
 import { interpolationBuffer } from '../systems/Interpolator';
 import { useFrame } from '@react-three/fiber';
 import { useState } from 'react';
+import { getBuildingCenter } from './Buildings';
 
 interface InterpolatedUnit {
   key: string;
@@ -10,10 +11,12 @@ interface InterpolatedUnit {
   y: number;
   hp: number;
   max_hp: number;
+  heightOffset: number;
 }
 
 export default function HealthBars() {
   const units = useGameStore((s) => s.units);
+  const buildings = useGameStore((s) => s.buildings);
   const [interpolatedUnits, setInterpolatedUnits] = useState<InterpolatedUnit[]>([]);
 
   // Update positions every frame
@@ -21,6 +24,7 @@ export default function HealthBars() {
     const interpolatedPositions = interpolationBuffer.getInterpolatedPositions();
     const updated: InterpolatedUnit[] = [];
 
+    // Process units
     Object.values(units).forEach((unit) => {
       if (!unit.alive) return; // Don't render health bars for dead units
 
@@ -34,8 +38,24 @@ export default function HealthBars() {
           y: pos.y,
           hp: unit.hp,
           max_hp: unit.max_hp,
+          heightOffset: 1.5, // Default height for units
         });
       }
+    });
+
+    // Process buildings
+    Object.values(buildings).forEach((building) => {
+      const [centerX, centerY, centerZ] = getBuildingCenter(building);
+      const key = `building_${building.building_id}`;
+
+      updated.push({
+        key,
+        x: centerX,
+        y: centerZ, // Z is the Y coordinate in game space
+        hp: building.hp,
+        max_hp: building.max_hp,
+        heightOffset: centerY + 1.0, // Building center height + offset
+      });
     });
 
     setInterpolatedUnits(updated);
@@ -59,7 +79,7 @@ export default function HealthBars() {
         return (
           <Html
             key={unit.key}
-            position={[unit.x, 1.5, unit.y]}
+            position={[unit.x, unit.heightOffset, unit.y]}
             center
             distanceFactor={15}
             sprite
