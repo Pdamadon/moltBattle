@@ -2,10 +2,12 @@ use axum::{routing::get, Router};
 use clap::{Parser, Subcommand};
 use moltbots_sim::cli::runner::run_local_match;
 use moltbots_sim::server::orchestrator::run_orchestrator_loop_with_delay;
+use moltbots_sim::server::routes::{agents, leaderboard, matches};
 use moltbots_sim::server::spectator::spectator_ws_handler;
 use moltbots_sim::server::websocket::{ws_handler, AppState, MatchRequest};
 use std::{collections::HashMap, net::SocketAddr, sync::Arc, time::Duration};
 use tokio::sync::{mpsc, Mutex};
+use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Parser, Debug)]
@@ -106,8 +108,19 @@ async fn run_server(port: u16, action_timeout_ms: u64, forfeit_threshold: u32, r
 
     // Build router with WebSocket routes
     let app = Router::new()
+        // REST API routes (JSON)
+        .route("/api/matches", get(matches::get_matches))
+        .route("/api/matches/{id}", get(matches::get_match_by_id))
+        .route("/api/leaderboard", get(leaderboard::get_leaderboard))
+        .route("/api/agents/{id}", get(agents::get_agent_profile))
+        // WebSocket routes (existing)
         .route("/ws", get(ws_handler))
         .route("/spectate", get(spectator_ws_handler))
+        // Static file serving with SPA fallback
+        .fallback_service(
+            ServeDir::new("viewer/dist")
+                .not_found_service(ServeFile::new("viewer/dist/index.html")),
+        )
         .with_state(app_state);
 
     // Bind to address
