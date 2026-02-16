@@ -39,6 +39,10 @@ pub enum ValidationError {
     UpgradeInProgress { building_id: u16 },
     InvalidUpgradeType { received: String },
     UpgradeNotAvailable { upgrade: String, reason: String },
+    InvalidResourceType { received: String },
+    NoResourceAtPosition { resource_type: String, x: u16, y: u16 },
+    TargetBuildingNotFound { building_id: u16 },
+    TargetBuildingNotEnemy { building_id: u16, agent_team: u8 },
 }
 
 impl ValidationError {
@@ -173,6 +177,22 @@ impl ValidationError {
             ValidationError::UpgradeNotAvailable { upgrade, reason } => (
                 "upgrade_not_available",
                 format!("Upgrade '{}' not available: {}", upgrade, reason),
+            ),
+            ValidationError::InvalidResourceType { received } => (
+                "invalid_resource_type",
+                format!("Invalid resource type '{}'. Must be 'minerals' or 'gas'", received),
+            ),
+            ValidationError::NoResourceAtPosition { resource_type, x, y } => (
+                "no_resource_at_position",
+                format!("No {} resource found at ({}, {})", resource_type, x, y),
+            ),
+            ValidationError::TargetBuildingNotFound { building_id } => (
+                "target_building_not_found",
+                format!("Target building {} does not exist", building_id),
+            ),
+            ValidationError::TargetBuildingNotEnemy { building_id, agent_team } => (
+                "target_building_not_enemy",
+                format!("Target building {} is not an enemy building (you are team {})", building_id, agent_team),
             ),
         };
 
@@ -970,6 +990,130 @@ pub fn validate_research_action(
             have: gas,
             need: cost_gas,
         });
+    }
+
+    Ok(())
+}
+
+/// Validate a Gather action (worker harvests specific resource)
+pub fn validate_gather_action(
+    unit_id: &UnitId,
+    resource_type: &str,
+    target_x: u16,
+    target_y: u16,
+    team: u8,
+    world: &mut World,
+    map: &GameMap,
+) -> Result<(), ValidationError> {
+    // 1. Verify unit exists, owned, alive
+    let mut query = world.query::<(&Unit, Option<&Alive>)>();
+    let unit_result = query.iter(world).find(|(unit, _)| unit.id == *unit_id);
+    let (unit, alive_opt) = match unit_result {
+        Some(result) => result,
+        None => return Err(ValidationError::UnitNotFound { unit_id: *unit_id }),
+    };
+    if unit.team.0 != team {
+        return Err(ValidationError::UnitNotOwned { unit_id: *unit_id, agent_team: team });
+    }
+    if alive_opt.is_none() {
+        return Err(ValidationError::UnitDead { unit_id: *unit_id });
+    }
+
+    // 2. Verify it's a worker
+    if unit.unit_type != UnitType::Worker {
+        return Err(ValidationError::NotAWorker { unit_id: *unit_id });
+    }
+
+    // 3. Validate resource_type
+    if resource_type != "minerals" && resource_type != "gas" {
+        return Err(ValidationError::InvalidResourceType {
+            received: resource_type.to_string(),
+        });
+    }
+
+    // 4. Validate target within map bounds
+    if target_x >= map.width as u16 || target_y >= map.height as u16 {
+        return Err(ValidationError::TargetOutOfBounds {
+            x: target_x,
+            y: target_y,
+            map_width: map.width as u16,
+            map_height: map.height as u16,
+        });
+    }
+
+    // 5. Validate resource exists at or near target position
+    // For minerals: check MineralPatch components
+    // For gas: check GasGeyser components
+    if resource_type == "minerals" {
+        use crate::components::economy::MineralPatch;
+        use crate::math::position::FixedPos;
+        let mut mp_query = world.query::<(&MineralPatch, &FixedPos)>();
+        let has_mineral = mp_query.iter(world).any(|(patch, pos)| {
+            let px = pos.x.to_num::<i32>().max(0) as u16;
+            let py = pos.y.to_num::<i32>().max(0) as u16;
+            px == target_x && py == target_y && !patch.depleted
+        });
+        if !has_mineral {
+            return Err(ValidationError::NoResourceAtPosition {
+                resource_type: resource_type.to_string(),
+                x: target_x,
+                y: target_y,
+            });
+        }
+    } else {
+        // gas
+        use crate::components::economy::GasGeyser;
+        use crate::math::position::FixedPos;
+        let mut gg_query = world.query::<(&GasGeyser, &FixedPos)>();
+        let has_gas = gg_query.iter(world).any(|(geyser, pos)| {
+            let px = pos.x.to_num::<i32>().max(0) as u16;
+            let py = pos.y.to_num::<i32>().max(0) as u16;
+            px == target_x && py == target_y && geyser.refinery_built
+        });
+        if !has_gas {
+            return Err(ValidationError::NoResourceAtPosition {
+                resource_type: resource_type.to_string(),
+                x: target_x,
+                y: target_y,
+            });
+        }
+    }
+
+    Ok(())
+}
+
+/// Validate an AttackBuilding action (unit attacks enemy building)
+pub fn validate_attack_building_action(
+    unit_id: &UnitId,
+    building_id: u16,
+    team: u8,
+    world: &mut World,
+) -> Result<(), ValidationError> {
+    // 1. Verify unit exists, owned, alive
+    let mut query = world.query::<(&Unit, Option<&Alive>)>();
+    let unit_result = query.iter(world).find(|(unit, _)| unit.id == *unit_id);
+    let (unit, alive_opt) = match unit_result {
+        Some(result) => result,
+        None => return Err(ValidationError::UnitNotFound { unit_id: *unit_id }),
+    };
+    if unit.team.0 != team {
+        return Err(ValidationError::UnitNotOwned { unit_id: *unit_id, agent_team: team });
+    }
+    if alive_opt.is_none() {
+        return Err(ValidationError::UnitDead { unit_id: *unit_id });
+    }
+
+    // 2. Find target building
+    let mut building_query = world.query::<&Building>();
+    let building_result = building_query.iter(world).find(|b| b.id.0 == building_id);
+    let building = match building_result {
+        Some(b) => b,
+        None => return Err(ValidationError::TargetBuildingNotFound { building_id }),
+    };
+
+    // 3. Verify building is enemy
+    if building.team.0 == team {
+        return Err(ValidationError::TargetBuildingNotEnemy { building_id, agent_team: team });
     }
 
     Ok(())
@@ -1941,6 +2085,280 @@ mod tests {
                 assert!(reason.contains("prerequisite"));
             }
             _ => panic!("Expected UpgradeNotAvailable error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_gather_minerals_valid() {
+        use crate::components::economy::MineralPatch;
+        use crate::math::position::FixedPos;
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let map = GameMap::new(96, 96);
+
+        // Spawn a Worker for team 0
+        let mut commands = world.commands();
+        let _worker = spawn_unit(
+            &mut commands,
+            UnitType::Worker,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Spawn a MineralPatch at (20, 20)
+        world.spawn((
+            MineralPatch::new(1500, (20, 20)),
+            FixedPos::new(20, 20),
+        ));
+        world.flush();
+
+        // Valid gather should succeed
+        let result = super::validate_gather_action(
+            &UnitId::new(0, 0),
+            "minerals",
+            20,
+            20,
+            0,
+            &mut world,
+            &map,
+        );
+        assert!(result.is_ok(), "Valid gather action should succeed");
+    }
+
+    #[test]
+    fn test_validate_gather_invalid_resource_type() {
+        use crate::math::position::FixedPos;
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let map = GameMap::new(96, 96);
+
+        // Spawn a Worker for team 0
+        let mut commands = world.commands();
+        let _worker = spawn_unit(
+            &mut commands,
+            UnitType::Worker,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Try to gather invalid resource type
+        let result = super::validate_gather_action(
+            &UnitId::new(0, 0),
+            "gold",
+            20,
+            20,
+            0,
+            &mut world,
+            &map,
+        );
+        assert!(result.is_err(), "Invalid resource type should fail");
+        match result.unwrap_err() {
+            ValidationError::InvalidResourceType { received } => {
+                assert_eq!(received, "gold");
+            }
+            _ => panic!("Expected InvalidResourceType error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_gather_not_a_worker() {
+        use crate::math::position::FixedPos;
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let map = GameMap::new(96, 96);
+
+        // Spawn a Marine (not a worker) for team 0
+        let mut commands = world.commands();
+        let _marine = spawn_unit(
+            &mut commands,
+            UnitType::Marine,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Try to gather with non-worker
+        let result = super::validate_gather_action(
+            &UnitId::new(0, 0),
+            "minerals",
+            20,
+            20,
+            0,
+            &mut world,
+            &map,
+        );
+        assert!(result.is_err(), "Non-worker should not be able to gather");
+        match result.unwrap_err() {
+            ValidationError::NotAWorker { unit_id } => {
+                assert_eq!(unit_id, UnitId::new(0, 0));
+            }
+            _ => panic!("Expected NotAWorker error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_gather_no_mineral_at_position() {
+        use crate::math::position::FixedPos;
+        use crate::resources::map::GameMap;
+
+        let mut world = World::new();
+        let map = GameMap::new(96, 96);
+
+        // Spawn a Worker for team 0
+        let mut commands = world.commands();
+        let _worker = spawn_unit(
+            &mut commands,
+            UnitType::Worker,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Try to gather from empty position (no mineral patch)
+        let result = super::validate_gather_action(
+            &UnitId::new(0, 0),
+            "minerals",
+            20,
+            20,
+            0,
+            &mut world,
+            &map,
+        );
+        assert!(result.is_err(), "Gathering from empty position should fail");
+        match result.unwrap_err() {
+            ValidationError::NoResourceAtPosition { resource_type, x, y } => {
+                assert_eq!(resource_type, "minerals");
+                assert_eq!(x, 20);
+                assert_eq!(y, 20);
+            }
+            _ => panic!("Expected NoResourceAtPosition error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_attack_building_valid() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::math::position::FixedPos;
+
+        let mut world = World::new();
+
+        // Spawn unit for team 0
+        let mut commands = world.commands();
+        let _unit = spawn_unit(
+            &mut commands,
+            UnitType::Marine,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Spawn enemy building for team 1
+        world.spawn(Building {
+            id: crate::types::ids::BuildingId::new(0),
+            building_type: BuildingType::Barracks,
+            team: TeamId::new(1),
+            position: (20, 20),
+            footprint: (3, 2),
+            vision_radius: 5,
+        });
+        world.flush();
+
+        // Valid attack should succeed
+        let result = super::validate_attack_building_action(
+            &UnitId::new(0, 0),
+            0,
+            0,
+            &mut world,
+        );
+        assert!(result.is_ok(), "Valid attack building action should succeed");
+    }
+
+    #[test]
+    fn test_validate_attack_building_own_building() {
+        use crate::components::building::{Building, BuildingType};
+        use crate::math::position::FixedPos;
+
+        let mut world = World::new();
+
+        // Spawn unit for team 0
+        let mut commands = world.commands();
+        let _unit = spawn_unit(
+            &mut commands,
+            UnitType::Marine,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Spawn own building for team 0
+        world.spawn(Building {
+            id: crate::types::ids::BuildingId::new(0),
+            building_type: BuildingType::Barracks,
+            team: TeamId::new(0),
+            position: (20, 20),
+            footprint: (3, 2),
+            vision_radius: 5,
+        });
+        world.flush();
+
+        // Attack own building should fail
+        let result = super::validate_attack_building_action(
+            &UnitId::new(0, 0),
+            0,
+            0,
+            &mut world,
+        );
+        assert!(result.is_err(), "Attacking own building should fail");
+        match result.unwrap_err() {
+            ValidationError::TargetBuildingNotEnemy { building_id, agent_team } => {
+                assert_eq!(building_id, 0);
+                assert_eq!(agent_team, 0);
+            }
+            _ => panic!("Expected TargetBuildingNotEnemy error"),
+        }
+    }
+
+    #[test]
+    fn test_validate_attack_building_not_found() {
+        use crate::math::position::FixedPos;
+
+        let mut world = World::new();
+
+        // Spawn unit for team 0
+        let mut commands = world.commands();
+        let _unit = spawn_unit(
+            &mut commands,
+            UnitType::Marine,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Try to attack non-existent building
+        let result = super::validate_attack_building_action(
+            &UnitId::new(0, 0),
+            999,
+            0,
+            &mut world,
+        );
+        assert!(result.is_err(), "Attacking non-existent building should fail");
+        match result.unwrap_err() {
+            ValidationError::TargetBuildingNotFound { building_id } => {
+                assert_eq!(building_id, 999);
+            }
+            _ => panic!("Expected TargetBuildingNotFound error"),
         }
     }
 }
