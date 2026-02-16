@@ -171,12 +171,18 @@ impl MatchOrchestrator {
         let team0_units = self.get_team_units(0);
         let team1_units = self.get_team_units(1);
 
+        // Read map dimensions from GameMap resource
+        let (map_width, map_height) = {
+            let map = self.sim.world_mut().get_resource::<GameMap>().expect("GameMap should exist");
+            (map.width as u16, map.height as u16)
+        };
+
         // Send to team 0
         let msg0 = ServerMessage::MatchStart {
             match_id: self.match_id.clone(),
             team: 0,
-            map_width: 64,
-            map_height: 64,
+            map_width,
+            map_height,
             units: team0_units,
         };
 
@@ -184,8 +190,8 @@ impl MatchOrchestrator {
         let msg1 = ServerMessage::MatchStart {
             match_id: self.match_id.clone(),
             team: 1,
-            map_width: 64,
-            map_height: 64,
+            map_width,
+            map_height,
             units: team1_units,
         };
 
@@ -1051,15 +1057,100 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
         }
 
         UnitAction::Gather { unit_id, resource_type, target_x, target_y } => {
-            // Gather action handler will be implemented in Plan 03
-            // For now, just log it
-            tracing::debug!("Gather for unit {:?}: {} at ({}, {})", unit_id, resource_type, target_x, target_y);
+            // Find the worker entity
+            let worker_entity = {
+                let mut query = world.query::<(Entity, &Unit, Option<&Alive>)>();
+                query.iter(world)
+                    .find(|(_, unit, alive)| unit.id == *unit_id && unit.team.0 == team && alive.is_some())
+                    .map(|(e, _, _)| e)
+            };
+
+            if let Some(worker_entity) = worker_entity {
+                // Set worker HarvestState based on resource type
+                if resource_type == "minerals" {
+                    // Find nearest non-depleted mineral patch at target position
+                    use crate::components::economy::MineralPatch;
+                    let mineral_entity = {
+                        let mut mp_query = world.query::<(Entity, &MineralPatch, &FixedPos)>();
+                        mp_query.iter(world)
+                            .find(|(_, patch, pos)| {
+                                let px = pos.x.to_num::<i32>().max(0) as u16;
+                                let py = pos.y.to_num::<i32>().max(0) as u16;
+                                px == *target_x && py == *target_y && !patch.depleted
+                            })
+                            .map(|(e, _, _)| e)
+                    };
+
+                    if let Some(mineral_entity) = mineral_entity {
+                        if let Some(mut harvest_state) = world.get_mut::<HarvestState>(worker_entity) {
+                            *harvest_state = HarvestState::MoveToResource { target: mineral_entity };
+                        }
+                    }
+                } else if resource_type == "gas" {
+                    // Find gas geyser/refinery at target position
+                    use crate::components::economy::GasGeyser;
+                    let geyser_entity = {
+                        let mut gg_query = world.query::<(Entity, &GasGeyser, &FixedPos)>();
+                        gg_query.iter(world)
+                            .find(|(_, geyser, pos)| {
+                                let px = pos.x.to_num::<i32>().max(0) as u16;
+                                let py = pos.y.to_num::<i32>().max(0) as u16;
+                                px == *target_x && py == *target_y && geyser.refinery_built
+                            })
+                            .map(|(e, _, _)| e)
+                    };
+
+                    if let Some(geyser_entity) = geyser_entity {
+                        if let Some(mut harvest_state) = world.get_mut::<HarvestState>(worker_entity) {
+                            *harvest_state = HarvestState::MoveToResource { target: geyser_entity };
+                        }
+                    }
+                }
+            }
         }
 
         UnitAction::AttackBuilding { unit_id, building_id } => {
-            // AttackBuilding action handler will be implemented in Plan 03
-            // For now, just log it
-            tracing::debug!("AttackBuilding for unit {:?}: building {}", unit_id, building_id);
+            // Find the attacking unit
+            let unit_entity = {
+                let mut query = world.query::<(Entity, &Unit, Option<&Alive>)>();
+                query.iter(world)
+                    .find(|(_, unit, alive)| unit.id == *unit_id && unit.team.0 == team && alive.is_some())
+                    .map(|(e, _, _)| e)
+            };
+
+            if let Some(unit_entity) = unit_entity {
+                // Find the target building and get its position
+                let building_pos = {
+                    let mut query = world.query::<(&Building, &FixedPos)>();
+                    query.iter(world)
+                        .find(|(b, _)| b.id.0 == *building_id && b.team.0 != team)
+                        .map(|(b, pos)| {
+                            let bx = pos.x.to_num::<i32>().max(0) as usize;
+                            let by = pos.y.to_num::<i32>().max(0) as usize;
+                            (bx, by)
+                        })
+                };
+
+                if let Some((bx, by)) = building_pos {
+                    // Move unit toward building position using pathfinding
+                    let map = world.get_resource::<GameMap>().expect("GameMap should exist");
+                    let pos = world.get::<FixedPos>(unit_entity).unwrap();
+                    let start = (
+                        pos.x.to_num::<i32>().max(0) as usize,
+                        pos.y.to_num::<i32>().max(0) as usize,
+                    );
+                    let goal = (bx, by);
+
+                    if let Some((path, _cost)) = map.find_path(start, goal) {
+                        world.entity_mut(unit_entity).insert(MovementTarget {
+                            path,
+                            path_index: 1,
+                        });
+                    }
+                    // Note: combat_system already handles units attacking nearby buildings
+                    // The AttackBuilding command just moves the unit to the building
+                }
+            }
         }
     }
 }

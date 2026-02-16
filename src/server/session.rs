@@ -97,6 +97,17 @@ impl AgentSession {
                 self.handle_action(*tick, actions).await;
             }
 
+            // Playing + Surrender
+            (
+                SessionState::Playing { agent_id, match_id, team },
+                ClientMessage::Surrender {},
+            ) => {
+                tracing::info!("Agent {} (team {}) surrendered in match {}", agent_id, team, match_id);
+                // TODO: Signal surrender to orchestrator
+                // For now, just log it - the orchestrator needs a surrender channel
+                // This will be fully wired when the orchestrator adds surrender_rx
+            }
+
             // Any + Disconnect
             (_, ClientMessage::Disconnect { reason }) => {
                 tracing::info!("Agent disconnecting: {}", reason);
