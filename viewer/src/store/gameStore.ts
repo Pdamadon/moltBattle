@@ -4,6 +4,8 @@ import {
   UnitSnapshot,
   ControlPointSnapshot,
   ResourceNodeSnapshot,
+  BuildingSnapshot,
+  ProductionQueueSnapshot,
   MatchStartMessage,
   MatchEndMessage,
 } from '../types/protocol';
@@ -16,6 +18,7 @@ interface GameState {
   // Match metadata
   mapWidth: number;
   mapHeight: number;
+  terrainElevation: number[];
 
   // Current tick data (latest received)
   tick: number;
@@ -24,6 +27,15 @@ interface GameState {
   resourceNodes: Record<number, ResourceNodeSnapshot>; // keyed by id
   vp: [number, number];
   energy: number;
+
+  // v2.0 RTS data
+  minerals: number;
+  gas: number;
+  supplyUsed: number;
+  supplyCap: number;
+  buildings: Record<number, BuildingSnapshot>; // keyed by building_id
+  upgrades: string[];
+  productionQueues: Record<number, ProductionQueueSnapshot>; // keyed by building_id
 
   // Match result
   matchEnded: boolean;
@@ -42,14 +54,22 @@ interface GameState {
 const initialState = {
   connected: false,
   matchId: null,
-  mapWidth: 64,
-  mapHeight: 64,
+  mapWidth: 96,
+  mapHeight: 96,
+  terrainElevation: [],
   tick: 0,
   units: {},
   controlPoints: {},
   resourceNodes: {},
   vp: [0, 0] as [number, number],
   energy: 0,
+  minerals: 0,
+  gas: 0,
+  supplyUsed: 0,
+  supplyCap: 0,
+  buildings: {},
+  upgrades: [],
+  productionQueues: {},
   matchEnded: false,
   winner: null,
   winReason: null,
@@ -68,6 +88,7 @@ export const useGameStore = create<GameState>((set) => ({
       matchId: msg.match_id,
       mapWidth: msg.map_width,
       mapHeight: msg.map_height,
+      terrainElevation: msg.elevation || [],
       matchEnded: false,
       winner: null,
       winReason: null,
@@ -95,6 +116,18 @@ export const useGameStore = create<GameState>((set) => ({
       resourceNodes[node.id] = node;
     }
 
+    // Index buildings by building_id
+    const buildings: Record<number, BuildingSnapshot> = {};
+    for (const building of obs.buildings) {
+      buildings[building.building_id] = building;
+    }
+
+    // Index production queues by building_id
+    const productionQueues: Record<number, ProductionQueueSnapshot> = {};
+    for (const queue of obs.production_queues) {
+      productionQueues[queue.building_id] = queue;
+    }
+
     // Batch all updates in a single state change
     set({
       tick: obs.tick,
@@ -103,6 +136,13 @@ export const useGameStore = create<GameState>((set) => ({
       resourceNodes,
       vp: obs.vp,
       energy: obs.energy,
+      minerals: obs.minerals,
+      gas: obs.gas,
+      supplyUsed: obs.supply_used,
+      supplyCap: obs.supply_cap,
+      buildings,
+      upgrades: obs.upgrades,
+      productionQueues,
     });
   },
 

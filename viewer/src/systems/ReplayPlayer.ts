@@ -5,6 +5,7 @@ import {
   UnitSnapshot,
   ControlPointSnapshot,
   ResourceNodeSnapshot,
+  BuildingSnapshot,
   ObserveMessage,
 } from '../types/protocol';
 
@@ -25,6 +26,7 @@ interface ReplaySnapshot {
   control_points: ControlPointSnapshot[];
   resource_nodes: ResourceNodeSnapshot[];
   vp: [number, number];
+  buildings?: BuildingSnapshot[];
 }
 
 interface ReplayData {
@@ -177,6 +179,7 @@ class ReplayPlayer {
     const gameStore = useGameStore.getState();
 
     // Convert replay snapshot to ObserveMessage format
+    // v2.0 fields have defaults for backwards compatibility with v1.0 replays
     const observeMsg: ObserveMessage = {
       type: 'observe',
       tick: snapshot.tick,
@@ -186,6 +189,13 @@ class ReplayPlayer {
       vp: snapshot.vp,
       energy: 0, // Replays don't track energy (spectator perspective)
       events: [],
+      minerals: 0, // v2.0: replays don't track resources (spectator perspective)
+      gas: 0,
+      supply_used: 0,
+      supply_cap: 0,
+      buildings: snapshot.buildings || [], // v2.0: optional for backwards compatibility
+      upgrades: [],
+      production_queues: [],
     };
 
     gameStore.updateFromObservation(observeMsg);
