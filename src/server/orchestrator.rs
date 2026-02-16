@@ -34,6 +34,7 @@ pub struct MatchOrchestrator {
     forfeit_threshold: u32, // Consecutive timeouts before forfeit
     recorder: Option<ReplayRecorder>, // Optional replay recorder
     seed: u64, // Keep seed for recorder
+    surrender_rx: mpsc::Receiver<u8>, // Channel for surrender signals from agents
 }
 
 impl MatchOrchestrator {
@@ -42,8 +43,9 @@ impl MatchOrchestrator {
         seed: u64,
         agents: [(String, mpsc::Sender<ServerMessage>); 2],
         command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
+        surrender_rx: mpsc::Receiver<u8>,
     ) -> Self {
-        Self::with_tick_delay(seed, agents, command_rx, Some(Duration::from_millis(100)), None, 5000, 10)
+        Self::with_tick_delay(seed, agents, command_rx, surrender_rx, Some(Duration::from_millis(100)), None, 5000, 10)
     }
 
     /// Create orchestrator with custom tick delay (None = no delay, for testing)
@@ -51,6 +53,7 @@ impl MatchOrchestrator {
         seed: u64,
         agents: [(String, mpsc::Sender<ServerMessage>); 2],
         command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
+        surrender_rx: mpsc::Receiver<u8>,
         tick_delay: Option<Duration>,
         replay_path: Option<PathBuf>,
         action_timeout_ms: u64,
@@ -74,6 +77,7 @@ impl MatchOrchestrator {
             forfeit_threshold,
             recorder,
             seed,
+            surrender_rx,
         }
     }
 
@@ -111,6 +115,12 @@ impl MatchOrchestrator {
             // Check for consecutive timeouts (forfeit after 3)
             if let Some(forfeiting_team) = self.check_timeout_forfeits() {
                 self.forfeit_match(forfeiting_team).await;
+                break;
+            }
+
+            // Check for surrender signals (non-blocking)
+            if let Ok(surrendering_team) = self.surrender_rx.try_recv() {
+                self.surrender_match(surrendering_team).await;
                 break;
             }
 
@@ -292,6 +302,31 @@ impl MatchOrchestrator {
         let world = self.sim.world_mut();
         let mut match_state = world.get_resource_mut::<MatchState>().unwrap();
         match_state.forfeit(forfeiting_team);
+
+        self.send_match_end().await;
+    }
+
+    async fn surrender_match(&mut self, surrendering_team: u8) {
+        tracing::info!("Team {} surrendered", surrendering_team);
+
+        let world = self.sim.world_mut();
+        {
+            let mut match_state = world.get_resource_mut::<MatchState>().unwrap();
+            match_state.surrender(surrendering_team);
+        }
+
+        // Emit MatchEnded event with reason=4 (surrender)
+        {
+            let match_state = world.get_resource::<MatchState>().unwrap();
+            let winner = match_state.winner;
+            let final_vp = match_state.vp;
+            let mut events = world.get_resource_mut::<EventLog>().unwrap();
+            events.emit(crate::types::event::GameEvent::MatchEnded {
+                winner,
+                final_vp,
+                reason: 4, // 4 = surrender
+            });
+        }
 
         self.send_match_end().await;
     }
@@ -1202,6 +1237,9 @@ pub async fn run_orchestrator_loop_with_delay(
         // Create command channel for this match
         let (command_tx, command_rx) = mpsc::channel::<(u8, Vec<UnitAction>)>(32);
 
+        // Create surrender channel for this match
+        let (surrender_tx, surrender_rx) = mpsc::channel::<u8>(2);
+
         // Generate match ID
         let match_id = uuid::Uuid::new_v4().to_string();
 
@@ -1213,6 +1251,7 @@ pub async fn run_orchestrator_loop_with_delay(
                 match_id: match_id.clone(),
                 team: 0,
                 command_tx: command_tx.clone(),
+                surrender_tx: surrender_tx.clone(),
             },
         );
         assignments.insert(
@@ -1221,6 +1260,7 @@ pub async fn run_orchestrator_loop_with_delay(
                 match_id: match_id.clone(),
                 team: 1,
                 command_tx,
+                surrender_tx,
             },
         );
         tracing::debug!(
@@ -1241,7 +1281,7 @@ pub async fn run_orchestrator_loop_with_delay(
             dir.join(format!("{}.mbreplay", match_id))
         });
 
-        let orchestrator = MatchOrchestrator::with_tick_delay(seed, agents, command_rx, tick_delay, replay_path, action_timeout_ms, forfeit_threshold);
+        let orchestrator = MatchOrchestrator::with_tick_delay(seed, agents, command_rx, surrender_rx, tick_delay, replay_path, action_timeout_ms, forfeit_threshold);
 
         // Spawn match in background
         let cleanup_state = app_state.clone();

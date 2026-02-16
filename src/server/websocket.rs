@@ -33,6 +33,7 @@ pub struct MatchAssignment {
     pub match_id: String,
     pub team: u8,
     pub command_tx: mpsc::Sender<(u8, Vec<UnitAction>)>,
+    pub surrender_tx: mpsc::Sender<u8>,
 }
 
 /// Shared server state

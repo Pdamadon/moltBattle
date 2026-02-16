@@ -103,9 +103,19 @@ impl AgentSession {
                 ClientMessage::Surrender {},
             ) => {
                 tracing::info!("Agent {} (team {}) surrendered in match {}", agent_id, team, match_id);
-                // TODO: Signal surrender to orchestrator
-                // For now, just log it - the orchestrator needs a surrender channel
-                // This will be fully wired when the orchestrator adds surrender_rx
+                // Signal surrender to orchestrator via surrender channel
+                let assignments = self.app_state.match_assignments.lock().await;
+                if let Some(assignment) = assignments.get(agent_id) {
+                    let surrender_tx = assignment.surrender_tx.clone();
+                    let team = *team;
+                    drop(assignments);
+                    if surrender_tx.send(team).await.is_err() {
+                        tracing::error!("Failed to send surrender signal - channel closed");
+                    }
+                } else {
+                    drop(assignments);
+                    tracing::warn!("Agent {} not assigned to any match for surrender", agent_id);
+                }
             }
 
             // Any + Disconnect
