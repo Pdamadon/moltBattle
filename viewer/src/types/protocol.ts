@@ -34,6 +34,7 @@ export interface MatchStartMessage {
   map_width: number;
   map_height: number;
   units: UnitInfo[];
+  elevation?: number[];
 }
 
 export interface ObserveMessage {
@@ -45,6 +46,13 @@ export interface ObserveMessage {
   vp: [number, number];
   energy: number;
   events: EventSnapshot[];
+  minerals: number;
+  gas: number;
+  supply_used: number;
+  supply_cap: number;
+  buildings: BuildingSnapshot[];
+  upgrades: string[];
+  production_queues: ProductionQueueSnapshot[];
 }
 
 export interface ActionAckMessage {
@@ -78,7 +86,7 @@ export interface UnitInfo {
 // Per-tick visible unit state (only fog-visible units included)
 export interface UnitSnapshot {
   unit_id: UnitId;
-  unit_type: string; // "tank" | "skirmisher" | "disruptor" | "scout"
+  unit_type: string; // v2.0: "Worker" | "Marine" | "Marauder" | "Firebat" | "Tank" | "Disruptor" | "Scout" | "Sniper" | "Medic"
   x: number;
   y: number;
   hp: number;
@@ -103,6 +111,26 @@ export interface ResourceNodeSnapshot {
   active: boolean;
   respawn_ticks_remaining: number;
   channeling_team: number | null;
+}
+
+// Building state (fog-filtered)
+export interface BuildingSnapshot {
+  building_id: number;
+  building_type: string;
+  x: number;
+  y: number;
+  hp: number;
+  max_hp: number;
+  team: number;
+  is_constructing: boolean;
+  construction_progress: number;
+}
+
+// Production queue state (own buildings only)
+export interface ProductionQueueSnapshot {
+  building_id: number;
+  queue: string[];
+  current_progress: number;
 }
 
 // Simplified event for agents (LOD1 filtered)
