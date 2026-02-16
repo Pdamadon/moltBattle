@@ -317,3 +317,12 @@ Next up: Phase 15 Plan 02 (Viewer UI components)
 - ✅ ReplayPlayer provides v2.0 field defaults for backwards compatibility
 - ✅ TypeScript compiles clean, production build succeeds
 - ✅ Map dimensions default to 96x96 (matches Phase 13 expansion)
+- ✅ 15-02 COMPLETE - 96x96 terrain mesh with elevation
+- ✅ Terrain.tsx component with PlaneGeometry vertex manipulation
+- ✅ High ground regions elevated 0.5 units (Team 0 x=2..18, Team 1 x=78..94, y=38..58)
+- ✅ Cliff walls with 2-tile ramp openings at y=46..48
+- ✅ Center rock walls at x=36 and x=60 with gaps at y=44..52
+- ✅ Vertex colors distinguish low ground (#2d3748), high ground (#4a5568), obstacles (#1a1a2e)
+- ✅ Viewer.tsx updated: camera [48,70,85], grid 96x96, orbit target [48,0,48], old ground plane removed
+- ✅ Battlefield.tsx renders Terrain component as first child
+- ✅ TypeScript compiles clean, production build succeeds in 1.93s
