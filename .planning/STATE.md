@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 
 ## Current Position
 
-Phase: 14 of 18 complete (Agent API & Win Conditions)
-Plan: 3 of 3 complete
-Status: Phase 14 verified (22/22 must-haves)
-Last activity: 2026-02-16 — Phase 14 complete and verified
+Phase: 15 of 18 (Viewer Update)
+Plan: 2 of 5 complete
+Status: In progress
+Last activity: 2026-02-16 — Completed 15-02-PLAN.md
 
-Progress: [██████░░░░] 65% (of v2.0 milestone — 30/46 plans)
+Progress: [██████░░░░] 70% (of v2.0 milestone — 32/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [██████░░░░] 65% (of v2.0 milestone — 30/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 29
-- Average duration: 5.8 min
-- Total execution time: 2.79 hours
+- Total plans completed: 32
+- Average duration: 5.5 min
+- Total execution time: 2.90 hours
 
 **By Phase (v2.0):**
 
@@ -48,11 +48,12 @@ Progress: [██████░░░░] 65% (of v2.0 milestone — 30/46 plan
 | 12    | 6     | 35m    | 5.8m     |
 | 13    | 4     | 58m    | 14.5m    |
 | 14    | 3     | 13m    | 4.3m     |
+| 15    | 2     | 5m     | 2.5m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 14-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min
-- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min
+- Plans 08-01 to 15-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min
+- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 3min (no logic)
 - Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 complete ✅
 
 *Will update after each plan completion*
@@ -187,6 +188,12 @@ Key architectural decisions from v1.0 that carry forward:
 | 14-02 | Resource value tiebreaker = sum(minerals+gas) | Uses balance.ron cost data for all alive units and buildings |
 | 14-02 | Both units AND buildings required for elimination | Team with only buildings or only units is still alive |
 | 14-02 | Time limit 20 minutes (12000 ticks) | Changed from 7200 ticks (12 minutes) to match PRD for larger map |
+| 15-01 | Index buildings and production queues by building_id | O(1) lookup performance, matches existing pattern for units/control points/resource nodes |
+| 15-01 | Provide v2.0 field defaults in ReplayPlayer | Allows v1.0 replays to load without errors, graceful degradation |
+| 15-01 | Update default map dimensions to 96x96 | Matches v2.0 server expansion from Phase 13 |
+| 15-02 | Hardcode terrain elevation in viewer | Terrain is static (set once at match setup), so hardcoding matches Rust setup.rs exactly |
+| 15-02 | Vertex-based elevation with PlaneGeometry | 96x96 vertices manipulated via position.setY(elevation * 0.5) for visual height |
+| 15-02 | Vertex colors for terrain features | Low ground/high ground/obstacles use distinct colors without texture mapping |
 
 ### Pending Todos
 
@@ -281,13 +288,13 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-16
-Stopped at: Phase 14 complete and verified
+Stopped at: Completed 15-01-PLAN.md
 Resume file: None
-Next up: Phase 15 (Viewer Update)
+Next up: Phase 15 Plan 02 (Viewer UI components)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-16 — Phase 14 complete and verified (22/22 must-haves) ✅*
+*Last updated: 2026-02-16 — Completed 15-01-PLAN.md*
 
 **Phase 14 (Agent API & Win Conditions):**
 - ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
@@ -301,3 +308,12 @@ Next up: Phase 15 (Viewer Update)
 - ✅ validate_gather_action and validate_attack_building_action with 7 new tests
 - ✅ 296 tests passing (up from 285)
 - ✅ Phase 14 complete - agent API pipeline functional
+
+**Phase 15 (Viewer Update):**
+- ✅ 15-01 COMPLETE - Protocol types and game store updated for v2.0
+- ✅ BuildingSnapshot and ProductionQueueSnapshot interfaces added to protocol.ts
+- ✅ ObserveMessage extended with minerals, gas, supply, buildings, upgrades, production queues
+- ✅ gameStore has buildings/economy/upgrades/production state with indexed lookups
+- ✅ ReplayPlayer provides v2.0 field defaults for backwards compatibility
+- ✅ TypeScript compiles clean, production build succeeds
+- ✅ Map dimensions default to 96x96 (matches Phase 13 expansion)
