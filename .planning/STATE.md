@@ -226,6 +226,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 17-03 | Rate limit: 3 pending challenges per agent | Prevents spam, reasonable for tournament scenarios |
 | 17-03 | Lifecycle messages for both queue and challenge matches | Unified agent experience for all match types |
 | 17-03 | Cleanup runs every 10 seconds | Balances server load with cleanup latency (acceptable 10s lag) |
+| 18-01 | All JSON examples use snake_case type tags | Matches protocol.rs serde format (tag=type, rename_all=snake_case) |
+| 18-01 | UnitId serialized as nested object {"team": N, "index": N} | Not flat, matches actual serde output for correct agent implementation |
+| 18-01 | Building/unit reference tables show exact balance.ron values | Prevents documentation drift, ensures accuracy |
+| 18-01 | Error codes section documents all ValidationError variants | Complete mapping with code strings and remediation steps |
 | 18-02 | Starter bot is single-file < 150 lines | Minimal for learning, no LLM/dataclasses/type hints for accessibility |
 | 18-02 | Workers auto-harvest so bot doesn't send gather | Educational comment explains this design choice |
 | 18-02 | Error messages append guidance to existing text | No structural changes, tests check substring not exact equality |
