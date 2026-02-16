@@ -178,6 +178,11 @@ Key architectural decisions from v1.0 that carry forward:
 | 13-03 | Miss consumes cooldown | Prevents free attacks, maintains DPS tradeoff for low ground |
 | 13-03 | Firebat cone applies elevation per-target | Each cone target has independent miss roll based on relative elevation |
 | 13-03 | rand_chacha downgraded to 0.3 | Compatible with rand 0.8 Rng trait (0.10 incompatible) |
+| 14-01 | Gather and AttackBuilding use unit_id field | Follows existing pattern for unit-targeted actions - enables unified validation logic |
+| 14-01 | Surrender is ClientMessage not UnitAction | Match-level action, not unit-level - follows Register/Queue pattern |
+| 14-01 | Enemy buildings filtered by fog of war | Consistent with unit visibility - own team always visible, enemy only if fog-revealed |
+| 14-01 | Production queues only shown for own buildings | Strategic information - agents should not see enemy production plans |
+| 14-01 | Production progress = (build_time - timer) * 100 / build_time | Timer counts down from build_time to 0 - progress increases as timer decreases |
 | 14-02 | Elimination check priority before time limit | Ensures instant victory when team eliminated, even at tick 12000 |
 | 14-02 | Resource value tiebreaker = sum(minerals+gas) | Uses balance.ron cost data for all alive units and buildings |
 | 14-02 | Both units AND buildings required for elimination | Team with only buildings or only units is still alive |
