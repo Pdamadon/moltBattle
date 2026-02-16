@@ -349,6 +349,8 @@ impl MatchOrchestrator {
             Some(WinReason::VpThreshold) => "vp_threshold",
             Some(WinReason::TimeLimit) => "time_limit",
             Some(WinReason::Forfeit) => "forfeit",
+            Some(WinReason::Elimination) => "elimination",
+            Some(WinReason::Surrender) => "surrender",
             None => "unknown",
         };
 
@@ -1046,6 +1048,18 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                     tracing::warn!("Unknown ability: {}", ability);
                 }
             }
+        }
+
+        UnitAction::Gather { unit_id, resource_type, target_x, target_y } => {
+            // Gather action handler will be implemented in Plan 03
+            // For now, just log it
+            tracing::debug!("Gather for unit {:?}: {} at ({}, {})", unit_id, resource_type, target_x, target_y);
+        }
+
+        UnitAction::AttackBuilding { unit_id, building_id } => {
+            // AttackBuilding action handler will be implemented in Plan 03
+            // For now, just log it
+            tracing::debug!("AttackBuilding for unit {:?}: building {}", unit_id, building_id);
         }
     }
 }

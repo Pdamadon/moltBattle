@@ -37,7 +37,8 @@ pub async fn run_local_match(
     });
 
     // Spawn orchestrator loop with no tick delay (fast mode for local matches)
-    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None, replay_temp_dir.clone()));
+    // Use fast defaults: 10ms timeout and 3 forfeit threshold for dummy agents
+    tokio::spawn(run_orchestrator_loop_with_delay(match_rx, app_state.clone(), None, replay_temp_dir.clone(), 10, 3));
 
     // Build router with WebSocket route
     let app = Router::new()

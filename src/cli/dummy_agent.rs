@@ -1,4 +1,4 @@
-use crate::server::protocol::{ClientMessage, ServerMessage, UnitAction, UnitSnapshot};
+use crate::server::protocol::{ClientMessage, ControlPointSnapshot, ServerMessage, UnitAction, UnitSnapshot};
 use crate::types::ids::UnitId;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
@@ -117,6 +117,7 @@ pub async fn run_dummy_agent(
                     ServerMessage::Observe {
                         tick,
                         units,
+                        control_points,
                         vp,
                         ..
                     } => {
@@ -124,9 +125,19 @@ pub async fn run_dummy_agent(
                         let actions = generate_random_actions(
                             &my_unit_ids,
                             &units,
+                            &control_points,
                             my_team,
                             &mut rng_seed,
                         );
+
+                        if tick < 3 {
+                            tracing::info!(
+                                "Agent {} tick {} CPs: {:?}, actions: {:?}",
+                                agent_name, tick,
+                                control_points.iter().map(|cp| (cp.id, cp.x, cp.y, cp.owner)).collect::<Vec<_>>(),
+                                actions
+                            );
+                        }
 
                         // Send actions
                         let action_msg = ClientMessage::Action { tick, actions };
@@ -195,10 +206,11 @@ pub async fn run_dummy_agent(
     }
 }
 
-/// Generate random actions for units using a simple LCG
+/// Generate actions for units with basic tactical awareness
 fn generate_random_actions(
     my_unit_ids: &[UnitId],
     visible_units: &[UnitSnapshot],
+    control_points: &[ControlPointSnapshot],
     my_team: u8,
     rng_seed: &mut u64,
 ) -> Vec<UnitAction> {
@@ -216,8 +228,16 @@ fn generate_random_actions(
         .filter(|u| !my_unit_ids.contains(&u.unit_id) && u.alive)
         .collect();
 
-    for unit in my_alive_units {
-        let action = generate_random_action_for_unit(unit, &enemy_units, my_team, rng_seed);
+    // Find unowned or enemy-owned control points worth contesting
+    let target_cps: Vec<&ControlPointSnapshot> = control_points
+        .iter()
+        .filter(|cp| cp.owner != Some(my_team))
+        .collect();
+
+    for (i, unit) in my_alive_units.iter().enumerate() {
+        let action = generate_action_for_unit(
+            unit, &enemy_units, &target_cps, my_team, i, rng_seed,
+        );
         actions.push(action);
     }
 
@@ -230,17 +250,58 @@ fn next_random(seed: &mut u64) -> u64 {
     *seed
 }
 
-/// Generate a random action for a single unit
-fn generate_random_action_for_unit(
+/// Generate an action for a single unit with tactical priorities:
+/// 1. Attack nearby enemies
+/// 2. Move toward nearest unowned control point
+/// 3. Hold position (already on a CP)
+fn generate_action_for_unit(
     unit: &UnitSnapshot,
     enemies: &[&UnitSnapshot],
+    target_cps: &[&ControlPointSnapshot],
     _my_team: u8,
+    unit_index: usize,
     rng_seed: &mut u64,
 ) -> UnitAction {
-    let roll = (next_random(rng_seed) % 100) as u32;
+    // Priority 1: Attack nearby enemies (within ~6 cells manhattan distance)
+    let mut closest_enemy: Option<(&UnitSnapshot, i32)> = None;
+    for enemy in enemies {
+        let dist = (enemy.x as i32 - unit.x as i32).abs() + (enemy.y as i32 - unit.y as i32).abs();
+        if dist <= 6 {
+            if closest_enemy.is_none() || dist < closest_enemy.unwrap().1 {
+                closest_enemy = Some((enemy, dist));
+            }
+        }
+    }
 
-    if roll < 60 {
-        // 60% - Move to a random position
+    if let Some((enemy, _)) = closest_enemy {
+        return UnitAction::Attack {
+            unit_id: unit.unit_id,
+            target_id: enemy.unit_id,
+        };
+    }
+
+    // Priority 2: Move toward a control point
+    // Distribute units: first 2 units go to CP by unit_index, rest go to nearest
+    if !target_cps.is_empty() {
+        let cp = if unit_index < target_cps.len() {
+            target_cps[unit_index]
+        } else {
+            // Go to nearest unowned CP
+            target_cps.iter().min_by_key(|cp| {
+                (cp.x as i32 - unit.x as i32).abs() + (cp.y as i32 - unit.y as i32).abs()
+            }).unwrap()
+        };
+
+        return UnitAction::Move {
+            unit_id: unit.unit_id,
+            target_x: cp.x,
+            target_y: cp.y,
+        };
+    }
+
+    // Priority 3: All CPs owned — random patrol or hold
+    let roll = (next_random(rng_seed) % 100) as u32;
+    if roll < 30 {
         let target_x = (next_random(rng_seed) % 64) as u16;
         let target_y = (next_random(rng_seed) % 64) as u16;
         UnitAction::Move {
@@ -248,25 +309,9 @@ fn generate_random_action_for_unit(
             target_x,
             target_y,
         }
-    } else if roll < 90 {
-        // 30% - Hold position
+    } else {
         UnitAction::Hold {
             unit_id: unit.unit_id,
-        }
-    } else {
-        // 10% - Attack a random visible enemy (if any)
-        if !enemies.is_empty() {
-            let idx = (next_random(rng_seed) % enemies.len() as u64) as usize;
-            let target = enemies[idx];
-            UnitAction::Attack {
-                unit_id: unit.unit_id,
-                target_id: target.unit_id,
-            }
-        } else {
-            // No enemies visible, hold instead
-            UnitAction::Hold {
-                unit_id: unit.unit_id,
-            }
         }
     }
 }

@@ -270,6 +270,7 @@ impl AgentSession {
             ClientMessage::Register { .. } => ("register", "none (already registered)"),
             ClientMessage::Queue {} => ("queue", "register"),
             ClientMessage::Action { .. } => ("action", "be in Playing state"),
+            ClientMessage::Surrender {} => ("surrender", "be in Playing state"),
             ClientMessage::Disconnect { .. } => {
                 return; // This should never happen
             }

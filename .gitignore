@@ -1,0 +1,15 @@
+# Secrets
+.env
+
+# Rust build artifacts
+/target/
+
+# Python
+__pycache__/
+*.pyc
+
+# Replays
+/replays/
+
+# OS
+.DS_Store

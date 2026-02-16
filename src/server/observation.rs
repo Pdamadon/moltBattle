@@ -200,6 +200,8 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
         }
     }
 
+    // TODO: Add team-specific resources, buildings, upgrades, production queues
+    // For now, return placeholder values for these fields (Phase 14+)
     ServerMessage::Observe {
         tick,
         units,
@@ -208,6 +210,13 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
         vp,
         energy,
         events,
+        minerals: 0,  // TODO: Extract from TeamResources
+        gas: 0,       // TODO: Extract from TeamResources
+        supply_used: 0,  // TODO: Extract from TeamResources
+        supply_cap: 0,   // TODO: Extract from TeamResources
+        buildings: vec![],  // TODO: Query building components
+        upgrades: vec![],   // TODO: Extract from TeamUpgrades
+        production_queues: vec![],  // TODO: Query ProductionQueue components
     }
 }
 

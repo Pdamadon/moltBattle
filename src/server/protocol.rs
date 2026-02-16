@@ -19,6 +19,8 @@ pub enum ClientMessage {
     },
     /// Graceful disconnect
     Disconnect { reason: String },
+    /// Agent surrenders the match
+    Surrender {},
 }
 
 /// Messages sent from server to agent
@@ -46,6 +48,13 @@ pub enum ServerMessage {
         vp: [u32; 2],
         energy: u32,
         events: Vec<EventSnapshot>,
+        minerals: i32,
+        gas: i32,
+        supply_used: u32,
+        supply_cap: u32,
+        buildings: Vec<BuildingSnapshot>,
+        upgrades: Vec<String>,
+        production_queues: Vec<ProductionQueueSnapshot>,
     },
     /// Confirms actions received for tick
     ActionAck { tick: u64 },
@@ -124,6 +133,18 @@ pub enum UnitAction {
         unit_id: UnitId,
         ability: String,  // "stim_pack", "siege_mode", "cloak"
     },
+    /// Worker gathers from specific resource (mineral patch or gas geyser)
+    Gather {
+        unit_id: UnitId,
+        resource_type: String,  // "minerals" or "gas"
+        target_x: u16,
+        target_y: u16,
+    },
+    /// Unit attacks enemy building by BuildingId
+    AttackBuilding {
+        unit_id: UnitId,
+        building_id: u16,
+    },
 }
 
 /// Initial unit data sent at match start
@@ -167,6 +188,28 @@ pub struct ResourceNodeSnapshot {
     pub active: bool,
     pub respawn_ticks_remaining: u64,
     pub channeling_team: Option<u8>,
+}
+
+/// Building state (fog-filtered)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BuildingSnapshot {
+    pub building_id: u16,
+    pub building_type: String,
+    pub x: u16,
+    pub y: u16,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub team: u8,
+    pub is_constructing: bool,
+    pub construction_progress: u8,  // 0-100
+}
+
+/// Production queue state (own buildings only)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProductionQueueSnapshot {
+    pub building_id: u16,
+    pub queue: Vec<String>,       // Unit type names in production order
+    pub current_progress: u8,     // 0-100 for currently producing unit
 }
 
 /// Simplified event for agents (LOD1 filtered)
@@ -356,5 +399,55 @@ mod tests {
 
         let deserialized: UnitAction = serde_json::from_str(&json).unwrap();
         assert_eq!(deserialized, action);
+    }
+
+    #[test]
+    fn test_gather_action_json() {
+        let action = UnitAction::Gather {
+            unit_id: UnitId::new(0, 5),
+            resource_type: "minerals".to_string(),
+            target_x: 10,
+            target_y: 15,
+        };
+
+        let json = serde_json::to_string(&action).unwrap();
+        assert!(json.contains(r#""type":"gather""#));
+        assert!(json.contains(r#""resource_type":"minerals""#));
+        assert!(json.contains(r#""target_x":10"#));
+        assert!(json.contains(r#""target_y":15"#));
+
+        let deserialized: UnitAction = serde_json::from_str(&json).unwrap();
+        assert_eq!(deserialized, action);
+    }
+
+    #[test]
+    fn test_attack_building_action_json() {
+        let action = UnitAction::AttackBuilding {
+            unit_id: UnitId::new(0, 3),
+            building_id: 42,
+        };
+
+        let json = serde_json::to_string(&action).unwrap();
+        assert!(json.contains(r#""type":"attack_building""#));
+        assert!(json.contains(r#""building_id":42"#));
+
+        let deserialized: UnitAction = serde_json::from_str(&json).unwrap();
+        assert_eq!(deserialized, action);
+    }
+
+    #[test]
+    fn test_surrender_message_json() {
+        let msg = ClientMessage::Surrender {};
+
+        let json = serde_json::to_string(&msg).unwrap();
+        assert!(json.contains(r#""type":"surrender""#));
+
+        let deserialized: ClientMessage = serde_json::from_str(&json).unwrap();
+        match deserialized {
+            ClientMessage::Surrender {} => {
+                // Success
+            }
+            _ => panic!("Wrong variant deserialized"),
+        }
     }
 }

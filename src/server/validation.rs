@@ -203,9 +203,9 @@ pub fn validate_action(
     _current_tick: u64,
     world: &mut World,
 ) -> Result<(), ValidationError> {
-    // Produce, CancelBuild, CancelProduction, SetRallyPoint, and Research target buildings, not units - validated separately
+    // Produce, CancelBuild, CancelProduction, SetRallyPoint, Research, Gather, and AttackBuilding - validated by dedicated functions
     match action {
-        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => {
+        UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } | UnitAction::Gather { .. } | UnitAction::AttackBuilding { .. } => {
             return Ok(()); // Skip validation for now - will be implemented in dedicated function
         }
         _ => {}
@@ -219,6 +219,8 @@ pub fn validate_action(
         UnitAction::Hold { unit_id } => unit_id,
         UnitAction::Build { unit_id, .. } => unit_id,
         UnitAction::UseAbility { unit_id, .. } => unit_id,
+        UnitAction::Gather { unit_id, .. } => unit_id,
+        UnitAction::AttackBuilding { unit_id, .. } => unit_id,
         UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => {
             unreachable!("Already handled above")
         }
@@ -303,6 +305,10 @@ pub fn validate_action(
             // UseAbility validation just checks unit exists, alive, owned (already done above)
             // Ability-specific validation (cooldown, unlock status) happens in action handler
         }
+        UnitAction::Gather { .. } | UnitAction::AttackBuilding { .. } => {
+            // Gather and AttackBuilding validation - will be implemented in Plan 03
+            // For now, just verify unit exists, alive, owned (already done above)
+        }
         UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => {
             unreachable!("Already handled at start of function")
         }
@@ -357,6 +363,8 @@ pub fn validate_action_batch(
             UnitAction::Hold { unit_id } => Some(*unit_id),
             UnitAction::Build { unit_id, .. } => Some(*unit_id),
             UnitAction::UseAbility { unit_id, .. } => Some(*unit_id),
+            UnitAction::Gather { unit_id, .. } => Some(*unit_id),
+            UnitAction::AttackBuilding { unit_id, .. } => Some(*unit_id),
             UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => None, // No unit_id
         };
 

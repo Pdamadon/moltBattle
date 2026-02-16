@@ -1,10 +1,10 @@
 use axum::{routing::get, Router};
 use clap::{Parser, Subcommand};
 use moltbots_sim::cli::runner::run_local_match;
-use moltbots_sim::server::orchestrator::run_orchestrator_loop;
+use moltbots_sim::server::orchestrator::run_orchestrator_loop_with_delay;
 use moltbots_sim::server::spectator::spectator_ws_handler;
 use moltbots_sim::server::websocket::{ws_handler, AppState, MatchRequest};
-use std::{collections::HashMap, net::SocketAddr, sync::Arc};
+use std::{collections::HashMap, net::SocketAddr, sync::Arc, time::Duration};
 use tokio::sync::{mpsc, Mutex};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -22,6 +22,15 @@ enum Commands {
     Serve {
         #[arg(long, default_value_t = 3030)]
         port: u16,
+        /// Timeout in ms for collecting agent actions each tick (increase for LLM agents)
+        #[arg(long, default_value_t = 5000)]
+        action_timeout_ms: u64,
+        /// Consecutive timeouts before a team forfeits
+        #[arg(long, default_value_t = 10)]
+        forfeit_threshold: u32,
+        /// Directory to save replay files (one per match)
+        #[arg(long)]
+        replay_dir: Option<std::path::PathBuf>,
     },
     /// Run a local match between two dummy agents
     Match {
@@ -53,8 +62,8 @@ async fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Serve { port } => {
-            run_server(port).await;
+        Commands::Serve { port, action_timeout_ms, forfeit_threshold, replay_dir } => {
+            run_server(port, action_timeout_ms, forfeit_threshold, replay_dir).await;
         }
         Commands::Match { port, replay_out } => {
             run_match(port, replay_out).await;
@@ -65,7 +74,7 @@ async fn main() {
     }
 }
 
-async fn run_server(port: u16) {
+async fn run_server(port: u16, action_timeout_ms: u64, forfeit_threshold: u32, replay_dir: Option<std::path::PathBuf>) {
     tracing::info!("Initializing MoltBots server...");
 
     // Create match request channel
@@ -80,8 +89,20 @@ async fn run_server(port: u16) {
         spectators: Arc::new(Mutex::new(Vec::new())),
     });
 
+    // Create replay directory if specified
+    if let Some(ref dir) = replay_dir {
+        std::fs::create_dir_all(dir).expect("Failed to create replay directory");
+    }
+
     // Spawn orchestrator loop
-    tokio::spawn(run_orchestrator_loop(match_rx, app_state.clone()));
+    tokio::spawn(run_orchestrator_loop_with_delay(
+        match_rx,
+        app_state.clone(),
+        Some(Duration::from_millis(100)),
+        replay_dir,
+        action_timeout_ms,
+        forfeit_threshold,
+    ));
 
     // Build router with WebSocket routes
     let app = Router::new()

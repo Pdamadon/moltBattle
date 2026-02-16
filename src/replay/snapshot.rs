@@ -22,7 +22,7 @@ pub struct MatchStateData {
     pub phase: u8, // 0=Setup, 1=Running, 2=Ended
     pub vp: [u32; 2],
     pub winner: Option<u8>,
-    pub win_reason: Option<u8>, // 0=VpThreshold, 1=TimeLimit, 2=Forfeit
+    pub win_reason: Option<u8>, // 0=VpThreshold, 1=TimeLimit, 2=Forfeit, 3=Elimination, 4=Surrender
     pub owned_objectives: [u8; 2],
 }
 
@@ -38,6 +38,8 @@ impl From<&MatchState> for MatchStateData {
             WinReason::VpThreshold => 0,
             WinReason::TimeLimit => 1,
             WinReason::Forfeit => 2,
+            WinReason::Elimination => 3,
+            WinReason::Surrender => 4,
         });
 
         Self {

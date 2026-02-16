@@ -11,8 +11,10 @@ pub enum MatchPhase {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WinReason {
     VpThreshold, // First to 1000 VP
-    TimeLimit,   // 12 minutes elapsed, highest VP wins
+    TimeLimit,   // Time elapsed, highest VP wins
     Forfeit,     // One team disconnected/forfeited
+    Elimination, // One team has no units and no buildings
+    Surrender,   // One team voluntarily surrendered
 }
 
 #[derive(Resource, Debug, Clone)]
@@ -57,21 +59,32 @@ impl MatchState {
     }
 
     /// Checks time limit and ends match if reached
-    /// Returns true if match ended due to time limit
-    pub fn check_time_limit(&mut self, current_tick: u64, max_ticks: u64) -> bool {
+    /// tiebreaker: [team0_resource_value, team1_resource_value] for VP tie resolution
+    pub fn check_time_limit_with_tiebreaker(
+        &mut self,
+        current_tick: u64,
+        max_ticks: u64,
+        tiebreaker: [u64; 2],
+    ) -> bool {
         if self.phase != MatchPhase::Running {
             return false;
         }
 
         if current_tick >= max_ticks {
-            // Determine winner by VP count
             let winner = if self.vp[0] > self.vp[1] {
                 0
             } else if self.vp[1] > self.vp[0] {
                 1
             } else {
-                // Tie: team 0 wins (deterministic tiebreaker)
-                0
+                // VP tied: use resource value tiebreaker
+                if tiebreaker[0] > tiebreaker[1] {
+                    0
+                } else if tiebreaker[1] > tiebreaker[0] {
+                    1
+                } else {
+                    // Both VP and resource value tied: team 0 wins (deterministic)
+                    0
+                }
             };
 
             self.end_match(winner, WinReason::TimeLimit);
@@ -79,6 +92,12 @@ impl MatchState {
         } else {
             false
         }
+    }
+
+    /// Checks time limit and ends match if reached
+    /// Returns true if match ended due to time limit
+    pub fn check_time_limit(&mut self, current_tick: u64, max_ticks: u64) -> bool {
+        self.check_time_limit_with_tiebreaker(current_tick, max_ticks, [0, 0])
     }
 
     /// Ends the match with the specified winner and reason
@@ -107,6 +126,16 @@ impl MatchState {
         let winner = if forfeiting_team == 0 { 1 } else { 0 };
         self.end_match(winner, WinReason::Forfeit);
     }
+
+    /// Handles a team surrender - the other team wins with Surrender reason
+    pub fn surrender(&mut self, surrendering_team: u8) {
+        if self.phase == MatchPhase::Ended {
+            return;
+        }
+
+        let winner = if surrendering_team == 0 { 1 } else { 0 };
+        self.end_match(winner, WinReason::Surrender);
+    }
 }
 
 impl Default for MatchState {
@@ -119,7 +148,7 @@ impl Default for MatchState {
 // - Each owned control point generates +1 VP per tick
 // - VP accumulates for each team independently
 // - First team to 1000 VP wins immediately
-// - At 12 minutes (7200 ticks), time limit triggers, highest VP wins
+// - At 20 minutes (12000 ticks), time limit triggers, highest VP wins
 
 #[cfg(test)]
 mod tests {
@@ -221,5 +250,87 @@ mod tests {
         state2.forfeit(0);
         assert_eq!(state2.winner, Some(1));
         assert_eq!(state2.win_reason, Some(WinReason::Forfeit));
+    }
+
+    #[test]
+    fn test_elimination_win_reason() {
+        let mut state = MatchState::new();
+        state.start();
+
+        // Team 1 eliminated, team 0 wins
+        state.end_match(0, WinReason::Elimination);
+        assert!(state.is_ended());
+        assert_eq!(state.winner, Some(0));
+        assert_eq!(state.win_reason, Some(WinReason::Elimination));
+    }
+
+    #[test]
+    fn test_surrender() {
+        let mut state = MatchState::new();
+        state.start();
+
+        // Team 1 surrenders, team 0 wins
+        state.surrender(1);
+        assert!(state.is_ended());
+        assert_eq!(state.winner, Some(0));
+        assert_eq!(state.win_reason, Some(WinReason::Surrender));
+
+        // Test team 0 surrendering
+        let mut state2 = MatchState::new();
+        state2.start();
+        state2.surrender(0);
+        assert_eq!(state2.winner, Some(1));
+        assert_eq!(state2.win_reason, Some(WinReason::Surrender));
+    }
+
+    #[test]
+    fn test_surrender_after_match_ended() {
+        let mut state = MatchState::new();
+        state.start();
+
+        // End match via VP threshold
+        state.add_vp(0, 1000);
+        assert!(state.is_ended());
+        assert_eq!(state.win_reason, Some(WinReason::VpThreshold));
+
+        // Try to surrender after match ended - should be no-op
+        state.surrender(1);
+        assert_eq!(state.win_reason, Some(WinReason::VpThreshold), "Win reason should remain VpThreshold");
+        assert_eq!(state.winner, Some(0), "Winner should remain team 0");
+    }
+
+    #[test]
+    fn test_time_limit_tiebreaker_resource_value() {
+        let mut state = MatchState::new();
+        state.start();
+
+        // Set VP equal
+        state.add_vp(0, 200);
+        state.add_vp(1, 200);
+
+        // Check time limit with resource value tiebreaker
+        // Team 0 has 5000 resource value, team 1 has 3000
+        let ended = state.check_time_limit_with_tiebreaker(12000, 12000, [5000, 3000]);
+        assert!(ended);
+        assert!(state.is_ended());
+        assert_eq!(state.winner, Some(0), "Team 0 should win with higher resource value");
+        assert_eq!(state.win_reason, Some(WinReason::TimeLimit));
+    }
+
+    #[test]
+    fn test_time_limit_tiebreaker_both_tied() {
+        let mut state = MatchState::new();
+        state.start();
+
+        // Set VP equal
+        state.add_vp(0, 200);
+        state.add_vp(1, 200);
+
+        // Check time limit with both VP and resource value tied
+        let ended = state.check_time_limit_with_tiebreaker(12000, 12000, [3000, 3000]);
+        assert!(ended);
+        assert!(state.is_ended());
+        assert_eq!(state.winner, Some(0), "Team 0 should win when both VP and resource value tied (deterministic)");
+        assert_eq!(state.win_reason, Some(WinReason::TimeLimit));
     }
 }
