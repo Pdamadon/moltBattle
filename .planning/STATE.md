@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 
 ## Current Position
 
-Phase: 13 of 18 complete (Map Expansion & Terrain verified)
-Plan: —
-Status: Phase 13 verified, ready for Phase 14
-Last activity: 2026-02-15 — Phase 13 verified (24/24 must-haves passed)
+Phase: 14 of 18 in progress (Agent API & Win Conditions)
+Plan: 14-01 of 3 complete
+Status: In progress
+Last activity: 2026-02-16 — Completed 14-01-PLAN.md (protocol variants and RTS observations)
 
-Progress: [█████░░░░░] 57% (of v2.0 milestone — 26/46 plans)
+Progress: [█████░░░░░] 59% (of v2.0 milestone — 27/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [█████░░░░░] 57% (of v2.0 milestone — 26/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 26
+- Total plans completed: 27
 - Average duration: 5.9 min
-- Total execution time: 2.58 hours
+- Total execution time: 2.66 hours
 
 **By Phase (v2.0):**
 
@@ -47,12 +47,13 @@ Progress: [█████░░░░░] 57% (of v2.0 milestone — 26/46 plan
 | 11    | 4     | 25m    | 6.3m     |
 | 12    | 6     | 35m    | 5.8m     |
 | 13    | 4     | 58m    | 14.5m    |
+| 14    | 1     | 4m     | 4.0m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 13-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min
+- Plans 08-01 to 14-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min
 - Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 in progress
 
 *Will update after each plan completion*
 
@@ -177,6 +178,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 13-03 | Miss consumes cooldown | Prevents free attacks, maintains DPS tradeoff for low ground |
 | 13-03 | Firebat cone applies elevation per-target | Each cone target has independent miss roll based on relative elevation |
 | 13-03 | rand_chacha downgraded to 0.3 | Compatible with rand 0.8 Rng trait (0.10 incompatible) |
+| 14-02 | Elimination check priority before time limit | Ensures instant victory when team eliminated, even at tick 12000 |
+| 14-02 | Resource value tiebreaker = sum(minerals+gas) | Uses balance.ron cost data for all alive units and buildings |
+| 14-02 | Both units AND buildings required for elimination | Team with only buildings or only units is still alive |
+| 14-02 | Time limit 20 minutes (12000 ticks) | Changed from 7200 ticks (12 minutes) to match PRD for larger map |
 
 ### Pending Todos
 
@@ -266,14 +271,25 @@ Key architectural decisions from v1.0 that carry forward:
 - AI needs update to prioritize high ground positioning before engaging
 - Balance DOA risk: rush timing must be playtested before building all features
 - Replay format versioning (v2.0 incompatible with v1.0) must be addressed before Phase 18
+- MatchEnded event reason codes now 0-4 (was 0-2), affects replay compatibility
 
 ## Session Continuity
 
-Last session: 2026-02-15
-Stopped at: Phase 13 verified and complete
+Last session: 2026-02-16
+Stopped at: Completed 14-02-PLAN.md
 Resume file: None
-Next up: Phase 14 (Agent API & Win Conditions)
+Next up: Phase 14 Plan 03 (Agent action handlers)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Phase 13 complete (Map Expansion & Terrain verified) ✅*
+*Last updated: 2026-02-16 — Completed 14-02-PLAN.md (Elimination and time limit win conditions) ✅*
+
+**Phase 14 (Agent API & Win Conditions):**
+- ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
+- ✅ 14-02 COMPLETE - Elimination and time limit win conditions
+- ✅ Elimination detection checks both units AND buildings per team
+- ✅ Resource value tiebreaker (minerals + gas) for VP ties at time limit
+- ✅ Time limit corrected to 20 minutes (12000 ticks)
+- ✅ win_check_system handles all 5 win conditions with priority ordering
+- ✅ 285 tests passing (up from 279)
+- 🔄 14-03 pending - Agent action handlers for Gather, AttackBuilding, Surrender
