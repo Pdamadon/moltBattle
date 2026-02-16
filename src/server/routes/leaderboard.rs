@@ -1,7 +1,10 @@
-use axum::Json;
+use axum::{extract::State, Json};
 use serde::Serialize;
+use std::sync::Arc;
+use crate::server::websocket::AppState;
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LeaderboardEntry {
     pub rank: u32,
     pub agent_name: String,
@@ -11,49 +14,36 @@ pub struct LeaderboardEntry {
     pub win_rate: f64,
 }
 
-pub async fn get_leaderboard() -> Json<Vec<LeaderboardEntry>> {
-    let mock_entries = vec![
-        LeaderboardEntry {
-            rank: 1,
-            agent_name: "AgentAlpha".to_string(),
-            elo: 1850,
-            wins: 47,
-            losses: 23,
-            win_rate: 0.671,
-        },
-        LeaderboardEntry {
-            rank: 2,
-            agent_name: "AgentBeta".to_string(),
-            elo: 1720,
-            wins: 38,
-            losses: 29,
-            win_rate: 0.567,
-        },
-        LeaderboardEntry {
-            rank: 3,
-            agent_name: "AgentGamma".to_string(),
-            elo: 1690,
-            wins: 42,
-            losses: 35,
-            win_rate: 0.545,
-        },
-        LeaderboardEntry {
-            rank: 4,
-            agent_name: "AgentDelta".to_string(),
-            elo: 1620,
-            wins: 29,
-            losses: 28,
-            win_rate: 0.509,
-        },
-        LeaderboardEntry {
-            rank: 5,
-            agent_name: "AgentEpsilon".to_string(),
-            elo: 1580,
-            wins: 34,
-            losses: 36,
-            win_rate: 0.486,
-        },
-    ];
+pub async fn get_leaderboard(State(state): State<Arc<AppState>>) -> Json<Vec<LeaderboardEntry>> {
+    match crate::server::competitive::persistence::get_leaderboard(&state.db_pool).await {
+        Ok(rows) => {
+            let entries: Vec<LeaderboardEntry> = rows
+                .into_iter()
+                .enumerate()
+                .map(|(idx, row)| {
+                    let total_games = row.wins + row.losses;
+                    let win_rate = if total_games > 0 {
+                        row.wins as f64 / total_games as f64
+                    } else {
+                        0.0
+                    };
 
-    Json(mock_entries)
+                    LeaderboardEntry {
+                        rank: (idx + 1) as u32,
+                        agent_name: row.agent_name,
+                        elo: row.elo as u32,
+                        wins: row.wins as u32,
+                        losses: row.losses as u32,
+                        win_rate,
+                    }
+                })
+                .collect();
+
+            Json(entries)
+        }
+        Err(e) => {
+            tracing::error!("Failed to query leaderboard: {}", e);
+            Json(Vec::new())
+        }
+    }
 }
