@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 15 of 18 (Viewer Update)
-Plan: 2 of 5 complete
+Plan: 4 of 5 complete
 Status: In progress
-Last activity: 2026-02-16 — Completed 15-02-PLAN.md
+Last activity: 2026-02-16 — Completed 15-04-PLAN.md
 
-Progress: [██████░░░░] 70% (of v2.0 milestone — 32/46 plans)
+Progress: [██████░░░░] 72% (of v2.0 milestone — 33/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [██████░░░░] 70% (of v2.0 milestone — 32/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 32
-- Average duration: 5.5 min
-- Total execution time: 2.90 hours
+- Total plans completed: 33
+- Average duration: 5.3 min
+- Total execution time: 2.92 hours
 
 **By Phase (v2.0):**
 
@@ -48,12 +48,12 @@ Progress: [██████░░░░] 70% (of v2.0 milestone — 32/46 plan
 | 12    | 6     | 35m    | 5.8m     |
 | 13    | 4     | 58m    | 14.5m    |
 | 14    | 3     | 13m    | 4.3m     |
-| 15    | 2     | 5m     | 2.5m     |
+| 15    | 4     | 6m     | 1.5m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 15-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min
-- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 3min (no logic)
+- Plans 08-01 to 15-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 1min
+- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 1-3min (no logic)
 - Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 complete ✅
 
 *Will update after each plan completion*
@@ -194,6 +194,9 @@ Key architectural decisions from v1.0 that carry forward:
 | 15-02 | Hardcode terrain elevation in viewer | Terrain is static (set once at match setup), so hardcoding matches Rust setup.rs exactly |
 | 15-02 | Vertex-based elevation with PlaneGeometry | 96x96 vertices manipulated via position.setY(elevation * 0.5) for visual height |
 | 15-02 | Vertex colors for terrain features | Low ground/high ground/obstacles use distinct colors without texture mapping |
+| 15-04 | Unit geometry selection by role | worker=cube, infantry=box, vehicle=long, tech=octahedron, fast=sphere, sniper=cylinder |
+| 15-04 | Map skirmisher -> marine for v1.0 replays | Backwards compatibility for deprecated unit type |
+| 15-04 | Silently ignore unknown unit types | Graceful degradation for future unit additions |
 
 ### Pending Todos
 
@@ -288,13 +291,13 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-16
-Stopped at: Completed 15-01-PLAN.md
+Stopped at: Completed 15-04-PLAN.md
 Resume file: None
-Next up: Phase 15 Plan 02 (Viewer UI components)
+Next up: Phase 15 Plan 05 (Buildings.tsx update)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-16 — Completed 15-01-PLAN.md*
+*Last updated: 2026-02-16 — Completed 15-04-PLAN.md*
 
 **Phase 14 (Agent API & Win Conditions):**
 - ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
@@ -326,3 +329,8 @@ Next up: Phase 15 Plan 02 (Viewer UI components)
 - ✅ Viewer.tsx updated: camera [48,70,85], grid 96x96, orbit target [48,0,48], old ground plane removed
 - ✅ Battlefield.tsx renders Terrain component as first child
 - ✅ TypeScript compiles clean, production build succeeds in 1.93s
+- ✅ 15-04 COMPLETE - Units.tsx with 9 v2.0 unit type geometries
+- ✅ All unit types have distinct shapes: worker (cube), marine (box), marauder (chunky), tank (long), firebat (wide), scout (sphere), disruptor (octahedron), sniper (cylinder)
+- ✅ v1.0 backwards compatibility: skirmisher -> marine mapping
+- ✅ Null-safe unknown unit type handling
+- ✅ TypeScript compiles clean, production build succeeds in 1.91s
