@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 15 of 18 (Viewer Update)
-Plan: 4 of 5 complete
+Plan: 3 of 5 complete
 Status: In progress
-Last activity: 2026-02-16 — Completed 15-04-PLAN.md
+Last activity: 2026-02-16 — Completed 15-03-PLAN.md
 
 Progress: [██████░░░░] 72% (of v2.0 milestone — 33/46 plans)
 
@@ -35,7 +35,7 @@ Progress: [██████░░░░] 72% (of v2.0 milestone — 33/46 plan
 **v2.0 Velocity:**
 - Total plans completed: 33
 - Average duration: 5.3 min
-- Total execution time: 2.92 hours
+- Total execution time: 2.94 hours
 
 **By Phase (v2.0):**
 
@@ -48,12 +48,12 @@ Progress: [██████░░░░] 72% (of v2.0 milestone — 33/46 plan
 | 12    | 6     | 35m    | 5.8m     |
 | 13    | 4     | 58m    | 14.5m    |
 | 14    | 3     | 13m    | 4.3m     |
-| 15    | 4     | 6m     | 1.5m     |
+| 15    | 3     | 8m     | 2.7m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 15-04: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 1min
-- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 1-3min (no logic)
+- Plans 08-01 to 15-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 2min
+- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 2-3min (no logic)
 - Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 complete ✅
 
 *Will update after each plan completion*
@@ -194,6 +194,9 @@ Key architectural decisions from v1.0 that carry forward:
 | 15-02 | Hardcode terrain elevation in viewer | Terrain is static (set once at match setup), so hardcoding matches Rust setup.rs exactly |
 | 15-02 | Vertex-based elevation with PlaneGeometry | 96x96 vertices manipulated via position.setY(elevation * 0.5) for visual height |
 | 15-02 | Vertex colors for terrain features | Low ground/high ground/obstacles use distinct colors without texture mapping |
+| 15-03 | Inline geometry for buildings | Avoids R3F geometry sharing/disposal issues with shared refs |
+| 15-03 | heightOffset = geometryHeight/2 * scaleY for construction | Ground-level base alignment during Y-axis construction progress |
+| 15-03 | Building health bars at centerY + 1.0 | Buildings vary in height (1.0-2.2), use actual center Y + fixed offset |
 | 15-04 | Unit geometry selection by role | worker=cube, infantry=box, vehicle=long, tech=octahedron, fast=sphere, sniper=cylinder |
 | 15-04 | Map skirmisher -> marine for v1.0 replays | Backwards compatibility for deprecated unit type |
 | 15-04 | Silently ignore unknown unit types | Graceful degradation for future unit additions |
@@ -291,13 +294,13 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-16
-Stopped at: Completed 15-04-PLAN.md
+Stopped at: Completed 15-03-PLAN.md
 Resume file: None
-Next up: Phase 15 Plan 05 (Buildings.tsx update)
+Next up: Phase 15 Plan 04 (Resource UI components)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-16 — Completed 15-04-PLAN.md*
+*Last updated: 2026-02-16 — Completed 15-03-PLAN.md*
 
 **Phase 14 (Agent API & Win Conditions):**
 - ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
@@ -329,8 +332,10 @@ Next up: Phase 15 Plan 05 (Buildings.tsx update)
 - ✅ Viewer.tsx updated: camera [48,70,85], grid 96x96, orbit target [48,0,48], old ground plane removed
 - ✅ Battlefield.tsx renders Terrain component as first child
 - ✅ TypeScript compiles clean, production build succeeds in 1.93s
-- ✅ 15-04 COMPLETE - Units.tsx with 9 v2.0 unit type geometries
-- ✅ All unit types have distinct shapes: worker (cube), marine (box), marauder (chunky), tank (long), firebat (wide), scout (sphere), disruptor (octahedron), sniper (cylinder)
-- ✅ v1.0 backwards compatibility: skirmisher -> marine mapping
-- ✅ Null-safe unknown unit type handling
-- ✅ TypeScript compiles clean, production build succeeds in 1.91s
+- ✅ 15-03 COMPLETE - Buildings.tsx with 8 building types and construction progress
+- ✅ All 8 building types have distinct 3D meshes (TownHall, Barracks, Armory, TechLab, Refinery, Turret, SupplyDepot, Watchtower)
+- ✅ Team colors (blue/red), Y-axis construction scaling, yellow emissive glow during construction
+- ✅ Building health bars via getBuildingCenter helper with heightOffset calculation
+- ✅ HealthBars.tsx extended to render both units and buildings
+- ✅ Battlefield.tsx renders Buildings after Terrain
+- ✅ TypeScript compiles clean, production build succeeds in 1.92s
