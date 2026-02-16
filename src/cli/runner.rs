@@ -1,4 +1,5 @@
 use crate::cli::dummy_agent::{run_dummy_agent, MatchResult};
+use crate::server::competitive;
 use crate::server::orchestrator::run_orchestrator_loop_with_delay;
 use crate::server::websocket::{ws_handler, AppState, MatchRequest};
 use axum::{routing::get, Router};
@@ -24,6 +25,14 @@ pub async fn run_local_match(
         None
     };
 
+    // Create in-memory database pool for local match (no persistence needed)
+    let db_pool = sqlx::SqlitePool::connect("sqlite::memory:")
+        .await
+        .expect("Failed to create in-memory database pool");
+    competitive::db::run_migrations(&db_pool)
+        .await
+        .expect("Failed to run database migrations");
+
     // Create match request channel
     let (match_tx, match_rx) = mpsc::channel::<MatchRequest>(32);
 
@@ -34,6 +43,7 @@ pub async fn run_local_match(
         match_tx,
         match_assignments: Arc::new(Mutex::new(HashMap::new())),
         spectators: Arc::new(Mutex::new(Vec::new())),
+        db_pool,
     });
 
     // Spawn orchestrator loop with no tick delay (fast mode for local matches)

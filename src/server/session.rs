@@ -188,6 +188,15 @@ impl AgentSession {
 
         tracing::info!("Agent registered: {} ({})", agent_name, agent_id);
 
+        // Persist agent to database
+        if let Err(e) = crate::server::competitive::db::ensure_agent_exists(
+            &self.app_state.db_pool,
+            &agent_id,
+            agent_name,
+        ).await {
+            tracing::error!("Failed to persist agent to database: {}", e);
+        }
+
         // Send confirmation
         let _ = self
             .tx
@@ -345,20 +354,26 @@ mod tests {
     use std::collections::HashMap;
     use tokio::sync::Mutex;
 
-    fn create_test_app_state() -> Arc<AppState> {
+    async fn create_test_app_state() -> Arc<AppState> {
         let (match_tx, _match_rx) = mpsc::channel(32);
+
+        // Create in-memory SQLite pool for tests
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        crate::server::competitive::db::run_migrations(&pool).await.unwrap();
+
         Arc::new(AppState {
             agent_registry: Arc::new(Mutex::new(HashMap::new())),
             match_queue: Arc::new(Mutex::new(Vec::new())),
             match_tx,
             match_assignments: Arc::new(Mutex::new(HashMap::new())),
             spectators: Arc::new(Mutex::new(Vec::new())),
+            db_pool: pool,
         })
     }
 
     #[tokio::test]
     async fn test_register_flow() {
-        let app_state = create_test_app_state();
+        let app_state = create_test_app_state().await;
         let (tx, mut rx) = mpsc::channel(32);
         let mut session = AgentSession::new(tx, app_state.clone());
 
@@ -393,7 +408,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_queue_flow() {
-        let app_state = create_test_app_state();
+        let app_state = create_test_app_state().await;
         let (tx, mut rx) = mpsc::channel(32);
         let mut session = AgentSession::new(tx, app_state.clone());
 
@@ -430,7 +445,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_invalid_transition() {
-        let app_state = create_test_app_state();
+        let app_state = create_test_app_state().await;
         let (tx, mut rx) = mpsc::channel(32);
         let mut session = AgentSession::new(tx, app_state);
 
@@ -452,7 +467,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_invalid_agent_name() {
-        let app_state = create_test_app_state();
+        let app_state = create_test_app_state().await;
         let (tx, mut rx) = mpsc::channel(32);
         let mut session = AgentSession::new(tx, app_state);
 
@@ -502,7 +517,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_disconnect_cleanup() {
-        let app_state = create_test_app_state();
+        let app_state = create_test_app_state().await;
         let (tx, mut rx) = mpsc::channel(32);
         let mut session = AgentSession::new(tx, app_state.clone());
 

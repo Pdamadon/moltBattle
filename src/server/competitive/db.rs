@@ -23,8 +23,21 @@ pub async fn run_migrations(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     // SQLite doesn't support multiple statements in one execute, so we run them separately
     for statement in migration_sql.split(';') {
         let trimmed = statement.trim();
-        if !trimmed.is_empty() && !trimmed.starts_with("--") {
-            sqlx::query(trimmed).execute(pool).await?;
+
+        // Skip empty statements and comment-only lines
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        // Remove SQL comments (lines starting with --)
+        let cleaned: Vec<&str> = trimmed
+            .lines()
+            .filter(|line| !line.trim().starts_with("--"))
+            .collect();
+        let cleaned_statement = cleaned.join("\n").trim().to_string();
+
+        if !cleaned_statement.is_empty() {
+            sqlx::query(&cleaned_statement).execute(pool).await?;
         }
     }
 

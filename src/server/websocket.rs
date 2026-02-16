@@ -49,6 +49,8 @@ pub struct AppState {
     pub match_assignments: Arc<Mutex<HashMap<String, MatchAssignment>>>,
     /// Tracks connected spectators
     pub spectators: Arc<Mutex<Vec<crate::server::spectator::SpectatorInfo>>>,
+    /// SQLite database pool for competitive infrastructure
+    pub db_pool: sqlx::SqlitePool,
 }
 
 /// WebSocket upgrade handler

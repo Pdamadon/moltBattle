@@ -1,4 +1,5 @@
 use moltbots_sim::cli::runner::run_local_match;
+use moltbots_sim::server::competitive;
 use moltbots_sim::server::orchestrator::run_orchestrator_loop_with_delay;
 use moltbots_sim::server::protocol::{ClientMessage, ServerMessage};
 use moltbots_sim::server::websocket::{ws_handler, AppState, MatchRequest};
@@ -13,6 +14,14 @@ use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 /// Helper to start a test server on a specific port
 async fn start_test_server(port: u16) -> tokio::task::JoinHandle<()> {
+    // Create in-memory database pool for test server
+    let db_pool = sqlx::SqlitePool::connect("sqlite::memory:")
+        .await
+        .expect("Failed to create in-memory database pool");
+    competitive::db::run_migrations(&db_pool)
+        .await
+        .expect("Failed to run database migrations");
+
     let (match_tx, match_rx) = mpsc::channel::<MatchRequest>(32);
 
     let app_state = Arc::new(AppState {
@@ -21,6 +30,7 @@ async fn start_test_server(port: u16) -> tokio::task::JoinHandle<()> {
         match_tx,
         match_assignments: Arc::new(Mutex::new(HashMap::new())),
         spectators: Arc::new(Mutex::new(Vec::new())),
+        db_pool,
     });
 
     // Spawn orchestrator with no tick delay (fast mode for tests)

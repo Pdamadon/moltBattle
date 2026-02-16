@@ -1,6 +1,7 @@
 use axum::{routing::get, Router};
 use clap::{Parser, Subcommand};
 use moltbots_sim::cli::runner::run_local_match;
+use moltbots_sim::server::competitive;
 use moltbots_sim::server::orchestrator::run_orchestrator_loop_with_delay;
 use moltbots_sim::server::routes::{agents, leaderboard, matches};
 use moltbots_sim::server::spectator::spectator_ws_handler;
@@ -79,6 +80,15 @@ async fn main() {
 async fn run_server(port: u16, action_timeout_ms: u64, forfeit_threshold: u32, replay_dir: Option<std::path::PathBuf>) {
     tracing::info!("Initializing MoltBots server...");
 
+    // Create database pool and run migrations
+    let db_pool = competitive::db::create_pool("moltbattle.db")
+        .await
+        .expect("Failed to create database pool");
+
+    competitive::db::run_migrations(&db_pool)
+        .await
+        .expect("Failed to run database migrations");
+
     // Create match request channel
     let (match_tx, match_rx) = mpsc::channel::<MatchRequest>(32);
 
@@ -89,6 +99,7 @@ async fn run_server(port: u16, action_timeout_ms: u64, forfeit_threshold: u32, r
         match_tx,
         match_assignments: Arc::new(Mutex::new(HashMap::new())),
         spectators: Arc::new(Mutex::new(Vec::new())),
+        db_pool,
     });
 
     // Create replay directory if specified
