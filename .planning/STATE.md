@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 14 of 18 complete (Agent API & Win Conditions)
-Plan: 14-03 of 3 complete
-Status: Phase complete
-Last activity: 2026-02-16 — Completed 14-03-PLAN.md (agent action handlers)
+Plan: 3 of 3 complete
+Status: Phase 14 verified (22/22 must-haves)
+Last activity: 2026-02-16 — Phase 14 complete and verified
 
-Progress: [█████░░░░░] 63% (of v2.0 milestone — 29/46 plans)
+Progress: [██████░░░░] 65% (of v2.0 milestone — 30/46 plans)
 
 ## Performance Metrics
 
@@ -281,18 +281,19 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-16
-Stopped at: Completed 14-03-PLAN.md
+Stopped at: Phase 14 complete and verified
 Resume file: None
-Next up: Phase 15 (Agent SDK)
+Next up: Phase 15 (Viewer Update)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-16 — Completed 14-03-PLAN.md (Agent action handlers for Gather, AttackBuilding, Surrender) ✅*
+*Last updated: 2026-02-16 — Phase 14 complete and verified (22/22 must-haves) ✅*
 
 **Phase 14 (Agent API & Win Conditions):**
 - ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
 - ✅ 14-02 COMPLETE - Elimination and time limit win conditions
 - ✅ 14-03 COMPLETE - Agent action handlers for Gather, AttackBuilding, Surrender
+- ✅ VERIFIED - 22/22 must-haves, 296 tests passing, surrender fully wired
 - ✅ Gather action handler sets worker HarvestState to target specific resource
 - ✅ AttackBuilding action handler moves unit toward enemy building via pathfinding
 - ✅ Surrender handling stub in session.rs (full wiring deferred)

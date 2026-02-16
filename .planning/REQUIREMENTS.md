@@ -99,23 +99,23 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Agent API
 
-- [ ] **API-01**: Agent can send build command (worker builds building at position)
-- [ ] **API-02**: Agent can send produce command (building queues unit production)
-- [ ] **API-03**: Agent can send research command (building researches upgrade)
-- [ ] **API-04**: Agent can send gather command (worker harvests specific resource)
-- [ ] **API-05**: Agent can send rally command (set rally point on production building)
-- [ ] **API-06**: Agent can send ability command (unit uses specific ability)
-- [ ] **API-07**: Agent can send attack_building command (unit attacks enemy building)
-- [ ] **API-08**: Agent can send surrender command
-- [ ] **API-09**: Observations include: resources (minerals, gas, supply used/cap), buildings (own + visible enemy), upgrades, production queues
-- [ ] **API-10**: All new commands are validated server-side with descriptive error messages
+- [x] **API-01**: Agent can send build command (worker builds building at position)
+- [x] **API-02**: Agent can send produce command (building queues unit production)
+- [x] **API-03**: Agent can send research command (building researches upgrade)
+- [x] **API-04**: Agent can send gather command (worker harvests specific resource)
+- [x] **API-05**: Agent can send rally command (set rally point on production building)
+- [x] **API-06**: Agent can send ability command (unit uses specific ability)
+- [x] **API-07**: Agent can send attack_building command (unit attacks enemy building)
+- [x] **API-08**: Agent can send surrender command
+- [x] **API-09**: Observations include: resources (minerals, gas, supply used/cap), buildings (own + visible enemy), upgrades, production queues
+- [x] **API-10**: All new commands are validated server-side with descriptive error messages
 
 ### Win Conditions
 
-- [ ] **WIN-01**: Elimination: opponent loses all buildings and all units = instant win
-- [ ] **WIN-02**: VP Victory: first team to 1000 VP from control points
-- [ ] **WIN-03**: Time limit: 20 minutes, team with more VP wins (tiebreaker: total resource value of remaining army + buildings)
-- [ ] **WIN-04**: Surrender: agent sends surrender command
+- [x] **WIN-01**: Elimination: opponent loses all buildings and all units = instant win
+- [x] **WIN-02**: VP Victory: first team to 1000 VP from control points
+- [x] **WIN-03**: Time limit: 20 minutes, team with more VP wins (tiebreaker: total resource value of remaining army + buildings)
+- [x] **WIN-04**: Surrender: agent sends surrender command
 
 ### Web Portal (carried from v1.0)
 
@@ -269,20 +269,20 @@ Updated during roadmap creation.
 | MAP-07 | Phase 13 | Complete |
 | MAP-08 | Phase 13 | Complete |
 | MAP-09 | Phase 13 | Complete |
-| API-01 | Phase 14 | Pending |
-| API-02 | Phase 14 | Pending |
-| API-03 | Phase 14 | Pending |
-| API-04 | Phase 14 | Pending |
-| API-05 | Phase 14 | Pending |
-| API-06 | Phase 14 | Pending |
-| API-07 | Phase 14 | Pending |
-| API-08 | Phase 14 | Pending |
-| API-09 | Phase 14 | Pending |
-| API-10 | Phase 14 | Pending |
-| WIN-01 | Phase 14 | Pending |
-| WIN-02 | Phase 14 | Pending |
-| WIN-03 | Phase 14 | Pending |
-| WIN-04 | Phase 14 | Pending |
+| API-01 | Phase 14 | Complete |
+| API-02 | Phase 14 | Complete |
+| API-03 | Phase 14 | Complete |
+| API-04 | Phase 14 | Complete |
+| API-05 | Phase 14 | Complete |
+| API-06 | Phase 14 | Complete |
+| API-07 | Phase 14 | Complete |
+| API-08 | Phase 14 | Complete |
+| API-09 | Phase 14 | Complete |
+| API-10 | Phase 14 | Complete |
+| WIN-01 | Phase 14 | Complete |
+| WIN-02 | Phase 14 | Complete |
+| WIN-03 | Phase 14 | Complete |
+| WIN-04 | Phase 14 | Complete |
 | VIEW-07 | Phase 15 | Pending |
 | VIEW-08 | Phase 15 | Pending |
 | VIEW-09 | Phase 15 | Pending |

@@ -40,7 +40,7 @@ The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full r
 - [x] **Phase 11: Combat System** - Damage types and armor classes create counter-play
 - [x] **Phase 12: Upgrades & Tech** - Research unlocks weapons, armor, and advanced abilities
 - [x] **Phase 13: Map Expansion & Terrain** - 96x96 map with high ground, expansions, and control points
-- [ ] **Phase 14: Agent API & Win Conditions** - Updated API supports RTS commands and win conditions
+- [x] **Phase 14: Agent API & Win Conditions** - Updated API supports RTS commands and win conditions
 - [ ] **Phase 15: Viewer Update** - 3D viewer renders RTS features (buildings, production, terrain)
 - [ ] **Phase 16: Web Portal** - Landing page, leaderboards, match browsing, agent profiles
 - [ ] **Phase 17: Competitive Infrastructure** - Matchmaking, ELO ranking, match lifecycle
@@ -187,9 +187,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 14-01-PLAN.md — Protocol extensions (Gather, AttackBuilding, Surrender) + enhanced observations (RTS data)
-- [ ] 14-02-PLAN.md — Win conditions (elimination, surrender, time limit fix, tiebreaker)
-- [ ] 14-03-PLAN.md — Orchestrator wiring + validation for new commands
+- [x] 14-01-PLAN.md — Protocol extensions (Gather, AttackBuilding, Surrender) + enhanced observations (RTS data)
+- [x] 14-02-PLAN.md — Win conditions (elimination, surrender, time limit fix, tiebreaker)
+- [x] 14-03-PLAN.md — Orchestrator wiring + validation for new commands
 
 ### Phase 15: Viewer Update
 **Goal**: 3D viewer renders all RTS features (buildings, production, terrain, harvesting)
