@@ -1,4 +1,5 @@
 import Terrain from './Terrain';
+import MineralPatches from './MineralPatches';
 import Buildings from './Buildings';
 import Units from './Units';
 import ControlPoints from './ControlPoints';
@@ -9,6 +10,7 @@ export default function Battlefield() {
   return (
     <group>
       <Terrain />
+      <MineralPatches />
       <Buildings />
       <Units />
       <ControlPoints />
