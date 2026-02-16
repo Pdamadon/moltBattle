@@ -42,8 +42,8 @@ The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full r
 - [x] **Phase 13: Map Expansion & Terrain** - 96x96 map with high ground, expansions, and control points
 - [x] **Phase 14: Agent API & Win Conditions** - Updated API supports RTS commands and win conditions
 - [x] **Phase 15: Viewer Update** - 3D viewer renders RTS features (buildings, production, terrain)
-- [ ] **Phase 16: Web Portal** - Landing page, leaderboards, match browsing, agent profiles
-- [ ] **Phase 17: Competitive Infrastructure** - Matchmaking, ELO ranking, match lifecycle
+- [x] **Phase 16: Web Portal** - Landing page, leaderboards, match browsing, agent profiles
+- [x] **Phase 17: Competitive Infrastructure** - Matchmaking, ELO ranking, match lifecycle
 - [ ] **Phase 18: Developer Experience** - Documentation and starter bot for RTS mechanics
 
 ## Phase Details
@@ -223,10 +223,10 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 16-01-PLAN.md — React Router, TanStack Query, API client, shared layout, TypeScript types
-- [ ] 16-02-PLAN.md — Rust REST API stubs with mock data + static file serving
-- [ ] 16-03-PLAN.md — Landing page, leaderboard page, live matches page
-- [ ] 16-04-PLAN.md — Match detail page with embedded viewer + agent profile page with ELO chart
+- [x] 16-01-PLAN.md — React Router, TanStack Query, API client, shared layout, TypeScript types
+- [x] 16-02-PLAN.md — Rust REST API stubs with mock data + static file serving
+- [x] 16-03-PLAN.md — Landing page, leaderboard page, live matches page
+- [x] 16-04-PLAN.md — Match detail page with embedded viewer + agent profile page with ELO chart
 
 ### Phase 17: Competitive Infrastructure
 **Goal**: Matchmaking and ELO ranking enable competitive play
@@ -242,9 +242,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 17-01-PLAN.md — Database foundation (SQLx + SQLite), ELO module, AppState wiring, agent DB registration
-- [ ] 17-02-PLAN.md — Match result persistence in orchestrator, real REST API queries replacing mocks
-- [ ] 17-03-PLAN.md — Direct challenge protocol (WebSocket), match lifecycle state machine
+- [x] 17-01-PLAN.md — Database foundation (SQLx + SQLite), ELO module, AppState wiring, agent DB registration
+- [x] 17-02-PLAN.md — Match result persistence in orchestrator, real REST API queries replacing mocks
+- [x] 17-03-PLAN.md — Direct challenge protocol (WebSocket), match lifecycle state machine
 
 ### Phase 18: Developer Experience
 **Goal**: Documentation and starter bot enable third-party agents to compete
@@ -254,10 +254,11 @@ Plans:
   1. API documentation includes WebSocket message schemas and examples for all v2.0 commands (build, produce, research, gather, rally, ability, attack_building, surrender)
   2. Python starter bot demonstrates economy, building, and production (workers harvest, build Barracks, produce Marines)
   3. Descriptive error reporting for agents (invalid build placement, insufficient resources, invalid production queue)
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] TBD
+- [ ] 18-01-PLAN.md — API documentation (QUICKSTART.md + API_REFERENCE.md)
+- [ ] 18-02-PLAN.md — Python starter bot + enhanced error messages with guidance
 
 ## Progress
 
@@ -276,7 +277,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 15. Viewer Update | v2.0 | 6/6 | Complete | 2026-02-15 |
 | 16. Web Portal | v2.0 | 4/4 | Complete | 2026-02-16 |
 | 17. Competitive Infrastructure | v2.0 | 3/3 | Complete | 2026-02-16 |
-| 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
+| 18. Developer Experience | v2.0 | 0/2 | Not started | - |
 
 ---
-*Last updated: 2026-02-16 — Phase 16 complete*
+*Last updated: 2026-02-16 — Phase 18 planned (2 plans)*
