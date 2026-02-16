@@ -75,14 +75,14 @@ impl ValidationError {
             ValidationError::UnitNotFound { unit_id } => (
                 "unit_not_found",
                 format!(
-                    "Unit (team={}, index={}) does not exist",
+                    "Unit (team={}, index={}) does not exist. The unit may have been destroyed. Check the units array in your latest Observe message",
                     unit_id.team, unit_id.index
                 ),
             ),
             ValidationError::UnitDead { unit_id } => (
                 "unit_dead",
                 format!(
-                    "Unit (team={}, index={}) is dead and cannot be commanded",
+                    "Unit (team={}, index={}) is dead and cannot be commanded. Dead units cannot receive commands. In v2.0, units are permanently destroyed",
                     unit_id.team, unit_id.index
                 ),
             ),
@@ -121,38 +121,38 @@ impl ValidationError {
             ),
             ValidationError::InsufficientMinerals { have, need } => (
                 "insufficient_minerals",
-                format!("Need {} minerals but only have {}", need, have),
+                format!("Need {} minerals but only have {}. Workers auto-harvest minerals. Build more workers or wait for resources to accumulate. See docs/API_REFERENCE.md#economy", need, have),
             ),
             ValidationError::InsufficientGas { have, need } => (
                 "insufficient_gas",
-                format!("Need {} gas but only have {}", need, have),
+                format!("Need {} gas but only have {}. Build a Refinery on a gas geyser and assign workers to harvest gas. See docs/API_REFERENCE.md#economy", need, have),
             ),
             ValidationError::InvalidBuildingType { received } => (
                 "invalid_building_type",
-                format!("Unknown building type '{}'", received),
+                format!("Unknown building type '{}'. Valid types: TownHall, Barracks, Armory, TechLab, Refinery, Turret, SupplyDepot, Watchtower", received),
             ),
             ValidationError::PrerequisiteNotMet { building, requires } => (
                 "prerequisite_not_met",
-                format!("Building '{}' requires '{}' to be built first", building, requires),
+                format!("Building '{}' requires '{}' to be built first. Tech tree: TownHall -> Barracks -> Armory -> TechLab", building, requires),
             ),
             ValidationError::InvalidPlacement { reason } => (
                 "invalid_placement",
-                format!("Cannot place building: {}", reason),
+                format!("Cannot place building: {}. Ensure the building footprint fits within map bounds, tiles are walkable, and no other buildings overlap", reason),
             ),
             ValidationError::NotAWorker { unit_id } => (
                 "not_a_worker",
                 format!(
-                    "Unit (team={}, index={}) is not a worker and cannot build",
+                    "Unit (team={}, index={}) is not a worker and cannot build. Only workers (unit_type 'Worker') can construct buildings",
                     unit_id.team, unit_id.index
                 ),
             ),
             ValidationError::QueueFull { building_id } => (
                 "queue_full",
-                format!("Building {} production queue is full (max 5 units)", building_id),
+                format!("Building {} production queue is full (max 5 units). Wait for current production to finish or cancel a queued item with cancel_production", building_id),
             ),
             ValidationError::BuildingNotFound { building_id } => (
                 "building_not_found",
-                format!("Building {} does not exist", building_id),
+                format!("Building {} does not exist. Check the buildings array in your latest Observe message for valid building_ids", building_id),
             ),
             ValidationError::BuildingNotOwned { building_id, agent_team } => (
                 "building_not_owned",
@@ -164,15 +164,15 @@ impl ValidationError {
             ),
             ValidationError::InsufficientSupply { used, cap, need } => (
                 "insufficient_supply",
-                format!("Need {} supply but only have {}/{} available", need, cap - used, cap),
+                format!("Need {} supply but only have {}/{} available. Build a SupplyDepot (100 minerals, +10 supply) or TownHall (400 minerals, +10 supply) to increase supply cap", need, cap - used, cap),
             ),
             ValidationError::UpgradeInProgress { building_id } => (
                 "upgrade_in_progress",
-                format!("Building {} is already researching an upgrade", building_id),
+                format!("Building {} is already researching an upgrade. Each building can only research one upgrade at a time. Wait for completion or use a different building", building_id),
             ),
             ValidationError::InvalidUpgradeType { received } => (
                 "invalid_upgrade_type",
-                format!("Unknown upgrade type '{}'", received),
+                format!("Unknown upgrade type '{}'. Valid types: WeaponLv1, WeaponLv2, WeaponLv3, ArmorLv1, ArmorLv2, ArmorLv3, StimPack, SiegeMode, Cloak", received),
             ),
             ValidationError::UpgradeNotAvailable { upgrade, reason } => (
                 "upgrade_not_available",
@@ -184,11 +184,11 @@ impl ValidationError {
             ),
             ValidationError::NoResourceAtPosition { resource_type, x, y } => (
                 "no_resource_at_position",
-                format!("No {} resource found at ({}, {})", resource_type, x, y),
+                format!("No {} resource found at ({}, {}). Check resource_nodes in Observe for valid mineral/gas positions", resource_type, x, y),
             ),
             ValidationError::TargetBuildingNotFound { building_id } => (
                 "target_building_not_found",
-                format!("Target building {} does not exist", building_id),
+                format!("Target building {} does not exist. Enemy buildings are only visible in fog-of-war revealed areas", building_id),
             ),
             ValidationError::TargetBuildingNotEnemy { building_id, agent_team } => (
                 "target_building_not_enemy",
