@@ -181,6 +181,14 @@ impl MatchOrchestrator {
 
     /// Send MatchStart message to both agents
     async fn send_match_start(&mut self) {
+        // Send lifecycle: running
+        let lifecycle_msg = ServerMessage::MatchLifecycle {
+            match_id: self.match_id.clone(),
+            state: "running".to_string(),
+        };
+        let _ = self.agents[0].1.send(lifecycle_msg.clone()).await;
+        let _ = self.agents[1].1.send(lifecycle_msg).await;
+
         // Query initial unit positions for each team
         let team0_units = self.get_team_units(0);
         let team1_units = self.get_team_units(1);
@@ -425,6 +433,14 @@ impl MatchOrchestrator {
                 tracing::error!("Failed to persist match result: {}", e);
             }
         }
+
+        // Send lifecycle: complete
+        let lifecycle_msg = ServerMessage::MatchLifecycle {
+            match_id: self.match_id.clone(),
+            state: "complete".to_string(),
+        };
+        let _ = self.agents[0].1.send(lifecycle_msg.clone()).await;
+        let _ = self.agents[1].1.send(lifecycle_msg).await;
     }
 }
 

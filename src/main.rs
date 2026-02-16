@@ -118,6 +118,16 @@ async fn run_server(port: u16, action_timeout_ms: u64, forfeit_threshold: u32, r
         forfeit_threshold,
     ));
 
+    // Spawn background task to clean up expired challenges
+    let cleanup_state = app_state.clone();
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(10));
+        loop {
+            interval.tick().await;
+            competitive::matchmaking::cleanup_expired_challenges(&cleanup_state).await;
+        }
+    });
+
     // Build router with WebSocket routes
     let app = Router::new()
         // REST API routes (JSON)

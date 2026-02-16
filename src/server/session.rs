@@ -118,6 +118,30 @@ impl AgentSession {
                 }
             }
 
+            // Registered + Challenge
+            (
+                SessionState::Registered { agent_id, .. },
+                ClientMessage::Challenge { target_agent_id },
+            ) => {
+                self.handle_challenge(agent_id.clone(), target_agent_id.clone()).await;
+            }
+
+            // Registered + ChallengeAccept
+            (
+                SessionState::Registered { agent_id, .. },
+                ClientMessage::ChallengeAccept { challenge_id },
+            ) => {
+                self.handle_challenge_accept(agent_id.clone(), challenge_id.clone()).await;
+            }
+
+            // Registered + ChallengeDecline
+            (
+                SessionState::Registered { agent_id, .. },
+                ClientMessage::ChallengeDecline { challenge_id },
+            ) => {
+                self.handle_challenge_decline(agent_id.clone(), challenge_id.clone()).await;
+            }
+
             // Any + Disconnect
             (_, ClientMessage::Disconnect { reason }) => {
                 tracing::info!("Agent disconnecting: {}", reason);
@@ -231,6 +255,43 @@ impl AgentSession {
 
             tracing::info!("Pairing agents for match: {} vs {}", agent_a, agent_b);
 
+            // Send lifecycle messages to both agents
+            let registry = self.app_state.agent_registry.lock().await;
+            let agent_a_tx = registry.get(&agent_a).map(|info| info.session_tx.clone());
+            let agent_b_tx = registry.get(&agent_b).map(|info| info.session_tx.clone());
+            drop(registry);
+
+            // Generate temporary match_id for lifecycle messages (orchestrator will create real one)
+            let match_id = uuid::Uuid::new_v4().to_string();
+
+            // Send lobby state
+            if let Some(ref tx) = agent_a_tx {
+                let _ = tx.send(ServerMessage::MatchLifecycle {
+                    match_id: match_id.clone(),
+                    state: "lobby".to_string(),
+                }).await;
+            }
+            if let Some(ref tx) = agent_b_tx {
+                let _ = tx.send(ServerMessage::MatchLifecycle {
+                    match_id: match_id.clone(),
+                    state: "lobby".to_string(),
+                }).await;
+            }
+
+            // Send countdown state
+            if let Some(ref tx) = agent_a_tx {
+                let _ = tx.send(ServerMessage::MatchLifecycle {
+                    match_id: match_id.clone(),
+                    state: "countdown".to_string(),
+                }).await;
+            }
+            if let Some(ref tx) = agent_b_tx {
+                let _ = tx.send(ServerMessage::MatchLifecycle {
+                    match_id: match_id.clone(),
+                    state: "countdown".to_string(),
+                }).await;
+            }
+
             // Send match request to orchestrator
             let _ = self
                 .app_state
@@ -326,6 +387,246 @@ impl AgentSession {
             .await;
     }
 
+    /// Handle Challenge message
+    async fn handle_challenge(&mut self, agent_id: String, target_agent_id: String) {
+        // Validate target exists
+        let registry = self.app_state.agent_registry.lock().await;
+        let target_info = registry.get(&target_agent_id).cloned();
+        drop(registry);
+
+        let Some(target_info) = target_info else {
+            let _ = self.tx.send(ServerMessage::Error {
+                code: "invalid_target".to_string(),
+                message: "Target agent not found".to_string(),
+                tick: None,
+            }).await;
+            return;
+        };
+
+        // Validate target is Registered (not in queue or playing)
+        let queue = self.app_state.match_queue.lock().await;
+        if queue.contains(&target_agent_id) {
+            drop(queue);
+            let _ = self.tx.send(ServerMessage::Error {
+                code: "target_queued".to_string(),
+                message: "Target agent is already queued".to_string(),
+                tick: None,
+            }).await;
+            return;
+        }
+        drop(queue);
+
+        let assignments = self.app_state.match_assignments.lock().await;
+        if assignments.contains_key(&target_agent_id) {
+            drop(assignments);
+            let _ = self.tx.send(ServerMessage::Error {
+                code: "target_playing".to_string(),
+                message: "Target agent is already in a match".to_string(),
+                tick: None,
+            }).await;
+            return;
+        }
+        drop(assignments);
+
+        // Rate limit: check challenger doesn't have >3 pending challenges
+        let challenges = self.app_state.challenges.lock().await;
+        let challenger_count = challenges.values()
+            .filter(|c| c.challenger_id == agent_id)
+            .count();
+        drop(challenges);
+
+        if challenger_count >= 3 {
+            let _ = self.tx.send(ServerMessage::Error {
+                code: "rate_limited".to_string(),
+                message: "Too many pending challenges".to_string(),
+                tick: None,
+            }).await;
+            return;
+        }
+
+        // Generate challenge ID
+        let challenge_id = uuid::Uuid::new_v4().to_string();
+
+        // Get challenger name
+        let registry = self.app_state.agent_registry.lock().await;
+        let challenger_name = registry.get(&agent_id).map(|info| info.agent_name.clone()).unwrap_or_default();
+        drop(registry);
+
+        // Insert pending challenge
+        let pending = crate::server::websocket::PendingChallenge {
+            challenger_id: agent_id.clone(),
+            challenger_name: challenger_name.clone(),
+            target_id: target_agent_id.clone(),
+            target_name: target_info.agent_name.clone(),
+            created_at: std::time::Instant::now(),
+        };
+
+        let mut challenges = self.app_state.challenges.lock().await;
+        challenges.insert(challenge_id.clone(), pending);
+        drop(challenges);
+
+        // Send ChallengeReceived to target
+        let _ = target_info.session_tx.send(ServerMessage::ChallengeReceived {
+            challenge_id: challenge_id.clone(),
+            challenger_name,
+        }).await;
+
+        // Send ChallengeSent to challenger
+        let _ = self.tx.send(ServerMessage::ChallengeSent {
+            challenge_id,
+            target_name: target_info.agent_name,
+        }).await;
+
+        tracing::info!("Challenge sent from {} to {}", agent_id, target_agent_id);
+    }
+
+    /// Handle ChallengeAccept message
+    async fn handle_challenge_accept(&mut self, agent_id: String, challenge_id: String) {
+        // Look up challenge
+        let mut challenges = self.app_state.challenges.lock().await;
+        let challenge = challenges.get(&challenge_id).cloned();
+
+        let Some(challenge) = challenge else {
+            drop(challenges);
+            let _ = self.tx.send(ServerMessage::Error {
+                code: "challenge_not_found".to_string(),
+                message: "Challenge not found".to_string(),
+                tick: None,
+            }).await;
+            return;
+        };
+
+        // Validate accepting agent is the target
+        if challenge.target_id != agent_id {
+            drop(challenges);
+            let _ = self.tx.send(ServerMessage::Error {
+                code: "not_challenge_target".to_string(),
+                message: "You are not the target of this challenge".to_string(),
+                tick: None,
+            }).await;
+            return;
+        }
+
+        // Validate challenge hasn't expired
+        if crate::server::competitive::matchmaking::is_challenge_expired(challenge.created_at) {
+            challenges.remove(&challenge_id);
+            drop(challenges);
+            let _ = self.tx.send(ServerMessage::Error {
+                code: "challenge_expired".to_string(),
+                message: "Challenge has expired".to_string(),
+                tick: None,
+            }).await;
+            return;
+        }
+
+        // Remove challenge from map
+        challenges.remove(&challenge_id);
+        drop(challenges);
+
+        // Get both agent session_tx for lifecycle messages
+        let registry = self.app_state.agent_registry.lock().await;
+        let challenger_tx = registry.get(&challenge.challenger_id).map(|info| info.session_tx.clone());
+        let target_tx = registry.get(&challenge.target_id).map(|info| info.session_tx.clone());
+        drop(registry);
+
+        // Generate match_id (will be regenerated by orchestrator, but we use this for messages)
+        let match_id = uuid::Uuid::new_v4().to_string();
+
+        // Send lifecycle messages: lobby
+        if let Some(ref tx) = challenger_tx {
+            let _ = tx.send(ServerMessage::MatchLifecycle {
+                match_id: match_id.clone(),
+                state: "lobby".to_string(),
+            }).await;
+        }
+        if let Some(ref tx) = target_tx {
+            let _ = tx.send(ServerMessage::MatchLifecycle {
+                match_id: match_id.clone(),
+                state: "lobby".to_string(),
+            }).await;
+        }
+
+        // Send lifecycle messages: countdown
+        if let Some(ref tx) = challenger_tx {
+            let _ = tx.send(ServerMessage::MatchLifecycle {
+                match_id: match_id.clone(),
+                state: "countdown".to_string(),
+            }).await;
+        }
+        if let Some(ref tx) = target_tx {
+            let _ = tx.send(ServerMessage::MatchLifecycle {
+                match_id: match_id.clone(),
+                state: "countdown".to_string(),
+            }).await;
+        }
+
+        // Create MatchRequest and send to orchestrator
+        let _ = self.app_state.match_tx.send(MatchRequest {
+            agent_a: challenge.challenger_id.clone(),
+            agent_b: challenge.target_id.clone(),
+        }).await;
+
+        // Send ChallengeAccepted to both agents
+        if let Some(tx) = challenger_tx {
+            let _ = tx.send(ServerMessage::ChallengeAccepted {
+                challenge_id: challenge_id.clone(),
+                match_id: match_id.clone(),
+            }).await;
+        }
+        if let Some(tx) = target_tx {
+            let _ = tx.send(ServerMessage::ChallengeAccepted {
+                challenge_id: challenge_id.clone(),
+                match_id: match_id.clone(),
+            }).await;
+        }
+
+        tracing::info!("Challenge {} accepted, match requested between {} and {}",
+            challenge_id, challenge.challenger_id, challenge.target_id);
+    }
+
+    /// Handle ChallengeDecline message
+    async fn handle_challenge_decline(&mut self, agent_id: String, challenge_id: String) {
+        // Look up challenge
+        let mut challenges = self.app_state.challenges.lock().await;
+        let challenge = challenges.get(&challenge_id).cloned();
+
+        let Some(challenge) = challenge else {
+            drop(challenges);
+            let _ = self.tx.send(ServerMessage::Error {
+                code: "challenge_not_found".to_string(),
+                message: "Challenge not found".to_string(),
+                tick: None,
+            }).await;
+            return;
+        };
+
+        // Validate accepting agent is the target
+        if challenge.target_id != agent_id {
+            drop(challenges);
+            let _ = self.tx.send(ServerMessage::Error {
+                code: "not_challenge_target".to_string(),
+                message: "You are not the target of this challenge".to_string(),
+                tick: None,
+            }).await;
+            return;
+        }
+
+        // Remove challenge
+        challenges.remove(&challenge_id);
+        drop(challenges);
+
+        // Send ChallengeDeclined to challenger
+        let registry = self.app_state.agent_registry.lock().await;
+        if let Some(challenger_info) = registry.get(&challenge.challenger_id) {
+            let _ = challenger_info.session_tx.send(ServerMessage::ChallengeDeclined {
+                challenge_id: challenge_id.clone(),
+            }).await;
+        }
+        drop(registry);
+
+        tracing::info!("Challenge {} declined by {}", challenge_id, agent_id);
+    }
+
     /// Clean up session on disconnect
     pub async fn cleanup(&mut self) {
         // Extract agent_id from current state
@@ -343,8 +644,42 @@ impl AgentSession {
             // Remove from queue
             let mut queue = self.app_state.match_queue.lock().await;
             queue.retain(|agent| agent != &id);
+            drop(queue);
 
-            // TODO: If Playing, notify orchestrator of disconnect (Plan 03)
+            // Remove pending challenges involving this agent
+            let mut challenges = self.app_state.challenges.lock().await;
+            let mut to_remove = Vec::new();
+            let mut to_notify = Vec::new();
+
+            for (challenge_id, challenge) in challenges.iter() {
+                if challenge.challenger_id == id {
+                    // Agent was challenger, notify target
+                    to_remove.push(challenge_id.clone());
+                    to_notify.push((challenge.target_id.clone(), ServerMessage::ChallengeExpired {
+                        challenge_id: challenge_id.clone(),
+                    }));
+                } else if challenge.target_id == id {
+                    // Agent was target, notify challenger
+                    to_remove.push(challenge_id.clone());
+                    to_notify.push((challenge.challenger_id.clone(), ServerMessage::ChallengeDeclined {
+                        challenge_id: challenge_id.clone(),
+                    }));
+                }
+            }
+
+            for challenge_id in to_remove {
+                challenges.remove(&challenge_id);
+            }
+            drop(challenges);
+
+            // Send notifications
+            let registry = self.app_state.agent_registry.lock().await;
+            for (agent_id, message) in to_notify {
+                if let Some(agent_info) = registry.get(&agent_id) {
+                    let _ = agent_info.session_tx.send(message).await;
+                }
+            }
+            drop(registry);
 
             tracing::info!("Agent {} cleaned up", id);
         }
