@@ -1,3 +1,4 @@
+pub mod competitive;
 pub mod observation;
 pub mod orchestrator;
 pub mod protocol;
