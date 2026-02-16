@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 
 ## Current Position
 
-Phase: 17 of 18 (Competitive Infrastructure) — COMPLETE
-Plan: 3 of 3 complete
-Status: Phase complete
-Last activity: 2026-02-16 — Completed 17-03-PLAN.md
+Phase: 18 of 18 (Developer Experience) — IN PROGRESS
+Plan: 2 of 3 complete
+Status: In progress
+Last activity: 2026-02-16 — Completed 18-01-PLAN.md
 
-Progress: [█████████░] 94% (of v2.0 milestone — 47/50 plans)
+Progress: [█████████░] 98% (of v2.0 milestone — 49/50 plans)
 
 ## Performance Metrics
 
@@ -226,6 +226,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 17-03 | Rate limit: 3 pending challenges per agent | Prevents spam, reasonable for tournament scenarios |
 | 17-03 | Lifecycle messages for both queue and challenge matches | Unified agent experience for all match types |
 | 17-03 | Cleanup runs every 10 seconds | Balances server load with cleanup latency (acceptable 10s lag) |
+| 18-02 | Starter bot is single-file < 150 lines | Minimal for learning, no LLM/dataclasses/type hints for accessibility |
+| 18-02 | Workers auto-harvest so bot doesn't send gather | Educational comment explains this design choice |
+| 18-02 | Error messages append guidance to existing text | No structural changes, tests check substring not exact equality |
+| 18-02 | Error guidance references docs/API_REFERENCE.md | Points to detailed documentation for deeper information |
 
 ### Pending Todos
 
@@ -413,3 +417,15 @@ Next up: Phase 18 (Developer Experience)
 - ✅ Lifecycle messages sent for both queue-paired and challenge-paired matches
 - ✅ All 303 tests passing
 - ✅ Phase 17 complete - competitive infrastructure fully operational
+
+
+**Phase 18 (Developer Experience):**
+- ✅ 18-01 COMPLETE - QUICKSTART.md with setup and first match walkthrough
+- ✅ 18-02 COMPLETE - Python starter bot and enhanced validation errors
+- ✅ agents/starter_bot.py - 133-line minimal bot demonstrating economy loop
+- ✅ Bot builds Barracks, produces Marines, sets rally point (no LLM)
+- ✅ 17 validation errors enhanced with actionable guidance text
+- ✅ Error messages tell agents HOW to fix problems (build X, wait for Y, check Z)
+- ✅ All 303 tests passing after error message enhancements
+- ✅ DX-02: Python starter bot provides working example for third-party developers
+- ✅ DX-03: Descriptive error reporting with guidance for common mistakes
