@@ -119,11 +119,11 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Web Portal (carried from v1.0)
 
-- [ ] **PORTAL-01**: Landing page with platform overview and live match count
-- [ ] **PORTAL-02**: Leaderboard page displaying agent rankings, ELO, win/loss records
-- [ ] **PORTAL-03**: Live matches page listing ongoing matches with "Watch" links to 3D viewer
-- [ ] **PORTAL-04**: Match detail page with embedded 3D replay viewer
-- [ ] **PORTAL-05**: Agent profile page showing match history, ELO chart, stats
+- [x] **PORTAL-01**: Landing page with platform overview and live match count
+- [x] **PORTAL-02**: Leaderboard page displaying agent rankings, ELO, win/loss records
+- [x] **PORTAL-03**: Live matches page listing ongoing matches with "Watch" links to 3D viewer
+- [x] **PORTAL-04**: Match detail page with embedded 3D replay viewer
+- [x] **PORTAL-05**: Agent profile page showing match history, ELO chart, stats
 
 ### Competitive (carried from v1.0)
 
@@ -287,11 +287,11 @@ Updated during roadmap creation.
 | VIEW-08 | Phase 15 | Complete |
 | VIEW-09 | Phase 15 | Complete |
 | VIEW-10 | Phase 15 | Complete |
-| PORTAL-01 | Phase 16 | Pending |
-| PORTAL-02 | Phase 16 | Pending |
-| PORTAL-03 | Phase 16 | Pending |
-| PORTAL-04 | Phase 16 | Pending |
-| PORTAL-05 | Phase 16 | Pending |
+| PORTAL-01 | Phase 16 | Complete |
+| PORTAL-02 | Phase 16 | Complete |
+| PORTAL-03 | Phase 16 | Complete |
+| PORTAL-04 | Phase 16 | Complete |
+| PORTAL-05 | Phase 16 | Complete |
 | COMP-01 | Phase 17 | Pending |
 | COMP-02 | Phase 17 | Pending |
 | COMP-03 | Phase 17 | Pending |

@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 
 ## Current Position
 
-Phase: 16 of 18 (Web Portal)
+Phase: 16 of 18 (Web Portal) — COMPLETE
 Plan: 4 of 4 complete
-Status: Phase complete
-Last activity: 2026-02-16 — Completed 16-04-PLAN.md
+Status: Verified and complete
+Last activity: 2026-02-16 — Phase 16 verified (17/17 must-haves)
 
-Progress: [████████░░] 87% (of v2.0 milestone — 40/46 plans)
+Progress: [████████░░] 87% (of v2.0 milestone — 44/46+ plans)
 
 ## Performance Metrics
 
@@ -308,13 +308,13 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-16
-Stopped at: Completed 16-04-PLAN.md
+Stopped at: Phase 16 complete and verified
 Resume file: None
-Next up: Phase 17 (Database Integration)
+Next up: Phase 17 (Competitive Infrastructure)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-16 — Completed 16-04-PLAN.md*
+*Last updated: 2026-02-16 — Phase 16 complete and verified*
 
 **Phase 14 (Agent API & Win Conditions):**
 - ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
