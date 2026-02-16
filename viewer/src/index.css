@@ -50,3 +50,150 @@ body {
   margin: 0 auto;
   padding: 2rem 1.5rem;
 }
+
+/* Landing page styles */
+.landing-hero {
+  text-align: center;
+  margin-bottom: 3rem;
+}
+
+.landing-hero h1 {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+  background: linear-gradient(135deg, #63b3ed 0%, #805ad5 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.landing-hero p {
+  font-size: 1.25rem;
+  color: #a0aec0;
+}
+
+.landing-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 3rem;
+}
+
+.stat-card {
+  background: #2d3748;
+  border: 1px solid #4a5568;
+  border-radius: 0.5rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 3rem;
+  font-weight: bold;
+  color: #63b3ed;
+  margin-bottom: 0.5rem;
+}
+
+.stat-label {
+  font-size: 0.875rem;
+  color: #a0aec0;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.landing-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1.5rem;
+}
+
+.nav-card {
+  background: #2d3748;
+  border: 1px solid #4a5568;
+  border-radius: 0.5rem;
+  padding: 2rem;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+
+.nav-card:hover {
+  border-color: #63b3ed;
+  transform: translateY(-2px);
+}
+
+.nav-card h3 {
+  font-size: 1.5rem;
+  color: #e2e8f0;
+  margin-bottom: 0.5rem;
+}
+
+.nav-card p {
+  color: #a0aec0;
+  font-size: 0.875rem;
+}
+
+/* Live matches page styles */
+.match-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.match-card {
+  background: #2d3748;
+  border: 1px solid #4a5568;
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.match-teams {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.match-info {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.status-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.status-live {
+  background: #48bb78;
+  color: #1a202c;
+}
+
+.status-complete {
+  background: #718096;
+  color: #1a202c;
+}
+
+.match-tick {
+  color: #a0aec0;
+  font-size: 0.875rem;
+}
+
+.watch-btn {
+  background: #63b3ed;
+  color: #1a202c;
+  padding: 0.5rem 1.5rem;
+  border-radius: 0.25rem;
+  text-decoration: none;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.watch-btn:hover {
+  background: #4299e1;
+  transform: translateY(-1px);
+}
