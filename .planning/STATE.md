@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 
 ## Current Position
 
-Phase: 15 of 18 (Viewer Update)
-Plan: 6 of 6 complete (includes gap closure plan 06)
-Status: Phase complete
-Last activity: 2026-02-16 — Completed 15-06-PLAN.md
+Phase: 16 of 18 (Web Portal)
+Plan: 2 of 4 complete
+Status: In progress
+Last activity: 2026-02-16 — Completed 16-02-PLAN.md
 
-Progress: [███████░░░] 78% (of v2.0 milestone — 36/46 plans)
+Progress: [████████░░] 83% (of v2.0 milestone — 38/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [███████░░░] 78% (of v2.0 milestone — 36/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 36
-- Average duration: 5.0 min
-- Total execution time: 3.02 hours
+- Total plans completed: 38
+- Average duration: 4.8 min
+- Total execution time: 3.05 hours
 
 **By Phase (v2.0):**
 
@@ -49,11 +49,12 @@ Progress: [███████░░░] 78% (of v2.0 milestone — 36/46 plan
 | 13    | 4     | 58m    | 14.5m    |
 | 14    | 3     | 13m    | 4.3m     |
 | 15    | 6     | 14m    | 2.3m     |
+| 16    | 2     | 4m     | 2.0m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 15-06: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 2min, 2min, 1.5min, 1.6min
-- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 1.5-2.5min (no logic)
+- Plans 08-01 to 16-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 2min, 2min, 1.5min, 1.6min, 1.5min, 2min
+- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 1.5-2.5min (no logic), backend API plans 2min (simple wiring)
 - Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 complete ✅, Phase 15 complete ✅
 
 *Will update after each plan completion*
@@ -206,6 +207,10 @@ Key architectural decisions from v1.0 that carry forward:
 | 15-06 | Production indicators at centerY + 1.6 | Below health bars (centerY + 1.0), avoids overlap |
 | 15-06 | Amber (#fbbf24) for production progress | Matches construction glow color for visual consistency |
 | 15-06 | Empty production queues render nothing | Reduces clutter, shows only active production |
+| 16-02 | Mock data handlers don't use AppState | Return hardcoded JSON for Phase 16, real data in Phase 17 |
+| 16-02 | Axum 0.8 uses {id} path syntax not :id | Matches current Axum version conventions |
+| 16-02 | REST routes before WebSocket in router chain | Ensures /api/* never fallback to static files |
+| 16-02 | ServeDir fallback with not_found_service | Serves index.html for SPA client-side routing |
 
 ### Pending Todos
 
@@ -299,14 +304,14 @@ Key architectural decisions from v1.0 that carry forward:
 
 ## Session Continuity
 
-Last session: 2026-02-15
-Stopped at: Phase 15 complete (verified)
+Last session: 2026-02-16
+Stopped at: Completed 16-02-PLAN.md
 Resume file: None
-Next up: Phase 16 (Web Portal)
+Next up: Plan 16-03 (Portal Integration)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-15 — Phase 15 complete (verified)*
+*Last updated: 2026-02-16 — Completed 16-02-PLAN.md*
 
 **Phase 14 (Agent API & Win Conditions):**
 - ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
