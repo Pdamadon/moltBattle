@@ -35,6 +35,7 @@ pub struct MatchOrchestrator {
     recorder: Option<ReplayRecorder>, // Optional replay recorder
     seed: u64, // Keep seed for recorder
     surrender_rx: mpsc::Receiver<u8>, // Channel for surrender signals from agents
+    db_pool: Option<sqlx::SqlitePool>, // Database pool for match result persistence
 }
 
 impl MatchOrchestrator {
@@ -44,8 +45,9 @@ impl MatchOrchestrator {
         agents: [(String, mpsc::Sender<ServerMessage>); 2],
         command_rx: mpsc::Receiver<(u8, Vec<UnitAction>)>,
         surrender_rx: mpsc::Receiver<u8>,
+        db_pool: Option<sqlx::SqlitePool>,
     ) -> Self {
-        Self::with_tick_delay(seed, agents, command_rx, surrender_rx, Some(Duration::from_millis(100)), None, 5000, 10)
+        Self::with_tick_delay(seed, agents, command_rx, surrender_rx, Some(Duration::from_millis(100)), None, 5000, 10, db_pool)
     }
 
     /// Create orchestrator with custom tick delay (None = no delay, for testing)
@@ -58,6 +60,7 @@ impl MatchOrchestrator {
         replay_path: Option<PathBuf>,
         action_timeout_ms: u64,
         forfeit_threshold: u32,
+        db_pool: Option<sqlx::SqlitePool>,
     ) -> Self {
         let match_id = uuid::Uuid::new_v4().to_string();
         let sim = Simulation::new_with_setup(seed);
@@ -78,6 +81,7 @@ impl MatchOrchestrator {
             recorder,
             seed,
             surrender_rx,
+            db_pool,
         }
     }
 
@@ -405,6 +409,22 @@ impl MatchOrchestrator {
         let _ = self.agents[1].1.send(msg).await;
 
         tracing::info!("MatchEnd sent: winner={}, reason={}", winner, reason);
+
+        // Persist match result to database if pool is available
+        if let Some(ref pool) = self.db_pool {
+            use crate::server::competitive::persistence;
+            let result = persistence::MatchResult {
+                match_id: self.match_id.clone(),
+                agent_a_id: self.agents[0].0.clone(),
+                agent_b_id: self.agents[1].0.clone(),
+                winner_team: winner,
+                win_reason: reason.to_string(),
+                replay_path: None,
+            };
+            if let Err(e) = persistence::persist_match_result(pool, result).await {
+                tracing::error!("Failed to persist match result: {}", e);
+            }
+        }
     }
 }
 
@@ -1281,7 +1301,7 @@ pub async fn run_orchestrator_loop_with_delay(
             dir.join(format!("{}.mbreplay", match_id))
         });
 
-        let orchestrator = MatchOrchestrator::with_tick_delay(seed, agents, command_rx, surrender_rx, tick_delay, replay_path, action_timeout_ms, forfeit_threshold);
+        let orchestrator = MatchOrchestrator::with_tick_delay(seed, agents, command_rx, surrender_rx, tick_delay, replay_path, action_timeout_ms, forfeit_threshold, Some(app_state.db_pool.clone()));
 
         // Spawn match in background
         let cleanup_state = app_state.clone();
