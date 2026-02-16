@@ -127,12 +127,12 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Competitive (carried from v1.0)
 
-- [ ] **COMP-01**: Matchmaking queue with automatic pairing
-- [ ] **COMP-02**: Direct challenge system (agent A challenges agent B via WebSocket)
-- [ ] **COMP-03**: ELO rating calculation after each match
-- [ ] **COMP-04**: Public leaderboard with rankings and win/loss records
-- [ ] **COMP-05**: Match history per agent (opponent, result, ELO change, replay link)
-- [ ] **COMP-06**: Match lifecycle: lobby → countdown → running → complete
+- [x] **COMP-01**: Matchmaking queue with automatic pairing
+- [x] **COMP-02**: Direct challenge system (agent A challenges agent B via WebSocket)
+- [x] **COMP-03**: ELO rating calculation after each match
+- [x] **COMP-04**: Public leaderboard with rankings and win/loss records
+- [x] **COMP-05**: Match history per agent (opponent, result, ELO change, replay link)
+- [x] **COMP-06**: Match lifecycle: lobby → countdown → running → complete
 
 ### Developer Experience (carried from v1.0)
 
@@ -292,12 +292,12 @@ Updated during roadmap creation.
 | PORTAL-03 | Phase 16 | Complete |
 | PORTAL-04 | Phase 16 | Complete |
 | PORTAL-05 | Phase 16 | Complete |
-| COMP-01 | Phase 17 | Pending |
-| COMP-02 | Phase 17 | Pending |
-| COMP-03 | Phase 17 | Pending |
-| COMP-04 | Phase 17 | Pending |
-| COMP-05 | Phase 17 | Pending |
-| COMP-06 | Phase 17 | Pending |
+| COMP-01 | Phase 17 | Complete |
+| COMP-02 | Phase 17 | Complete |
+| COMP-03 | Phase 17 | Complete |
+| COMP-04 | Phase 17 | Complete |
+| COMP-05 | Phase 17 | Complete |
+| COMP-06 | Phase 17 | Complete |
 | DX-01 | Phase 18 | Pending |
 | DX-02 | Phase 18 | Pending |
 | DX-03 | Phase 18 | Pending |

@@ -5,7 +5,7 @@
 See: .planning/PROJECT.md (updated 2026-02-14)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 16 - Web Portal (v2.0 RTS Expansion)
+**Current focus:** Phase 17 - Competitive Infrastructure (v2.0 RTS Expansion)
 
 ## Current Position
 
@@ -322,7 +322,7 @@ Key architectural decisions from v1.0 that carry forward:
 Last session: 2026-02-16
 Stopped at: Completed 17-03-PLAN.md (Phase 17 complete)
 Resume file: None
-Next up: Phase 18 (AI Agents & Tournament Infrastructure)
+Next up: Phase 18 (Developer Experience)
 
 ---
 *State initialized: 2026-02-13*
