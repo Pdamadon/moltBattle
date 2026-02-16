@@ -67,7 +67,7 @@ export default function AgentProfilePage() {
               <tr key={match.matchId}>
                 <td>{match.date}</td>
                 <td>
-                  <Link to={`/matches/${match.matchId}`}>{match.opponent}</Link>
+                  <Link to={`/match/${match.matchId}`}>{match.opponent}</Link>
                 </td>
                 <td>
                   <span className={`result-badge result-${match.result}`}>
