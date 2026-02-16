@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 17 of 18 (Competitive Infrastructure) — IN PROGRESS
-Plan: 1 of 3 complete
+Plan: 2 of 3 complete
 Status: In progress
-Last activity: 2026-02-16 — Completed 17-01-PLAN.md
+Last activity: 2026-02-16 — Completed 17-02-PLAN.md
 
-Progress: [████████░░] 88% (of v2.0 milestone — 45/46+ plans)
+Progress: [████████░░] 90% (of v2.0 milestone — 46/46+ plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [████████░░] 88% (of v2.0 milestone — 45/46+ pla
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 41
+- Total plans completed: 42
 - Average duration: 4.7 min
-- Total execution time: 3.23 hours
+- Total execution time: 3.33 hours
 
 **By Phase (v2.0):**
 
@@ -50,12 +50,12 @@ Progress: [████████░░] 88% (of v2.0 milestone — 45/46+ pla
 | 14    | 3     | 13m    | 4.3m     |
 | 15    | 6     | 14m    | 2.3m     |
 | 16    | 4     | 9.4m   | 2.4m     |
-| 17    | 1     | 7m     | 7.0m     |
+| 17    | 2     | 13m    | 6.5m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 17-01: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 2min, 2min, 1.5min, 1.6min, 1.5min, 2min, 2.5min, 2.9min, 7min
-- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 1.5-3min (no logic), backend API plans 2min (simple wiring), database foundation 7min
+- Plans 08-01 to 17-02: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 2min, 2min, 1.5min, 1.6min, 1.5min, 2min, 2.5min, 2.9min, 7min, 6min
+- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 1.5-3min (no logic), backend API plans 2min (simple wiring), database foundation 7min, database integration 6min
 - Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 complete ✅, Phase 15 complete ✅, Phase 16 complete ✅
 
 *Will update after each plan completion*
@@ -219,6 +219,9 @@ Key architectural decisions from v1.0 that carry forward:
 | 17-01 | In-memory SQLite for tests and local matches | Tests isolated, local matches ephemeral, server uses moltbattle.db |
 | 17-01 | INSERT OR IGNORE for agent persistence | Reconnecting agents don't fail, idempotent registration |
 | 17-01 | ELO K-factor as function parameter | Caller controls rating volatility, typically 32 for standard chess |
+| 17-02 | persist_match_result uses transaction | Atomically updates ELO and records match, no race condition |
+| 17-02 | serde rename_all = "camelCase" for REST responses | Automatic field conversion to match TypeScript frontend types |
+| 17-02 | get_matches merges DB + in-memory live matches | Complete listing includes both completed and currently running matches |
 
 ### Pending Todos
 
@@ -313,13 +316,13 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-16
-Stopped at: Completed 17-01-PLAN.md
+Stopped at: Completed 17-02-PLAN.md
 Resume file: None
-Next up: Phase 17 Plan 02 (Leaderboard API)
+Next up: Phase 17 Plan 03 (Matchmaking Queue)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-16 — Completed 17-01 (Database foundation)*
+*Last updated: 2026-02-16 — Completed 17-02 (Match persistence and REST API integration)*
 
 **Phase 14 (Agent API & Win Conditions):**
 - ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
