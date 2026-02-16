@@ -100,6 +100,7 @@ async fn run_server(port: u16, action_timeout_ms: u64, forfeit_threshold: u32, r
         match_assignments: Arc::new(Mutex::new(HashMap::new())),
         spectators: Arc::new(Mutex::new(Vec::new())),
         db_pool,
+        challenges: Arc::new(Mutex::new(HashMap::new())),
     });
 
     // Create replay directory if specified

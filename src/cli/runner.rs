@@ -44,6 +44,7 @@ pub async fn run_local_match(
         match_assignments: Arc::new(Mutex::new(HashMap::new())),
         spectators: Arc::new(Mutex::new(Vec::new())),
         db_pool,
+        challenges: Arc::new(Mutex::new(HashMap::new())),
     });
 
     // Spawn orchestrator loop with no tick delay (fast mode for local matches)

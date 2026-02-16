@@ -301,6 +301,9 @@ impl AgentSession {
             ClientMessage::Queue {} => ("queue", "register"),
             ClientMessage::Action { .. } => ("action", "be in Playing state"),
             ClientMessage::Surrender {} => ("surrender", "be in Playing state"),
+            ClientMessage::Challenge { .. } => ("challenge", "be in Registered state"),
+            ClientMessage::ChallengeAccept { .. } => ("challenge_accept", "be in Registered state"),
+            ClientMessage::ChallengeDecline { .. } => ("challenge_decline", "be in Registered state"),
             ClientMessage::Disconnect { .. } => {
                 return; // This should never happen
             }
@@ -368,6 +371,7 @@ mod tests {
             match_assignments: Arc::new(Mutex::new(HashMap::new())),
             spectators: Arc::new(Mutex::new(Vec::new())),
             db_pool: pool,
+            challenges: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 

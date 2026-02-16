@@ -18,6 +18,16 @@ pub struct MatchRequest {
     pub agent_b: String,
 }
 
+/// Pending challenge information
+#[derive(Debug, Clone)]
+pub struct PendingChallenge {
+    pub challenger_id: String,
+    pub challenger_name: String,
+    pub target_id: String,
+    pub target_name: String,
+    pub created_at: std::time::Instant,
+}
+
 /// Information about a connected agent
 #[derive(Debug, Clone)]
 pub struct AgentInfo {
@@ -51,6 +61,8 @@ pub struct AppState {
     pub spectators: Arc<Mutex<Vec<crate::server::spectator::SpectatorInfo>>>,
     /// SQLite database pool for competitive infrastructure
     pub db_pool: sqlx::SqlitePool,
+    /// Pending challenges by challenge_id
+    pub challenges: Arc<Mutex<HashMap<String, PendingChallenge>>>,
 }
 
 /// WebSocket upgrade handler

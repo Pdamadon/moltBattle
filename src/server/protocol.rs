@@ -21,6 +21,12 @@ pub enum ClientMessage {
     Disconnect { reason: String },
     /// Agent surrenders the match
     Surrender {},
+    /// Agent challenges another agent to a match
+    Challenge { target_agent_id: String },
+    /// Agent accepts a received challenge
+    ChallengeAccept { challenge_id: String },
+    /// Agent declines a received challenge
+    ChallengeDecline { challenge_id: String },
 }
 
 /// Messages sent from server to agent
@@ -70,6 +76,18 @@ pub enum ServerMessage {
         reason: String,
         final_vp: [u32; 2],
     },
+    /// Challenge sent confirmation (to challenger)
+    ChallengeSent { challenge_id: String, target_name: String },
+    /// Challenge received notification (to target)
+    ChallengeReceived { challenge_id: String, challenger_name: String },
+    /// Challenge was accepted (to both parties)
+    ChallengeAccepted { challenge_id: String, match_id: String },
+    /// Challenge was declined (to challenger)
+    ChallengeDeclined { challenge_id: String },
+    /// Challenge expired (to challenger)
+    ChallengeExpired { challenge_id: String },
+    /// Match lifecycle state update
+    MatchLifecycle { match_id: String, state: String },
 }
 
 /// Per-unit command within Action message
@@ -446,6 +464,66 @@ mod tests {
         match deserialized {
             ClientMessage::Surrender {} => {
                 // Success
+            }
+            _ => panic!("Wrong variant deserialized"),
+        }
+    }
+
+    #[test]
+    fn test_challenge_message_json() {
+        let msg = ClientMessage::Challenge {
+            target_agent_id: "agent-123".to_string(),
+        };
+
+        let json = serde_json::to_string(&msg).unwrap();
+        assert!(json.contains(r#""type":"challenge""#));
+        assert!(json.contains(r#""target_agent_id":"agent-123""#));
+
+        let deserialized: ClientMessage = serde_json::from_str(&json).unwrap();
+        match deserialized {
+            ClientMessage::Challenge { target_agent_id } => {
+                assert_eq!(target_agent_id, "agent-123");
+            }
+            _ => panic!("Wrong variant deserialized"),
+        }
+    }
+
+    #[test]
+    fn test_challenge_accept_message_json() {
+        let msg = ClientMessage::ChallengeAccept {
+            challenge_id: "challenge-456".to_string(),
+        };
+
+        let json = serde_json::to_string(&msg).unwrap();
+        assert!(json.contains(r#""type":"challenge_accept""#));
+        assert!(json.contains(r#""challenge_id":"challenge-456""#));
+
+        let deserialized: ClientMessage = serde_json::from_str(&json).unwrap();
+        match deserialized {
+            ClientMessage::ChallengeAccept { challenge_id } => {
+                assert_eq!(challenge_id, "challenge-456");
+            }
+            _ => panic!("Wrong variant deserialized"),
+        }
+    }
+
+    #[test]
+    fn test_challenge_received_server_message_json() {
+        let msg = ServerMessage::ChallengeReceived {
+            challenge_id: "challenge-789".to_string(),
+            challenger_name: "bot_alice".to_string(),
+        };
+
+        let json = serde_json::to_string(&msg).unwrap();
+        assert!(json.contains(r#""type":"challenge_received""#));
+        assert!(json.contains(r#""challenge_id":"challenge-789""#));
+        assert!(json.contains(r#""challenger_name":"bot_alice""#));
+
+        let deserialized: ServerMessage = serde_json::from_str(&json).unwrap();
+        match deserialized {
+            ServerMessage::ChallengeReceived { challenge_id, challenger_name } => {
+                assert_eq!(challenge_id, "challenge-789");
+                assert_eq!(challenger_name, "bot_alice");
             }
             _ => panic!("Wrong variant deserialized"),
         }
