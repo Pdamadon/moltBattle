@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-14)
 ## Current Position
 
 Phase: 15 of 18 (Viewer Update)
-Plan: 3 of 5 complete
-Status: In progress
-Last activity: 2026-02-16 — Completed 15-03-PLAN.md
+Plan: 5 of 5 complete
+Status: Phase complete
+Last activity: 2026-02-16 — Completed 15-05-PLAN.md
 
-Progress: [██████░░░░] 72% (of v2.0 milestone — 33/46 plans)
+Progress: [███████░░░] 76% (of v2.0 milestone — 35/46 plans)
 
 ## Performance Metrics
 
@@ -33,9 +33,9 @@ Progress: [██████░░░░] 72% (of v2.0 milestone — 33/46 plan
 | 04    | 6     | 17m    | 2.8m     |
 
 **v2.0 Velocity:**
-- Total plans completed: 33
-- Average duration: 5.3 min
-- Total execution time: 2.94 hours
+- Total plans completed: 35
+- Average duration: 5.1 min
+- Total execution time: 3.00 hours
 
 **By Phase (v2.0):**
 
@@ -48,13 +48,13 @@ Progress: [██████░░░░] 72% (of v2.0 milestone — 33/46 plan
 | 12    | 6     | 35m    | 5.8m     |
 | 13    | 4     | 58m    | 14.5m    |
 | 14    | 3     | 13m    | 4.3m     |
-| 15    | 3     | 8m     | 2.7m     |
+| 15    | 5     | 12m    | 2.4m     |
 
 **Recent Trend:**
 - v2.0 execution in progress
-- Plans 08-01 to 15-03: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 2min
-- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 2-3min (no logic)
-- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 complete ✅
+- Plans 08-01 to 15-05: 2min, 3min, 5.5min, 5min, 2min, 6min, 5min, 13min, 6min, 7.5min, 8min, 5min, 4min, 7min, 9min, 5min, 4min, 7min, 3min, 11min, 7min, 3min, 2min, 5min, 6min, 45min, 4min, 4min, 5min, 3min, 2min, 2min, 2min, 1.5min
+- Trend: TDD plans take longer (45min for test+implementation), standard plans 2-13min, viewer plans 1.5-3min (no logic)
+- Phase 8 complete ✅, Phase 9 complete ✅, Phase 10 complete ✅, Phase 11 complete ✅, Phase 12 complete ✅, Phase 13 complete ✅, Phase 14 complete ✅, Phase 15 complete ✅
 
 *Will update after each plan completion*
 
@@ -200,6 +200,9 @@ Key architectural decisions from v1.0 that carry forward:
 | 15-04 | Unit geometry selection by role | worker=cube, infantry=box, vehicle=long, tech=octahedron, fast=sphere, sniper=cylinder |
 | 15-04 | Map skirmisher -> marine for v1.0 replays | Backwards compatibility for deprecated unit type |
 | 15-04 | Silently ignore unknown unit types | Graceful degradation for future unit additions |
+| 15-05 | Hardcode resource positions in viewer | Resources static (never move), avoids protocol overhead for 42 unchanging positions |
+| 15-05 | Minerals=blue cones, gas=green cylinders | Visually distinct shapes/colors (blue/green) vs terrain (gray) and buildings (team colors) |
+| 15-05 | MineralPatches after Terrain, before Buildings | Ensures terrain base renders first, resources visible before structures |
 
 ### Pending Todos
 
@@ -294,13 +297,13 @@ Key architectural decisions from v1.0 that carry forward:
 ## Session Continuity
 
 Last session: 2026-02-16
-Stopped at: Completed 15-03-PLAN.md
+Stopped at: Completed 15-05-PLAN.md
 Resume file: None
-Next up: Phase 15 Plan 04 (Resource UI components)
+Next up: Phase 16 (next phase)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-16 — Completed 15-03-PLAN.md*
+*Last updated: 2026-02-16 — Completed 15-05-PLAN.md*
 
 **Phase 14 (Agent API & Win Conditions):**
 - ✅ 14-01 COMPLETE - Protocol variants for Gather, AttackBuilding, Surrender
@@ -339,3 +342,16 @@ Next up: Phase 15 Plan 04 (Resource UI components)
 - ✅ HealthBars.tsx extended to render both units and buildings
 - ✅ Battlefield.tsx renders Buildings after Terrain
 - ✅ TypeScript compiles clean, production build succeeds in 1.92s
+- ✅ 15-04 COMPLETE - Unit visualization with role-based geometry
+- ✅ 8 unit types with distinct geometries (worker=cube, infantry=box, vehicle=long, tech=octahedron, fast=sphere, sniper=cylinder)
+- ✅ Team colors (blue/red) applied to unit meshes
+- ✅ Unit health bars positioned at mesh top via getUnitCenter helper
+- ✅ Skirmisher → Marine mapping for v1.0 replay compatibility
+- ✅ TypeScript compiles clean, production build succeeds in 1.91s
+- ✅ 15-05 COMPLETE - Mineral patches and gas geysers visualization
+- ✅ 36 mineral patches rendered as blue cones at hardcoded positions from setup.rs
+- ✅ 6 gas geysers rendered as green cylinders with vent rings
+- ✅ MineralPatches.tsx integrated into Battlefield.tsx render order
+- ✅ ResourceNodes.tsx kept for v1.0 backwards compatibility
+- ✅ TypeScript compiles clean, production build succeeds in 1.93s
+- ✅ Phase 15 complete - viewer fully updated for v2.0
