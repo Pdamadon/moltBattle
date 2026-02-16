@@ -239,10 +239,12 @@ Plans:
   4. Public leaderboard displays rankings and win/loss records
   5. Match history per agent shows opponent, result, ELO change, replay link
   6. Match lifecycle progresses: lobby → countdown → running → complete
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] TBD
+- [ ] 17-01-PLAN.md — Database foundation (SQLx + SQLite), ELO module, AppState wiring, agent DB registration
+- [ ] 17-02-PLAN.md — Match result persistence in orchestrator, real REST API queries replacing mocks
+- [ ] 17-03-PLAN.md — Direct challenge protocol (WebSocket), match lifecycle state machine
 
 ### Phase 18: Developer Experience
 **Goal**: Documentation and starter bot enable third-party agents to compete
@@ -273,7 +275,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 14. Agent API & Win Conditions | v2.0 | 3/3 | Complete | 2026-02-15 |
 | 15. Viewer Update | v2.0 | 6/6 | Complete | 2026-02-15 |
 | 16. Web Portal | v2.0 | 4/4 | Complete | 2026-02-16 |
-| 17. Competitive Infrastructure | v2.0 | 0/TBD | Not started | - |
+| 17. Competitive Infrastructure | v2.0 | 0/3 | Not started | - |
 | 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
 
 ---
