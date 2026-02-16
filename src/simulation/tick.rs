@@ -56,8 +56,8 @@ impl MatchConfig {
 
 impl Default for MatchConfig {
     fn default() -> Self {
-        // 10Hz tick rate, 12 minutes max (7200 ticks)
-        Self::new(7200, 10)
+        // 10Hz tick rate, 20 minutes max (12000 ticks)
+        Self::new(12000, 10)
     }
 }
 
@@ -67,15 +67,80 @@ pub fn win_check_system(
     tick: Res<TickCounter>,
     config: Res<MatchConfig>,
     mut events: ResMut<EventLog>,
+    balance: Res<crate::resources::balance::BalanceConfig>,
+    units: Query<&crate::components::unit::Unit, With<crate::components::unit::Alive>>,
+    buildings: Query<&crate::components::building::Building>,
 ) {
     // Early return if match already ended
     if match_state.is_ended() {
         return;
     }
 
-    // Check time limit
-    if match_state.check_time_limit(tick.current, config.max_ticks) {
-        // Match ended - emit MatchEnded event (LOD2)
+    // 1. Check elimination (all units + all buildings destroyed = instant loss)
+    let team0_has_units = units.iter().any(|u| u.team.0 == 0);
+    let team1_has_units = units.iter().any(|u| u.team.0 == 1);
+    let team0_has_buildings = buildings.iter().any(|b| b.team.0 == 0);
+    let team1_has_buildings = buildings.iter().any(|b| b.team.0 == 1);
+
+    let team0_alive = team0_has_units || team0_has_buildings;
+    let team1_alive = team1_has_units || team1_has_buildings;
+
+    if !team0_alive && team1_alive {
+        match_state.end_match(1, crate::resources::game_state::WinReason::Elimination);
+        events.emit(crate::types::event::GameEvent::MatchEnded {
+            winner: Some(1),
+            final_vp: match_state.vp,
+            reason: 3, // 3 = elimination
+        });
+        return;
+    }
+    if !team1_alive && team0_alive {
+        match_state.end_match(0, crate::resources::game_state::WinReason::Elimination);
+        events.emit(crate::types::event::GameEvent::MatchEnded {
+            winner: Some(0),
+            final_vp: match_state.vp,
+            reason: 3, // 3 = elimination
+        });
+        return;
+    }
+
+    // 2. Calculate resource value tiebreaker
+    let mut resource_value = [0u64; 2];
+    for unit in units.iter() {
+        let team_idx = unit.team.0 as usize;
+        let (minerals, gas) = match unit.unit_type {
+            crate::components::unit::UnitType::Worker => {
+                (balance.worker.cost.minerals as u64, balance.worker.cost.gas as u64)
+            }
+            _ => {
+                let type_name = match unit.unit_type {
+                    crate::components::unit::UnitType::Marine => "Marine",
+                    crate::components::unit::UnitType::Marauder => "Marauder",
+                    crate::components::unit::UnitType::Tank => "Tank",
+                    crate::components::unit::UnitType::Firebat => "Firebat",
+                    crate::components::unit::UnitType::Scout => "Scout",
+                    crate::components::unit::UnitType::Disruptor => "Disruptor",
+                    crate::components::unit::UnitType::Sniper => "Sniper",
+                    _ => continue,
+                };
+                if let Some(cfg) = balance.units.get(type_name) {
+                    (cfg.cost.minerals as u64, cfg.cost.gas as u64)
+                } else {
+                    continue;
+                }
+            }
+        };
+        resource_value[team_idx] += minerals + gas;
+    }
+    for building in buildings.iter() {
+        let team_idx = building.team.0 as usize;
+        if let Some(cfg) = balance.buildings.get(building.building_type.balance_key()) {
+            resource_value[team_idx] += cfg.cost.minerals as u64 + cfg.cost.gas as u64;
+        }
+    }
+
+    // Check time limit with resource value tiebreaker
+    if match_state.check_time_limit_with_tiebreaker(tick.current, config.max_ticks, resource_value) {
         let winner = match_state.winner;
         events.emit(crate::types::event::GameEvent::MatchEnded {
             winner,
