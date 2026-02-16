@@ -200,10 +200,14 @@ Plans:
   2. 3D viewer renders new unit types with distinct visual models (9 unit types)
   3. 3D viewer shows resource harvesting activity (workers carrying cargo, mineral/gas indicators)
   4. 3D viewer displays 96x96 map with terrain elevation (high ground, ramps, cliffs)
-**Plans**: TBD
+**Plans**: 5 plans
 
 Plans:
-- [ ] TBD
+- [ ] 15-01-PLAN.md — Protocol types + game store update for v2.0 data (buildings, economy, terrain)
+- [ ] 15-02-PLAN.md — Terrain component with 96x96 elevation + viewer resize from 64 to 96
+- [ ] 15-03-PLAN.md — Buildings component (8 types, construction progress, health bars)
+- [ ] 15-04-PLAN.md — Unit types update (9 types with distinct geometries)
+- [ ] 15-05-PLAN.md — Resource visualization (mineral patches, gas geysers, harvesting indicators)
 
 ### Phase 16: Web Portal
 **Goal**: Web portal provides match browsing, leaderboards, and agent profiles
@@ -263,7 +267,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 12. Upgrades & Tech | v2.0 | 6/6 | Complete | 2026-02-15 |
 | 13. Map Expansion & Terrain | v2.0 | 4/4 | Complete | 2026-02-15 |
 | 14. Agent API & Win Conditions | v2.0 | 0/3 | Not started | - |
-| 15. Viewer Update | v2.0 | 0/TBD | Not started | - |
+| 15. Viewer Update | v2.0 | 0/5 | Not started | - |
 | 16. Web Portal | v2.0 | 0/TBD | Not started | - |
 | 17. Competitive Infrastructure | v2.0 | 0/TBD | Not started | - |
 | 18. Developer Experience | v2.0 | 0/TBD | Not started | - |
