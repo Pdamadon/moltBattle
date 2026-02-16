@@ -11,5 +11,13 @@ __pycache__/
 # Replays
 /replays/
 
+# Database
+*.db
+*.db-shm
+*.db-wal
+
+# Node
+node_modules/
+
 # OS
 .DS_Store

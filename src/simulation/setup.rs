@@ -1,8 +1,9 @@
 use bevy_ecs::prelude::World;
-use crate::components::building::TownHall;
+use crate::components::building::{Building, BuildingType, ProductionQueue, TownHall};
 use crate::components::economy::{CarriedCargo, GasGeyser, HarvestState, MineralPatch, Worker};
 use crate::components::fog::VisionRadius;
-use crate::components::unit::{spawn_unit, UnitType};
+use crate::components::unit::{spawn_unit, Health, UnitType};
+use crate::math::combat::Hp;
 use crate::math::position::FixedPos;
 use crate::resources::balance::BalanceConfig;
 use crate::resources::economy::TeamResources;
@@ -16,7 +17,6 @@ use crate::simulation::tick::{MatchConfig, TickCounter};
 use crate::systems::objectives::spawn_control_points;
 use crate::systems::production::NextUnitId;
 use crate::systems::resources::{spawn_resource_nodes, TeamEnergy};
-use crate::systems::tactics::TacticCooldowns;
 use crate::types::event::GameEvent;
 use crate::types::ids::{BuildingId, TeamId, UnitId};
 
@@ -123,8 +123,8 @@ pub fn setup_match(world: &mut World, seed: u64) {
         balance.starting_conditions.town_halls * balance.buildings["TownHall"].stats.provides_supply,
     ));
 
-    // Insert NextUnitId counters (11 = 5 combat + 6 workers per team)
-    world.insert_resource(NextUnitId { next_index: [11, 11] });
+    // Insert NextUnitId counters (6 workers per team, no starting combat units)
+    world.insert_resource(NextUnitId { next_index: [6, 6] });
 
     // Insert BalanceConfig as resource for systems to use
     world.insert_resource(balance.clone());
@@ -141,6 +141,22 @@ pub fn setup_match(world: &mut World, seed: u64) {
             team: TeamId::new(0),
             position: (8, 48),
         },
+        Building {
+            id: BuildingId::new(0),
+            building_type: BuildingType::TownHall,
+            team: TeamId::new(0),
+            position: (8, 48),
+            footprint: (3, 3),
+            vision_radius: 8,
+        },
+        Health {
+            current: Hp::from_num(1500),
+            max: Hp::from_num(1500),
+        },
+        ProductionQueue {
+            queue: vec![],
+            current_timer: None,
+        },
         FixedPos::new(8, 48),
     ));
 
@@ -150,6 +166,22 @@ pub fn setup_match(world: &mut World, seed: u64) {
             id: BuildingId::new(1),
             team: TeamId::new(1),
             position: (87, 48),
+        },
+        Building {
+            id: BuildingId::new(1),
+            building_type: BuildingType::TownHall,
+            team: TeamId::new(1),
+            position: (87, 48),
+            footprint: (3, 3),
+            vision_radius: 8,
+        },
+        Health {
+            current: Hp::from_num(1500),
+            max: Hp::from_num(1500),
+        },
+        ProductionQueue {
+            queue: vec![],
+            current_timer: None,
         },
         FixedPos::new(87, 48),
     ));
@@ -267,47 +299,21 @@ pub fn setup_match(world: &mut World, seed: u64) {
 
     world.flush();
 
-    // Spawn Team 0 units (5 combat units) near Town Hall at (8, 48)
-    spawn_team_units(
-        world,
-        TeamId::new(0),
-        &[
-            (UnitType::Tank, 8, 46),        // Tank
-            (UnitType::Marine, 8, 50),      // Marine
-            (UnitType::Marine, 6, 48),      // Marine
-            (UnitType::Disruptor, 10, 48),  // Disruptor
-            (UnitType::Scout, 8, 52),       // Scout
-        ],
-    );
-
-    // Spawn Team 1 units (5 combat units) mirrored near Town Hall at (87, 48)
-    spawn_team_units(
-        world,
-        TeamId::new(1),
-        &[
-            (UnitType::Tank, 87, 46),       // Tank
-            (UnitType::Marine, 87, 50),     // Marine
-            (UnitType::Marine, 89, 48),     // Marine
-            (UnitType::Disruptor, 85, 48),  // Disruptor
-            (UnitType::Scout, 87, 52),      // Scout
-        ],
-    );
-
-    // Spawn Team 0 workers (6 workers) near Town Hall
+    // Spawn Team 0 workers (6 workers) near Town Hall at (8, 48)
     spawn_workers(
         world,
         TeamId::new(0),
-        5,  // Start UnitId index at 5 (after 5 combat units)
+        0,  // Start UnitId index at 0
         &[
             (7, 46), (7, 47), (7, 48), (7, 49), (8, 49), (9, 46)
         ],
     );
 
-    // Spawn Team 1 workers (6 workers) mirrored
+    // Spawn Team 1 workers (6 workers) mirrored near Town Hall at (87, 48)
     spawn_workers(
         world,
         TeamId::new(1),
-        5,  // Start UnitId index at 5 (after 5 combat units)
+        0,  // Start UnitId index at 0
         &[
             (88, 46), (88, 47), (88, 48), (88, 49), (87, 49), (86, 46)
         ],
@@ -325,42 +331,6 @@ pub fn setup_match(world: &mut World, seed: u64) {
     {
         let mut events = world.resource_mut::<EventLog>();
         events.emit(GameEvent::MatchStarted { seed, tick: 0 });
-    }
-}
-
-/// Helper function to spawn a team's units
-fn spawn_team_units(
-    world: &mut World,
-    team: TeamId,
-    units: &[(UnitType, i32, i32)],
-) {
-    for (index, &(unit_type, x, y)) in units.iter().enumerate() {
-        let unit_id = UnitId::new(team.0, index as u16);
-        let pos = FixedPos::new(x, y);
-
-        let _entity = spawn_unit(&mut world.commands(), unit_type, unit_id, team, pos);
-
-        // Flush to get the entity
-        world.flush();
-
-        // Add VisionRadius from unit stats
-        let stats = unit_type.stats();
-        let vision_radius = VisionRadius {
-            radius: stats.vision_radius,
-        };
-
-        // Add TacticCooldowns (all initialized to 0)
-        let tactic_cooldowns = TacticCooldowns::new();
-
-        // Find the entity we just spawned and add components
-        // We need to find it by UnitId
-        let mut query = world.query::<(bevy_ecs::prelude::Entity, &crate::components::unit::Unit)>();
-        if let Some((entity, _)) = query.iter(world).find(|(_, u)| u.id == unit_id) {
-            world.commands().entity(entity).insert(vision_radius);
-            world.commands().entity(entity).insert(tactic_cooldowns);
-        }
-
-        world.flush();
     }
 }
 
