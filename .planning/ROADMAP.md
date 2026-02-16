@@ -184,10 +184,12 @@ Plans:
   5. VP Victory: first team to 1000 VP from control points wins
   6. Time limit: 20 minutes, team with more VP wins (tiebreaker: total resource value of army + buildings)
   7. Agent can surrender via surrender command
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] TBD
+- [ ] 14-01-PLAN.md — Protocol extensions (Gather, AttackBuilding, Surrender) + enhanced observations (RTS data)
+- [ ] 14-02-PLAN.md — Win conditions (elimination, surrender, time limit fix, tiebreaker)
+- [ ] 14-03-PLAN.md — Orchestrator wiring + validation for new commands
 
 ### Phase 15: Viewer Update
 **Goal**: 3D viewer renders all RTS features (buildings, production, terrain, harvesting)
@@ -260,7 +262,7 @@ Phases execute in numeric order: 8 → 9 → 10 → 11 → 12 → 13 → 14 → 
 | 11. Combat System | v2.0 | 4/4 | Complete | 2026-02-15 |
 | 12. Upgrades & Tech | v2.0 | 6/6 | Complete | 2026-02-15 |
 | 13. Map Expansion & Terrain | v2.0 | 4/4 | Complete | 2026-02-15 |
-| 14. Agent API & Win Conditions | v2.0 | 0/TBD | Not started | - |
+| 14. Agent API & Win Conditions | v2.0 | 0/3 | Not started | - |
 | 15. Viewer Update | v2.0 | 0/TBD | Not started | - |
 | 16. Web Portal | v2.0 | 0/TBD | Not started | - |
 | 17. Competitive Infrastructure | v2.0 | 0/TBD | Not started | - |
