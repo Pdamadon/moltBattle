@@ -5,12 +5,16 @@ import { useGameStore } from '../store/gameStore';
 import { interpolationBuffer } from '../systems/Interpolator';
 import { UnitSnapshot } from '../types/protocol';
 
-// Geometry definitions for each unit type
+// Geometry definitions for each unit type (v2.0)
 const UNIT_GEOMETRIES = {
-  tank: new THREE.BoxGeometry(0.7, 0.7, 0.9),
-  skirmisher: new THREE.BoxGeometry(0.5, 0.5, 0.7),
-  disruptor: new THREE.OctahedronGeometry(0.45),
-  scout: new THREE.SphereGeometry(0.35, 16, 16),
+  worker: new THREE.BoxGeometry(0.4, 0.4, 0.4), // Small cube
+  marine: new THREE.BoxGeometry(0.5, 0.6, 0.5), // Standard infantry
+  marauder: new THREE.BoxGeometry(0.65, 0.55, 0.65), // Chunky armored
+  tank: new THREE.BoxGeometry(0.7, 0.5, 0.9), // Long vehicle
+  firebat: new THREE.BoxGeometry(0.6, 0.5, 0.55), // Wide short
+  scout: new THREE.SphereGeometry(0.35, 16, 16), // Fast, rounded
+  disruptor: new THREE.OctahedronGeometry(0.45), // Energy/tech
+  sniper: new THREE.CylinderGeometry(0.2, 0.2, 0.8, 8), // Tall thin
 };
 
 // Team colors
@@ -83,16 +87,24 @@ export default function Units() {
   // Group units by type for instanced rendering
   const unitsByType = useMemo(() => {
     const groups: Record<string, UnitSnapshot[]> = {
+      worker: [],
+      marine: [],
+      marauder: [],
       tank: [],
-      skirmisher: [],
-      disruptor: [],
+      firebat: [],
       scout: [],
+      disruptor: [],
+      sniper: [],
     };
 
     Object.values(units).forEach((u) => {
-      if (groups[u.unit_type]) {
-        groups[u.unit_type].push(u);
+      // v1.0 backwards compatibility: map "skirmisher" -> "marine"
+      const unitType = u.unit_type === 'skirmisher' ? 'marine' : u.unit_type;
+
+      if (groups[unitType]) {
+        groups[unitType].push(u);
       }
+      // Silently ignore unknown unit types (future-proofing)
     });
 
     return groups;
