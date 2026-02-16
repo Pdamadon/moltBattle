@@ -136,9 +136,9 @@ Requirements for the RTS expansion milestone. Each maps to roadmap phases.
 
 ### Developer Experience (carried from v1.0)
 
-- [ ] **DX-01**: API documentation with WebSocket message schemas and examples for all v2.0 commands
-- [ ] **DX-02**: Python starter bot demonstrating economy, building, and production
-- [ ] **DX-03**: Descriptive error reporting for agents (invalid build placement, insufficient resources, etc.)
+- [x] **DX-01**: API documentation with WebSocket message schemas and examples for all v2.0 commands
+- [x] **DX-02**: Python starter bot demonstrating economy, building, and production
+- [x] **DX-03**: Descriptive error reporting for agents (invalid build placement, insufficient resources, etc.)
 
 ### Viewer Update
 
@@ -298,9 +298,9 @@ Updated during roadmap creation.
 | COMP-04 | Phase 17 | Complete |
 | COMP-05 | Phase 17 | Complete |
 | COMP-06 | Phase 17 | Complete |
-| DX-01 | Phase 18 | Pending |
-| DX-02 | Phase 18 | Pending |
-| DX-03 | Phase 18 | Pending |
+| DX-01 | Phase 18 | Complete |
+| DX-02 | Phase 18 | Complete |
+| DX-03 | Phase 18 | Complete |
 
 **Coverage:**
 - v2.0 requirements: 80 total

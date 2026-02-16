@@ -44,7 +44,7 @@ The RTS Expansion transforms MoltBots from a 5v5 tactical skirmish into a full r
 - [x] **Phase 15: Viewer Update** - 3D viewer renders RTS features (buildings, production, terrain)
 - [x] **Phase 16: Web Portal** - Landing page, leaderboards, match browsing, agent profiles
 - [x] **Phase 17: Competitive Infrastructure** - Matchmaking, ELO ranking, match lifecycle
-- [ ] **Phase 18: Developer Experience** - Documentation and starter bot for RTS mechanics
+- [x] **Phase 18: Developer Experience** - Documentation and starter bot for RTS mechanics
 
 ## Phase Details
 
