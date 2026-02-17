@@ -100,7 +100,11 @@ Plans:
   2. Enemy units and buildings that leave vision are remembered with their last-seen tick, not forgotten
   3. Income rates (minerals/sec, gas/sec) are calculated from resource deltas and available for display
   4. A gap log tracks all changes since the last LLM call -- events, state diffs, new/lost entities, failed commands
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+- [ ] 21-01-PLAN.md — Core WorldModel class + enriched data types + replace GameState (WMOD-01, WMOD-05)
+- [ ] 21-02-PLAN.md — Object permanence + fog-of-war memory (WMOD-02)
+- [ ] 21-03-PLAN.md — Income rates + gap log + failed commands (WMOD-03, WMOD-04, WMOD-06)
 
 ### Phase 22: Screen Renderer
 **Goal**: The LLM sees a well-organized text "screen" showing current state, what changed, what it can afford, and what failed -- not raw JSON
@@ -157,7 +161,7 @@ Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25
 |-------|-----------|----------------|--------|-----------|
 | 19. Server Observation Enrichment | v3.0 | 2/2 | Complete | 2026-02-17 |
 | 20. Server Command Enrichment & Balance | v3.0 | 2/3 | In progress | - |
-| 21. WorldModel | v3.0 | 0/TBD | Not started | - |
+| 21. WorldModel | v3.0 | 0/3 | Not started | - |
 | 22. Screen Renderer | v3.0 | 0/TBD | Not started | - |
 | 23. Action Translator | v3.0 | 0/TBD | Not started | - |
 | 24. Call Cycle & Command Queue | v3.0 | 0/TBD | Not started | - |
