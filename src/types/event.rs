@@ -158,6 +158,11 @@ pub enum GameEvent {
         attacker_id: UnitId,
         pos: (u16, u16),
     },
+    TargetLost {
+        unit_id: UnitId,
+        target_id: UnitId,
+        pos: (u16, u16),
+    },
 
     // LOD2 events (summary)
     MatchStarted {
@@ -210,7 +215,8 @@ impl GameEvent {
             | GameEvent::UnitProduced { .. }
             | GameEvent::UpgradeComplete { .. }
             | GameEvent::UnitUnderAttack { .. }
-            | GameEvent::BuildingUnderAttack { .. } => LodLevel::Lod1,
+            | GameEvent::BuildingUnderAttack { .. }
+            | GameEvent::TargetLost { .. } => LodLevel::Lod1,
 
             // LOD2 events
             GameEvent::MatchStarted { .. }

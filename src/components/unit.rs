@@ -1,9 +1,9 @@
-use bevy_ecs::prelude::{Commands, Component};
+use bevy_ecs::prelude::{Commands, Component, Entity};
 use serde::{Deserialize, Serialize};
 
 use crate::math::combat::{Dmg, Hp};
 use crate::math::position::{FixedPos, FixedVel, Pos, Vel};
-use crate::types::ids::{TeamId, UnitId};
+use crate::types::ids::{BuildingId, TeamId, UnitId};
 
 /// Unit type enumeration
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -52,8 +52,8 @@ impl UnitType {
     pub fn stats(&self) -> UnitStats {
         match self {
             UnitType::Worker => UnitStats {
-                max_health: Hp::from_num(40),
-                move_speed: Vel::from_num(0.5),
+                max_health: Hp::from_num(60),
+                move_speed: Vel::from_num(0.4),
                 attack_damage: Dmg::from_num(5),
                 attack_range: Pos::from_num(1),
                 attack_cooldown: 10,
@@ -61,8 +61,8 @@ impl UnitType {
                 armor_value: 0,
             },
             UnitType::Marine => UnitStats {
-                max_health: Hp::from_num(60),
-                move_speed: Vel::from_num(0.5),
+                max_health: Hp::from_num(85),
+                move_speed: Vel::from_num(0.4),
                 attack_damage: Dmg::from_num(8),
                 attack_range: Pos::from_num(5),
                 attack_cooldown: 7,
@@ -70,8 +70,8 @@ impl UnitType {
                 armor_value: 0,
             },
             UnitType::Marauder => UnitStats {
-                max_health: Hp::from_num(125),
-                move_speed: Vel::from_num(0.4),
+                max_health: Hp::from_num(175),
+                move_speed: Vel::from_num(0.32),
                 attack_damage: Dmg::from_num(20),
                 attack_range: Pos::from_num(5),
                 attack_cooldown: 10,
@@ -79,8 +79,8 @@ impl UnitType {
                 armor_value: 1,
             },
             UnitType::Tank => UnitStats {
-                max_health: Hp::from_num(200),
-                move_speed: Vel::from_num(0.3),
+                max_health: Hp::from_num(280),
+                move_speed: Vel::from_num(0.25),
                 attack_damage: Dmg::from_num(25),
                 attack_range: Pos::from_num(4),
                 attack_cooldown: 10,
@@ -88,8 +88,8 @@ impl UnitType {
                 armor_value: 1,
             },
             UnitType::Firebat => UnitStats {
-                max_health: Hp::from_num(100),
-                move_speed: Vel::from_num(0.45),
+                max_health: Hp::from_num(140),
+                move_speed: Vel::from_num(0.36),
                 attack_damage: Dmg::from_num(15),
                 attack_range: Pos::from_num(2),
                 attack_cooldown: 8,
@@ -97,8 +97,8 @@ impl UnitType {
                 armor_value: 0,
             },
             UnitType::Scout => UnitStats {
-                max_health: Hp::from_num(50),
-                move_speed: Vel::from_num(0.9),
+                max_health: Hp::from_num(70),
+                move_speed: Vel::from_num(0.75),
                 attack_damage: Dmg::from_num(6),
                 attack_range: Pos::from_num(3),
                 attack_cooldown: 5,
@@ -106,8 +106,8 @@ impl UnitType {
                 armor_value: 0,
             },
             UnitType::Disruptor => UnitStats {
-                max_health: Hp::from_num(100),
-                move_speed: Vel::from_num(0.35),
+                max_health: Hp::from_num(140),
+                move_speed: Vel::from_num(0.28),
                 attack_damage: Dmg::from_num(45),
                 attack_range: Pos::from_num(6),
                 attack_cooldown: 15,
@@ -115,8 +115,8 @@ impl UnitType {
                 armor_value: 0,
             },
             UnitType::Sniper => UnitStats {
-                max_health: Hp::from_num(60),
-                move_speed: Vel::from_num(0.35),
+                max_health: Hp::from_num(85),
+                move_speed: Vel::from_num(0.28),
                 attack_damage: Dmg::from_num(50),
                 attack_range: Pos::from_num(9),
                 attack_cooldown: 20,
@@ -186,6 +186,28 @@ pub struct AttackState {
 pub struct MovementTarget {
     pub path: Vec<(usize, usize)>,
     pub path_index: usize,
+}
+
+/// Persistent attack target — unit will chase and attack this entity.
+/// Inserted by apply_single_action when Attack has target_id or AttackBuilding is issued.
+/// Managed by chase_target_system each tick.
+#[derive(Component, Debug)]
+pub enum AttackTarget {
+    /// Actively chasing a visible enemy unit
+    Unit {
+        target_entity: Entity,
+        target_unit_id: UnitId,
+    },
+    /// Actively chasing an enemy building
+    Building {
+        target_entity: Entity,
+        target_building_id: BuildingId,
+    },
+    /// Target lost (left vision or died) — moving to last known position
+    LostTarget {
+        last_known_pos: (u16, u16),
+        original_target_id: UnitId,
+    },
 }
 
 /// Alive marker component - removed on death

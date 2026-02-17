@@ -242,6 +242,10 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
             GameEvent::WorkerReassigned { unit_id, .. } => {
                 unit_id.team == team
             }
+            GameEvent::TargetLost { unit_id, .. } => {
+                // Own team sees when their units lose targets
+                unit_id.team == team
+            }
 
             // LOD0 events shouldn't be in LOD1 filtered list, but handle gracefully
             _ => false,
@@ -265,6 +269,7 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
                 GameEvent::UpgradeComplete { .. } => "upgrade_complete",
                 GameEvent::MineralPatchDepleted { .. } => "mineral_patch_depleted",
                 GameEvent::WorkerReassigned { .. } => "worker_reassigned",
+                GameEvent::TargetLost { .. } => "target_lost",
                 _ => "unknown",
             };
 

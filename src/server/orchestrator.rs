@@ -479,22 +479,34 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
             }
         }
 
-        UnitAction::Attack { unit_id, target_id: _ } => {
-            // Find the attacking unit
-            let mut query = world.query::<(Entity, &Unit, Option<&Alive>)>();
-            let entity_opt = query
-                .iter(world)
-                .find(|(_, unit, _)| unit.id == *unit_id && unit.team.0 == team)
-                .map(|(entity, _, _)| entity);
+        UnitAction::Attack { unit_id, target_id } => {
+            use crate::components::unit::AttackTarget;
 
-            if let Some(entity) = entity_opt {
-                // Only attack if unit is alive
-                let is_alive = world.get::<Alive>(entity).is_some();
-                if is_alive {
-                    // Attack logic is handled by combat system
-                    // For now, we just validate the target exists
-                    // The combat system will handle actual targeting
-                    // TODO: Store target_id in a TargetEnemy component when that's added
+            // Find the attacking unit
+            let attacker_entity = {
+                let mut query = world.query::<(Entity, &Unit, Option<&Alive>)>();
+                query.iter(world)
+                    .find(|(_, unit, alive)| unit.id == *unit_id && unit.team.0 == team && alive.is_some())
+                    .map(|(entity, _, _)| entity)
+            };
+
+            if let Some(attacker_entity) = attacker_entity {
+                // Find the target entity by target_id across ALL teams (target is an enemy)
+                let target_entity = {
+                    let mut query = world.query::<(Entity, &Unit, Option<&Alive>)>();
+                    query.iter(world)
+                        .find(|(_, unit, alive)| unit.id == *target_id && alive.is_some())
+                        .map(|(entity, _, _)| entity)
+                };
+
+                if let Some(target_entity) = target_entity {
+                    // Insert AttackTarget::Unit on the attacker
+                    world.entity_mut(attacker_entity).insert(AttackTarget::Unit {
+                        target_entity,
+                        target_unit_id: *target_id,
+                    });
+                    // Remove any existing MovementTarget — chase system will manage movement
+                    world.entity_mut(attacker_entity).remove::<MovementTarget>();
                 }
             }
         }
@@ -1181,6 +1193,8 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
         }
 
         UnitAction::AttackBuilding { unit_id, building_id } => {
+            use crate::components::unit::AttackTarget;
+
             // Find the attacking unit
             let unit_entity = {
                 let mut query = world.query::<(Entity, &Unit, Option<&Alive>)>();
@@ -1190,36 +1204,22 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
             };
 
             if let Some(unit_entity) = unit_entity {
-                // Find the target building and get its position
-                let building_pos = {
-                    let mut query = world.query::<(&Building, &FixedPos)>();
+                // Find the target building entity
+                let building_entity = {
+                    let mut query = world.query::<(Entity, &Building)>();
                     query.iter(world)
-                        .find(|(b, _)| b.id.0 == *building_id && b.team.0 != team)
-                        .map(|(b, pos)| {
-                            let bx = pos.x.to_num::<i32>().max(0) as usize;
-                            let by = pos.y.to_num::<i32>().max(0) as usize;
-                            (bx, by)
-                        })
+                        .find(|(_, b)| b.id.0 == *building_id && b.team.0 != team)
+                        .map(|(e, _)| e)
                 };
 
-                if let Some((bx, by)) = building_pos {
-                    // Move unit toward building position using pathfinding
-                    let map = world.get_resource::<GameMap>().expect("GameMap should exist");
-                    let pos = world.get::<FixedPos>(unit_entity).unwrap();
-                    let start = (
-                        pos.x.to_num::<i32>().max(0) as usize,
-                        pos.y.to_num::<i32>().max(0) as usize,
-                    );
-                    let goal = (bx, by);
-
-                    if let Some((path, _cost)) = map.find_path(start, goal) {
-                        world.entity_mut(unit_entity).insert(MovementTarget {
-                            path,
-                            path_index: 1,
-                        });
-                    }
-                    // Note: combat_system already handles units attacking nearby buildings
-                    // The AttackBuilding command just moves the unit to the building
+                if let Some(building_entity) = building_entity {
+                    // Insert AttackTarget::Building on the attacker
+                    world.entity_mut(unit_entity).insert(AttackTarget::Building {
+                        target_entity: building_entity,
+                        target_building_id: BuildingId(*building_id),
+                    });
+                    // Remove any existing MovementTarget — chase system will manage movement
+                    world.entity_mut(unit_entity).remove::<MovementTarget>();
                 }
             }
         }
