@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-16)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** v3.0 LLM Game Client Architecture -- Phase 19 complete, ready for Phase 20
+**Current focus:** v3.0 LLM Game Client Architecture -- Phase 20 in progress
 
 ## Current Position
 
-Phase: 19 of 25 (Server Observation Enrichment)
-Plan: 02 of 02 (Event Enrichment)
-Status: Phase complete
-Last activity: 2026-02-17 -- Completed 19-02-PLAN.md
+Phase: 20 of 25 (Server Command Enrichment & Balance)
+Plan: 1 of 3 in current phase
+Status: In progress
+Last activity: 2026-02-17 -- Completed 20-01-PLAN.md
 
-Progress: [██░░░░░░░░] ~14% (2/14 v3.0 plans estimated)
+Progress: [██░░░░░░░░] ~21% (3/14 v3.0 plans estimated)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [██░░░░░░░░] ~14% (2/14 v3.0 plans estimated)
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 2
-- Average duration: 4.1 min
-- Total execution time: 0.14 hours
+- Total plans completed: 3
+- Average duration: 3.7 min
+- Total execution time: 0.19 hours
 
 ## Accumulated Context
 
@@ -53,6 +53,7 @@ Key architectural decisions from v3.0 design:
 | 19-02 | Deferred attack alert collection pattern | Follows existing deferred_splash/deferred_slows; single-pass debounce after combat loop |
 | 19-02 | BuildingUnderAttack emission deferred to Phase 20 | No building damage code path exists in current combat system |
 | 19-02 | Wire all unhandled LOD1 events into observation | 6 events were falling through to _ => false and never appearing in observations |
+| 20-01 | HP +40%, speed -20%, building HP +50% for LLM TTK | 1v1 Marine TTK now 7.4s (was 5.6s); LLMs need 5-10s reaction windows |
 
 ### Pending Todos
 
@@ -68,10 +69,10 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-17
-Stopped at: Completed 19-02-PLAN.md (Phase 19 complete)
+Stopped at: Completed 20-01-PLAN.md
 Resume file: None
-Next up: Phase 20 (Agent Game Client)
+Next up: 20-02-PLAN.md (Entity targeting)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-17 -- Completed 19-02-PLAN.md*
+*Last updated: 2026-02-17 -- Completed 20-01-PLAN.md*
