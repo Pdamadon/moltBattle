@@ -7,7 +7,9 @@ use crate::systems::abilities::{ability_cooldown_system, cloak_system, siege_mod
 use crate::systems::economy::{depletion_system, worker_reassignment_system};
 use crate::systems::fog::fog_system;
 use crate::systems::movement::movement_system;
+use crate::systems::chase::chase_target_system;
 use crate::systems::combat::{combat_system, death_system};
+use crate::systems::building_combat::unit_vs_building_combat_system;
 use crate::systems::objectives::{capture_system, vp_generation_system};
 use crate::systems::resources::{channeling_system, resource_respawn_system};
 use crate::systems::tactics::{buff_tick_system, cooldown_tick_system};
@@ -191,9 +193,11 @@ impl Simulation {
         schedule.add_systems(
             (
                 fog_system,
-                movement_system.after(fog_system),
+                chase_target_system.after(fog_system),
+                movement_system.after(chase_target_system),
                 combat_system.after(movement_system),
-                death_system.after(combat_system),
+                unit_vs_building_combat_system.after(combat_system),
+                death_system.after(unit_vs_building_combat_system),
                 capture_system.after(death_system),
                 vp_generation_system.after(capture_system),
                 channeling_system.after(vp_generation_system),

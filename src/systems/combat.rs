@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
 use crate::components::abilities::{Cloak, Cloaked, ConcussiveShells, SiegeMode, SniperSetup, Slowed, StimPack};
-use crate::components::unit::{Alive, AttackState, Health, LastAttackAlert, Unit, UnitType};
+use crate::components::unit::{Alive, AttackState, AttackTarget, Health, LastAttackAlert, Unit, UnitType};
 use crate::math::combat::{damage_multiplier, apply_armor_reduction, Dmg, Hp};
 use crate::math::position::{FixedPos, FixedVel, Pos, Vel};
 use crate::resources::balance::BalanceConfig;
@@ -117,7 +117,7 @@ fn apply_splash_damage(
 /// Combat system - handles targeting, damage, and cooldowns
 pub fn combat_system(
     mut commands: Commands,
-    mut attackers: Query<(Entity, &Unit, &FixedPos, &FixedVel, &mut AttackState, Option<&OverchargeBuff>, Option<&SniperSetup>, Option<&ConcussiveShells>, Option<&mut StimPack>, Option<&mut SiegeMode>, Option<&mut Cloak>), With<Alive>>,
+    mut attackers: Query<(Entity, &Unit, &FixedPos, &FixedVel, &mut AttackState, Option<&OverchargeBuff>, Option<&SniperSetup>, Option<&ConcussiveShells>, Option<&mut StimPack>, Option<&mut SiegeMode>, Option<&mut Cloak>, Option<&AttackTarget>), With<Alive>>,
     mut targets: Query<(Entity, &Unit, &FixedPos, &mut Health, Option<&ReinforceBuff>), With<Alive>>,
     attack_alerts: Query<&LastAttackAlert>,
     mut events: ResMut<EventLog>,
@@ -133,7 +133,7 @@ pub fn combat_system(
 
     // Collect all attackers and sort by UnitId for determinism
     let mut attacker_list: Vec<_> = attackers.iter_mut().collect();
-    attacker_list.sort_by_key(|(_, unit, _, _, _, _, _, _, _, _, _)| unit.id);
+    attacker_list.sort_by_key(|(_, unit, _, _, _, _, _, _, _, _, _, _)| unit.id);
 
     // Deferred splash damage list to avoid borrow checker conflicts
     let mut deferred_splash: Vec<(Entity, Dmg, crate::types::ids::UnitId)> = Vec::new();
@@ -142,7 +142,7 @@ pub fn combat_system(
     // Deferred under-attack alerts: (target_entity, target_unit_id, attacker_unit_id, target_position)
     let mut deferred_attack_alerts: Vec<(Entity, crate::types::ids::UnitId, crate::types::ids::UnitId, (u16, u16))> = Vec::new();
 
-    for (attacker_entity, attacker_unit, attacker_pos, attacker_vel, mut attack_state, overcharge_buff, sniper_setup, concussive_shells, mut stim_pack, mut siege_mode, mut cloak) in attacker_list {
+    for (attacker_entity, attacker_unit, attacker_pos, attacker_vel, mut attack_state, overcharge_buff, sniper_setup, concussive_shells, mut stim_pack, mut siege_mode, mut cloak, attack_target) in attacker_list {
         // Get attacker elevation for combat bonuses
         let ax = attacker_pos.x.to_num::<usize>();
         let ay = attacker_pos.y.to_num::<usize>();
@@ -300,48 +300,84 @@ pub fn combat_system(
             attacker_stats.attack_range
         };
 
-        // Collect valid targets (enemy team, within base range for initial elevation check)
-        let mut valid_targets: Vec<_> = targets.iter_mut()
-            .filter(|(_, target_unit, target_pos, _, _)| {
-                if target_unit.team == attacker_unit.team {
-                    return false;
-                }
-
-                // Get target elevation
-                let tx = target_pos.x.to_num::<usize>();
-                let ty = target_pos.y.to_num::<usize>();
-                let target_elev = map.get_elevation(tx, ty);
-
-                // Apply elevation range bonus: +1 if attacker on higher ground
-                let elevation_range_bonus = if attacker_elev > target_elev {
-                    Pos::from_num(1)
+        // Priority target: if attacker has AttackTarget::Unit, check if that specific target is in range
+        let priority_target = if let Some(AttackTarget::Unit { target_entity: priority_entity, .. }) = attack_target {
+            if let Ok((t_entity, t_unit, t_pos, t_health, t_reinforce)) = targets.get_mut(*priority_entity) {
+                if t_unit.team != attacker_unit.team {
+                    let tx = t_pos.x.to_num::<usize>();
+                    let ty = t_pos.y.to_num::<usize>();
+                    let target_elev = map.get_elevation(tx, ty);
+                    let elevation_range_bonus = if attacker_elev > target_elev {
+                        Pos::from_num(1)
+                    } else {
+                        Pos::from_num(0)
+                    };
+                    let final_effective_range = effective_range + elevation_range_bonus;
+                    let final_range_sq = final_effective_range * final_effective_range;
+                    let dist_sq = attacker_pos.distance_squared(t_pos);
+                    if dist_sq <= final_range_sq {
+                        Some((t_entity, t_unit, t_pos, t_health, t_reinforce))
+                    } else {
+                        None // Priority target exists but out of range, fall through to normal
+                    }
                 } else {
-                    Pos::from_num(0)
-                };
-                let final_effective_range = effective_range + elevation_range_bonus;
-                let final_range_sq = final_effective_range * final_effective_range;
+                    None
+                }
+            } else {
+                None // Priority target not found (dead/despawned)
+            }
+        } else {
+            None
+        };
 
-                let dist_sq = attacker_pos.distance_squared(target_pos);
-                dist_sq <= final_range_sq
-            })
-            .map(|(entity, unit, pos, health, reinforce_buff)| {
-                let dist_sq = attacker_pos.distance_squared(pos);
-                (entity, unit, pos, health, reinforce_buff, dist_sq)
-            })
-            .collect();
+        // Select target: priority target if available, otherwise find closest enemy
+        let (target_entity, target_unit, target_pos, mut target_health, target_reinforce_buff) = if let Some(pt) = priority_target {
+            pt
+        } else {
+            // Collect valid targets (enemy team, within range with elevation bonus)
+            let mut valid_targets: Vec<_> = targets.iter_mut()
+                .filter(|(_, target_unit, target_pos, _, _)| {
+                    if target_unit.team == attacker_unit.team {
+                        return false;
+                    }
 
-        if valid_targets.is_empty() {
-            continue; // No targets in range
-        }
+                    // Get target elevation
+                    let tx = target_pos.x.to_num::<usize>();
+                    let ty = target_pos.y.to_num::<usize>();
+                    let target_elev = map.get_elevation(tx, ty);
 
-        // Sort by distance (closest first), then by UnitId (deterministic tiebreaker)
-        valid_targets.sort_by(|a, b| {
-            a.5.cmp(&b.5) // Compare distance_squared
-                .then_with(|| a.1.id.cmp(&b.1.id)) // Tiebreak by UnitId
-        });
+                    // Apply elevation range bonus: +1 if attacker on higher ground
+                    let elevation_range_bonus = if attacker_elev > target_elev {
+                        Pos::from_num(1)
+                    } else {
+                        Pos::from_num(0)
+                    };
+                    let final_effective_range = effective_range + elevation_range_bonus;
+                    let final_range_sq = final_effective_range * final_effective_range;
 
-        // Attack the first (closest) target
-        let (target_entity, target_unit, target_pos, mut target_health, target_reinforce_buff, _) = valid_targets.remove(0);
+                    let dist_sq = attacker_pos.distance_squared(target_pos);
+                    dist_sq <= final_range_sq
+                })
+                .map(|(entity, unit, pos, health, reinforce_buff)| {
+                    let dist_sq = attacker_pos.distance_squared(pos);
+                    (entity, unit, pos, health, reinforce_buff, dist_sq)
+                })
+                .collect();
+
+            if valid_targets.is_empty() {
+                continue; // No targets in range
+            }
+
+            // Sort by distance (closest first), then by UnitId (deterministic tiebreaker)
+            valid_targets.sort_by(|a, b| {
+                a.5.cmp(&b.5) // Compare distance_squared
+                    .then_with(|| a.1.id.cmp(&b.1.id)) // Tiebreak by UnitId
+            });
+
+            // Attack the first (closest) target
+            let (entity, unit, pos, health, reinforce_buff, _) = valid_targets.remove(0);
+            (entity, unit, pos, health, reinforce_buff)
+        };
 
         // Get target elevation for miss chance check
         let tx = target_pos.x.to_num::<usize>();
