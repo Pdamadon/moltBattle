@@ -6,7 +6,7 @@
 
 ## v3.0 Requirements
 
-Requirements for the LLM Game Client Architecture milestone. The Python agent becomes a game client — it presents the game, the LLM plays the game. Every game action must originate from an LLM decision.
+Requirements for the LLM Game Client Architecture milestone. The Python agent becomes a game client -- it presents the game, the LLM plays the game. Every game action must originate from an LLM decision.
 
 ### Server Enrichment
 
@@ -19,22 +19,22 @@ Requirements for the LLM Game Client Architecture milestone. The Python agent be
 - [ ] **SENR-07**: Attack command supports entity targeting via `target_id` (unit follows and chases target while in vision)
 - [ ] **SENR-08**: When an entity-targeted unit leaves vision, the attacking unit moves to last-known position then goes idle
 - [ ] **SENR-09**: Server notifies agent when a unit loses its target ("lost target, now idle at position")
-- [ ] **SENR-10**: Attack command supports group expansion — `units` array of IDs expanded to individual commands server-side
+- [ ] **SENR-10**: Attack command supports group expansion -- `units` array of IDs expanded to individual commands server-side
 - [ ] **SENR-11**: Commands support type selectors (`select: "all_marines"`, `select: "idle_workers"`) expanded to unit lists server-side
 
 ### WorldModel
 
 - [ ] **WMOD-01**: WorldModel ingests every Observe message and maintains full game state locally
-- [ ] **WMOD-02**: WorldModel tracks object permanence — remembers enemy units/buildings that leave vision with "last seen at tick X"
+- [ ] **WMOD-02**: WorldModel tracks object permanence -- remembers enemy units/buildings that leave vision with "last seen at tick X"
 - [ ] **WMOD-03**: WorldModel calculates derived income rates (minerals/sec, gas/sec) from deposit deltas across ticks
-- [ ] **WMOD-04**: WorldModel tracks what changed since the last LLM call (the "gap log" — events, state changes, new/lost entities)
+- [ ] **WMOD-04**: WorldModel tracks what changed since the last LLM call (the "gap log" -- events, state changes, new/lost entities)
 - [ ] **WMOD-05**: WorldModel replaces the existing simple GameState class in the Python agent
 - [ ] **WMOD-06**: WorldModel stores failed command history so the LLM sees what didn't work
 
 ### Screen Renderer
 
 - [ ] **SCRN-01**: Screen renders current resources with income rates (minerals +X/sec, gas +X/sec, supply used/cap)
-- [ ] **SCRN-02**: Screen renders the gap log — what happened since the LLM last looked (events, combat results, completed buildings/units)
+- [ ] **SCRN-02**: Screen renders the gap log -- what happened since the LLM last looked (events, combat results, completed buildings/units)
 - [ ] **SCRN-03**: Screen groups units by activity and location rather than listing raw coordinates individually
 - [ ] **SCRN-04**: Screen shows what the LLM can afford (units, buildings, upgrades) based on current resources and tech
 - [ ] **SCRN-05**: Screen shows visible enemy units and buildings with current HP and activity
@@ -51,26 +51,26 @@ Requirements for the LLM Game Client Architecture milestone. The Python agent be
 - [ ] **ACTN-04**: Commands are validated before sending (coordinates in bounds, units exist, buildings affordable)
 - [ ] **ACTN-05**: Building placement finds valid position via spiral search when LLM's chosen coordinates are blocked
 - [ ] **ACTN-06**: Failed actions are reported back to WorldModel for display in next screen
-- [ ] **ACTN-07**: LLM can output reasoning text before JSON actions — parser extracts JSON array from anywhere in response
-- [ ] **ACTN-08**: Action Translator never makes game decisions — no target selection, no auto-retry, no semantic location resolution
+- [ ] **ACTN-07**: LLM can output reasoning text before JSON actions -- parser extracts JSON array from anywhere in response
+- [ ] **ACTN-08**: Action Translator never makes game decisions -- no target selection, no auto-retry, no semantic location resolution
 
 ### Command Queue
 
 - [ ] **CMDQ-01**: LLM submits a batch of actions (a "plan") covering multiple seconds of game time
 - [ ] **CMDQ-02**: Client holds the queue and drip-feeds actions to server across ticks (server sees actions every tick)
-- [ ] **CMDQ-03**: Actions at the top of the queue execute first — LLM expresses priority through ordering
+- [ ] **CMDQ-03**: Actions at the top of the queue execute first -- LLM expresses priority through ordering
 - [ ] **CMDQ-04**: When queue empties, the LLM is immediately re-called with updated state
 - [ ] **CMDQ-05**: Queue is flushed when an interrupt fires (stale actions based on old state are discarded)
 
 ### Call Cycle
 
-- [ ] **CYCL-01**: LLM operates on a continuous call cycle — as soon as one response completes, next call begins with updated state
+- [ ] **CYCL-01**: LLM operates on a continuous call cycle -- as soon as one response completes, next call begins with updated state
 - [ ] **CYCL-02**: Interrupt system detects critical state changes (base attacked, key unit died, building destroyed)
 - [ ] **CYCL-03**: On interrupt, current LLM API call is cancelled (saves tokens, reduces stale-plan risk)
 - [ ] **CYCL-04**: On interrupt, remaining queued actions are flushed and LLM is re-called with focused emergency prompt
 - [ ] **CYCL-05**: Emergency prompts are smaller than full screens for faster response
-- [ ] **CYCL-06**: Adaptive cadence — call frequency adjusts based on game state (sparse during economy, frequent during combat)
-- [ ] **CYCL-07**: Call cycle supports streaming responses — actions parsed and queued as they arrive from the LLM
+- [ ] **CYCL-06**: Adaptive cadence -- call frequency adjusts based on game state (sparse during economy, frequent during combat)
+- [ ] **CYCL-07**: Call cycle supports streaming responses -- actions parsed and queued as they arrive from the LLM
 
 ### Benchmarking
 
@@ -97,22 +97,72 @@ Requirements for the LLM Game Client Architecture milestone. The Python agent be
 | Multi-race support | Single race keeps balance manageable |
 | Air units | Ground-only for AI simplicity |
 | Cloud deployment | Local only for now |
-| Bronze league intent-based API | Deferred — LLM uses Gold-tier commands |
-| Multi-language SDKs | Deferred — Python only |
+| Bronze league intent-based API | Deferred -- LLM uses Gold-tier commands |
+| Multi-language SDKs | Deferred -- Python only |
 
 ## Traceability
 
-Updated during roadmap creation.
-
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| | | |
+| SENR-01 | Phase 19 | Pending |
+| SENR-02 | Phase 19 | Pending |
+| SENR-03 | Phase 19 | Pending |
+| SENR-04 | Phase 19 | Pending |
+| SENR-05 | Phase 19 | Pending |
+| SENR-06 | Phase 19 | Pending |
+| SENR-07 | Phase 20 | Pending |
+| SENR-08 | Phase 20 | Pending |
+| SENR-09 | Phase 20 | Pending |
+| SENR-10 | Phase 20 | Pending |
+| SENR-11 | Phase 20 | Pending |
+| WMOD-01 | Phase 21 | Pending |
+| WMOD-02 | Phase 21 | Pending |
+| WMOD-03 | Phase 21 | Pending |
+| WMOD-04 | Phase 21 | Pending |
+| WMOD-05 | Phase 21 | Pending |
+| WMOD-06 | Phase 21 | Pending |
+| SCRN-01 | Phase 22 | Pending |
+| SCRN-02 | Phase 22 | Pending |
+| SCRN-03 | Phase 22 | Pending |
+| SCRN-04 | Phase 22 | Pending |
+| SCRN-05 | Phase 22 | Pending |
+| SCRN-06 | Phase 22 | Pending |
+| SCRN-07 | Phase 22 | Pending |
+| SCRN-08 | Phase 22 | Pending |
+| SCRN-09 | Phase 22 | Pending |
+| ACTN-01 | Phase 23 | Pending |
+| ACTN-02 | Phase 23 | Pending |
+| ACTN-03 | Phase 23 | Pending |
+| ACTN-04 | Phase 23 | Pending |
+| ACTN-05 | Phase 23 | Pending |
+| ACTN-06 | Phase 23 | Pending |
+| ACTN-07 | Phase 23 | Pending |
+| ACTN-08 | Phase 23 | Pending |
+| CMDQ-01 | Phase 24 | Pending |
+| CMDQ-02 | Phase 24 | Pending |
+| CMDQ-03 | Phase 24 | Pending |
+| CMDQ-04 | Phase 24 | Pending |
+| CMDQ-05 | Phase 24 | Pending |
+| CYCL-01 | Phase 24 | Pending |
+| CYCL-02 | Phase 24 | Pending |
+| CYCL-03 | Phase 24 | Pending |
+| CYCL-04 | Phase 24 | Pending |
+| CYCL-05 | Phase 24 | Pending |
+| CYCL-06 | Phase 24 | Pending |
+| CYCL-07 | Phase 24 | Pending |
+| BNCH-01 | Phase 25 | Pending |
+| BNCH-02 | Phase 25 | Pending |
+| BNCH-03 | Phase 25 | Pending |
+| BNCH-04 | Phase 25 | Pending |
+| SBAL-01 | Phase 20 | Pending |
+| SBAL-02 | Phase 20 | Pending |
+| SBAL-03 | Phase 20 | Pending |
 
 **Coverage:**
-- v3.0 requirements: 50 total
-- Mapped to phases: 0
-- Unmapped: 50
+- v3.0 requirements: 53 total
+- Mapped to phases: 53
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-02-16*
-*Last updated: 2026-02-16*
+*Last updated: 2026-02-16 -- traceability complete (53/53 mapped)*
