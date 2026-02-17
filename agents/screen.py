@@ -44,9 +44,18 @@ class ScreenRenderer:
         sections = []
         sections.append(self._render_header(world))
         sections.append(self._render_resources(world))
-        # Placeholder sections for gap log, units, enemies, fog, can_afford,
-        # and failed commands will be added by Plans 22-02 and 22-03.
+
+        if gap_entries:
+            rendered_gap = self._render_gap_log(world, gap_entries)
+            if rendered_gap:
+                sections.append(rendered_gap)
+
+        # Placeholder sections for units, enemies, fog, can_afford
+        # will be added by Plan 22-03.
         sections.append(self._render_my_buildings(world))
+
+        if failed_cmds:
+            sections.append(self._render_failed_commands(failed_cmds))
         return "\n\n".join(s for s in sections if s)
 
     # ------------------------------------------------------------------
@@ -88,6 +97,291 @@ class ScreenRenderer:
             f"| Gas {world.gas} ({g_rate}/sec) "
             f"| Supply {world.supply_used}/{world.supply_cap}"
         )
+
+    # ------------------------------------------------------------------
+    # Gap Log (SCRN-02)
+    # ------------------------------------------------------------------
+
+    # Priority for sorting within the same tick: combat first, then events,
+    # then production, then vision changes, then control points.
+    _TYPE_PRIORITY = {
+        "unit_died": 0, "building_destroyed": 0,
+        "event": 1,
+        "unit_spawned": 2, "building_completed": 2, "building_started": 2,
+        "unit_fogged": 3, "unit_returned": 3,
+        "cp_changed": 4,
+        "command_failed": 9,
+    }
+
+    # Server event types that duplicate state transitions -- skip these.
+    _SKIP_EVENT_TYPES = {
+        "UnitDied", "UnitProduced", "BuildingComplete",
+        "BuildingDestroyed", "ObjectiveCaptured", "ObjectiveNeutralized",
+    }
+
+    def _render_gap_log(self, world: WorldModel, gap_entries: list) -> str:
+        """Render the gap log section showing what happened since last LLM call.
+
+        Deduplicates server events that overlap with state transitions.
+        Sorts entries chronologically by tick, then by type priority.
+        Returns empty string if no renderable entries remain.
+        """
+        lines: list[str] = []
+
+        # Sort entries: by tick ascending, then by type priority
+        sorted_entries = sorted(
+            gap_entries,
+            key=lambda e: (e.tick, self._TYPE_PRIORITY.get(e.entry_type, 5)),
+        )
+
+        for entry in sorted_entries:
+            desc = self._format_gap_entry(world, entry)
+            if desc:
+                lines.append(f"  - {desc}")
+
+        if not lines:
+            return ""
+
+        return "WHAT HAPPENED SINCE LAST LOOK:\n" + "\n".join(lines)
+
+    def _format_gap_entry(self, world: WorldModel, entry) -> str:
+        """Format a single gap log entry into a human-readable description.
+
+        Returns empty string for entries that should be skipped (duplicates,
+        command_failed handled elsewhere).
+        """
+        et = entry.entry_type
+        data = entry.data
+
+        # Skip command_failed -- handled by _render_failed_commands()
+        if et == "command_failed":
+            return ""
+
+        # Server events: only render non-duplicate event types
+        if et == "event":
+            return self._format_server_event(data)
+
+        # State transitions: always render
+        if et == "unit_spawned":
+            return self._format_unit_spawned(world, data)
+        if et == "unit_died":
+            return self._format_unit_died(world, data)
+        if et == "unit_fogged":
+            return self._format_unit_fogged(world, data)
+        if et == "unit_returned":
+            return self._format_unit_returned(world, data)
+        if et == "building_started":
+            return self._format_building_started(world, data)
+        if et == "building_completed":
+            return self._format_building_completed(data)
+        if et == "building_destroyed":
+            return self._format_building_destroyed(data)
+        if et == "cp_changed":
+            return self._format_cp_changed(data)
+
+        return ""
+
+    def _format_server_event(self, data: dict) -> str:
+        """Format a server event, skipping those that duplicate state transitions."""
+        event_type = data.get("event_type", "")
+        if event_type in self._SKIP_EVENT_TYPES:
+            return ""
+
+        event_data = data.get("data", {})
+
+        if event_type == "UnitUnderAttack":
+            unit_type = event_data.get("unit_type", "unit")
+            index = event_data.get("index", "?")
+            return f"Your {unit_type}[{index}] is under attack!"
+
+        if event_type == "BuildingUnderAttack":
+            building_type = event_data.get("building_type", "building")
+            bid = event_data.get("building_id", "?")
+            return f"Your {building_type}[{bid}] is under attack!"
+
+        if event_type == "TargetLost":
+            unit_type = event_data.get("unit_type", "unit")
+            index = event_data.get("index", "?")
+            return f"{unit_type}[{index}] lost its target, now idle"
+
+        if event_type == "UpgradeComplete":
+            upgrade_type = event_data.get("upgrade_type", "upgrade")
+            return f"{upgrade_type} research complete"
+
+        if event_type == "WorkerReassigned":
+            index = event_data.get("index", "?")
+            return f"Worker[{index}] reassigned"
+
+        if event_type == "MineralPatchDepleted":
+            return "Mineral patch depleted"
+
+        # Unknown event type -- skip to avoid noise
+        return ""
+
+    def _format_unit_spawned(self, world: WorldModel, data: dict) -> str:
+        """Format a unit_spawned state transition."""
+        team = data.get("team", "")
+        key = data.get("key", "")
+        unit = self._lookup_unit_by_key(world, key)
+
+        if team == "mine":
+            if unit:
+                return f"New {unit.unit_type} spawned"
+            return f"New unit spawned (key: {key})"
+        else:
+            if unit:
+                return f"Enemy {unit.unit_type} appeared at ({unit.x},{unit.y})"
+            return f"Enemy unit appeared (key: {key})"
+
+    def _format_unit_died(self, world: WorldModel, data: dict) -> str:
+        """Format a unit_died state transition."""
+        team = data.get("team", "")
+        key = data.get("key", "")
+        unit = self._lookup_unit_by_key(world, key, include_dead=True)
+
+        if team == "mine":
+            if unit:
+                return f"Your {unit.unit_type} died (key: {key})"
+            return f"Your unit died (key: {key})"
+        else:
+            if unit:
+                return f"Enemy {unit.unit_type} died"
+            return "Enemy unit died"
+
+    def _format_unit_fogged(self, world: WorldModel, data: dict) -> str:
+        """Format a unit_fogged state transition."""
+        key = data.get("key", "")
+        # Check fog memory for last position
+        fog_entry = world.fog_memory.get(key)
+        if fog_entry:
+            d = fog_entry.data
+            return (
+                f"Enemy {d.get('unit_type', 'unit')} left vision "
+                f"(last at ({d.get('x', '?')},{d.get('y', '?')}))"
+            )
+        return "Enemy unit left vision"
+
+    def _format_unit_returned(self, world: WorldModel, data: dict) -> str:
+        """Format a unit_returned state transition."""
+        key = data.get("key", "")
+        unit = self._lookup_unit_by_key(world, key)
+        if unit:
+            return f"Enemy {unit.unit_type} re-sighted at ({unit.x},{unit.y})"
+        return "Enemy unit re-sighted"
+
+    def _format_building_started(self, world: WorldModel, data: dict) -> str:
+        """Format a building_started state transition."""
+        btype = data.get("building_type", "building")
+        team = data.get("team")
+        if team == world.my_team:
+            return f"Building started: {btype}"
+        return f"Enemy building started: {btype}"
+
+    def _format_building_completed(self, data: dict) -> str:
+        """Format a building_completed state transition."""
+        btype = data.get("building_type", "building")
+        key = data.get("key", "")
+        bid = key.split(":")[1] if ":" in key else "?"
+        return f"Building complete: {btype}[{bid}]"
+
+    def _format_building_destroyed(self, data: dict) -> str:
+        """Format a building_destroyed state transition."""
+        btype = data.get("building_type", "building")
+        return f"Building destroyed: {btype}"
+
+    def _format_cp_changed(self, data: dict) -> str:
+        """Format a cp_changed state transition."""
+        cp_id = data.get("cp_id", "?")
+        from_team = data.get("from")
+        to_team = data.get("to")
+        from_str = f"Team {from_team}" if from_team is not None else "Neutral"
+        to_str = f"Team {to_team}" if to_team is not None else "Neutral"
+        return f"Control point {cp_id}: changed from {from_str} to {to_str}"
+
+    @staticmethod
+    def _lookup_unit_by_key(world: WorldModel, key: str, include_dead: bool = False):
+        """Look up a unit in world.units by its gap-log key 'u:{team}:{index}'.
+
+        Returns the UnitState or None.
+        """
+        parts = key.split(":")
+        if len(parts) != 3 or parts[0] != "u":
+            return None
+        try:
+            team = int(parts[1])
+            index = int(parts[2])
+        except (ValueError, IndexError):
+            return None
+        for u in world.units:
+            if u.unit_id.get("team") == team and u.unit_id.get("index") == index:
+                if include_dead or u.alive:
+                    return u
+        return None
+
+    # ------------------------------------------------------------------
+    # Failed Commands (SCRN-09)
+    # ------------------------------------------------------------------
+
+    def _render_failed_commands(self, failed_cmds: list) -> str:
+        """Render the failed commands section.
+
+        Shows each failed command with a human-readable summary and the reason.
+        Returns empty string if no failures exist.
+        """
+        if not failed_cmds:
+            return ""
+
+        lines = ["FAILED COMMANDS (last batch):"]
+        for cmd in failed_cmds:
+            summary = self._summarize_command(cmd.command)
+            lines.append(f"  - {summary}: \"{cmd.reason}\"")
+
+        return "\n".join(lines)
+
+    @staticmethod
+    def _summarize_command(command: dict) -> str:
+        """Create a human-readable summary of a command dict."""
+        action = command.get("type", "unknown")
+
+        if action == "produce":
+            unit_type = command.get("unit_type", "?")
+            building_id = command.get("building_id", "?")
+            return f"produce {unit_type} at building {building_id}"
+
+        if action == "build":
+            building_type = command.get("building_type", "?")
+            px = command.get("position_x", "?")
+            py = command.get("position_y", "?")
+            return f"build {building_type} at ({px},{py})"
+
+        if action == "move":
+            index = command.get("index", "?")
+            tx = command.get("target_x", "?")
+            ty = command.get("target_y", "?")
+            return f"move unit[{index}] to ({tx},{ty})"
+
+        if action == "attack":
+            index = command.get("index", "?")
+            return f"attack with unit[{index}]"
+
+        if action == "attack_building":
+            index = command.get("index", "?")
+            building_id = command.get("building_id", "?")
+            return f"attack building {building_id} with unit[{index}]"
+
+        if action == "gather":
+            index = command.get("index", "?")
+            resource_type = command.get("resource_type", "?")
+            return f"gather {resource_type} with unit[{index}]"
+
+        if action == "research":
+            upgrade_type = command.get("upgrade_type", "?")
+            building_id = command.get("building_id", "?")
+            return f"research {upgrade_type} at building {building_id}"
+
+        # Unknown action type -- show type and first few keys
+        keys = [k for k in command if k != "type"][:3]
+        return f"{action} ({', '.join(keys)})" if keys else action
 
     # ------------------------------------------------------------------
     # My Buildings (SCRN-07)
