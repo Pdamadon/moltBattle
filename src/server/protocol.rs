@@ -165,6 +165,53 @@ pub enum UnitAction {
         unit_id: UnitId,
         building_id: u16,
     },
+    /// Move multiple units to same position
+    GroupMove {
+        units: Vec<UnitId>,
+        target_x: u16,
+        target_y: u16,
+    },
+    /// Multiple units attack same target unit
+    GroupAttack {
+        units: Vec<UnitId>,
+        target_id: UnitId,
+    },
+    /// Multiple units attack same target building
+    GroupAttackBuilding {
+        units: Vec<UnitId>,
+        building_id: u16,
+    },
+    /// Multiple units hold position
+    GroupHold {
+        units: Vec<UnitId>,
+    },
+    /// Multiple units gather from same resource
+    GroupGather {
+        units: Vec<UnitId>,
+        resource_type: String,
+        target_x: u16,
+        target_y: u16,
+    },
+    /// Move all units matching a type selector to a position
+    TypeSelectorMove {
+        select: String,
+        target_x: u16,
+        target_y: u16,
+    },
+    /// All units matching a type selector attack a target
+    TypeSelectorAttack {
+        select: String,
+        target_id: UnitId,
+    },
+    /// All units matching a type selector attack a building
+    TypeSelectorAttackBuilding {
+        select: String,
+        building_id: u16,
+    },
+    /// All units matching a type selector hold position
+    TypeSelectorHold {
+        select: String,
+    },
 }
 
 /// Initial unit data sent at match start

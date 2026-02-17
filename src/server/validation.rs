@@ -8,7 +8,8 @@ use crate::types::ids::UnitId;
 use bevy_ecs::prelude::*;
 
 const MAX_MESSAGE_SIZE: usize = 65536; // 64KB
-const MAX_ACTIONS_PER_TICK: usize = 5; // One per unit
+// Note: MAX_ACTIONS_PER_TICK is enforced on pre-expansion commands in apply_commands
+pub const MAX_ACTIONS_PER_TICK: usize = 5;
 
 /// Validation errors with enough information to produce descriptive messages
 #[derive(Debug, Clone, PartialEq)]
@@ -224,9 +225,13 @@ pub fn validate_action(
     world: &mut World,
 ) -> Result<(), ValidationError> {
     // Produce, CancelBuild, CancelProduction, SetRallyPoint, Research, Gather, and AttackBuilding - validated by dedicated functions
+    // Group/selector commands should never reach validation (expanded before validation)
     match action {
         UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } | UnitAction::Gather { .. } | UnitAction::AttackBuilding { .. } => {
             return Ok(()); // Skip validation for now - will be implemented in dedicated function
+        }
+        UnitAction::GroupMove { .. } | UnitAction::GroupAttack { .. } | UnitAction::GroupAttackBuilding { .. } | UnitAction::GroupHold { .. } | UnitAction::GroupGather { .. } | UnitAction::TypeSelectorMove { .. } | UnitAction::TypeSelectorAttack { .. } | UnitAction::TypeSelectorAttackBuilding { .. } | UnitAction::TypeSelectorHold { .. } => {
+            return Ok(()); // Group/selector commands are expanded before reaching validation
         }
         _ => {}
     }
@@ -242,6 +247,9 @@ pub fn validate_action(
         UnitAction::Gather { unit_id, .. } => unit_id,
         UnitAction::AttackBuilding { unit_id, .. } => unit_id,
         UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => {
+            unreachable!("Already handled above")
+        }
+        UnitAction::GroupMove { .. } | UnitAction::GroupAttack { .. } | UnitAction::GroupAttackBuilding { .. } | UnitAction::GroupHold { .. } | UnitAction::GroupGather { .. } | UnitAction::TypeSelectorMove { .. } | UnitAction::TypeSelectorAttack { .. } | UnitAction::TypeSelectorAttackBuilding { .. } | UnitAction::TypeSelectorHold { .. } => {
             unreachable!("Already handled above")
         }
     };
@@ -332,6 +340,9 @@ pub fn validate_action(
         UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => {
             unreachable!("Already handled at start of function")
         }
+        UnitAction::GroupMove { .. } | UnitAction::GroupAttack { .. } | UnitAction::GroupAttackBuilding { .. } | UnitAction::GroupHold { .. } | UnitAction::GroupGather { .. } | UnitAction::TypeSelectorMove { .. } | UnitAction::TypeSelectorAttack { .. } | UnitAction::TypeSelectorAttackBuilding { .. } | UnitAction::TypeSelectorHold { .. } => {
+            unreachable!("Already handled at start of function")
+        }
     }
 
     Ok(())
@@ -386,6 +397,8 @@ pub fn validate_action_batch(
             UnitAction::Gather { unit_id, .. } => Some(*unit_id),
             UnitAction::AttackBuilding { unit_id, .. } => Some(*unit_id),
             UnitAction::Produce { .. } | UnitAction::CancelBuild { .. } | UnitAction::CancelProduction { .. } | UnitAction::SetRallyPoint { .. } | UnitAction::Research { .. } => None, // No unit_id
+            // Group/selector commands don't have a single unit_id — skip duplicate check
+            UnitAction::GroupMove { .. } | UnitAction::GroupAttack { .. } | UnitAction::GroupAttackBuilding { .. } | UnitAction::GroupHold { .. } | UnitAction::GroupGather { .. } | UnitAction::TypeSelectorMove { .. } | UnitAction::TypeSelectorAttack { .. } | UnitAction::TypeSelectorAttackBuilding { .. } | UnitAction::TypeSelectorHold { .. } => None,
         };
 
         if let Some(unit_id) = unit_id_opt {

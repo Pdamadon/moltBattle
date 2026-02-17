@@ -14,7 +14,7 @@ use crate::server::protocol::{ServerMessage, UnitAction, UnitInfo};
 use crate::server::validation::validate_action_batch;
 use crate::server::websocket::{AppState, MatchAssignment, MatchRequest};
 use crate::simulation::tick::Simulation;
-use crate::types::ids::BuildingId;
+use crate::types::ids::{BuildingId, UnitId};
 use bevy_ecs::prelude::*;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -345,12 +345,30 @@ impl MatchOrchestrator {
 
     /// Apply agent commands to the simulation
     fn apply_commands(&mut self, commands: &[(u8, Vec<UnitAction>)]) {
+        use crate::server::validation::MAX_ACTIONS_PER_TICK;
+
         let current_tick = self.sim.current_tick();
         let world = self.sim.world_mut();
 
         for (team, actions) in commands {
-            // Validate action batch
-            let errors = validate_action_batch(current_tick, actions, *team, current_tick, world);
+            // Check pre-expansion action count limit
+            if actions.len() > MAX_ACTIONS_PER_TICK {
+                let error_msg = crate::server::validation::ValidationError::TooManyActions {
+                    count: actions.len(),
+                    max: MAX_ACTIONS_PER_TICK,
+                }.to_error_message();
+                let team_idx = *team as usize;
+                if team_idx < 2 {
+                    let _ = self.agents[team_idx].1.try_send(error_msg);
+                }
+                continue;
+            }
+
+            // Expand group/selector commands into individual commands
+            let expanded = expand_group_commands(actions, *team, world);
+
+            // Validate expanded individual commands (skip TooManyActions check — already done above)
+            let errors = validate_action_batch(current_tick, &expanded, *team, current_tick, world);
 
             // Send errors for invalid actions
             for (action_idx, error) in &errors {
@@ -374,7 +392,7 @@ impl MatchOrchestrator {
             let error_indices: std::collections::HashSet<usize> =
                 errors.iter().map(|(idx, _)| *idx).collect();
 
-            for (idx, action) in actions.iter().enumerate() {
+            for (idx, action) in expanded.iter().enumerate() {
                 if !error_indices.contains(&idx) {
                     apply_single_action(world, *team, action);
                 }
@@ -1223,7 +1241,110 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                 }
             }
         }
+
+        // Group/selector commands are expanded before reaching apply_single_action
+        UnitAction::GroupMove { .. }
+        | UnitAction::GroupAttack { .. }
+        | UnitAction::GroupAttackBuilding { .. }
+        | UnitAction::GroupHold { .. }
+        | UnitAction::GroupGather { .. }
+        | UnitAction::TypeSelectorMove { .. }
+        | UnitAction::TypeSelectorAttack { .. }
+        | UnitAction::TypeSelectorAttackBuilding { .. }
+        | UnitAction::TypeSelectorHold { .. } => {
+            tracing::warn!("Unexpanded group/selector command reached apply_single_action");
+        }
     }
+}
+
+/// Expand group and type-selector commands into individual unit commands.
+/// Called before validation — validation only sees individual commands.
+fn expand_group_commands(actions: &[UnitAction], team: u8, world: &mut World) -> Vec<UnitAction> {
+    let mut expanded = Vec::new();
+    for action in actions {
+        match action {
+            UnitAction::GroupMove { units, target_x, target_y } => {
+                for uid in units {
+                    expanded.push(UnitAction::Move { unit_id: *uid, target_x: *target_x, target_y: *target_y });
+                }
+            }
+            UnitAction::GroupAttack { units, target_id } => {
+                for uid in units {
+                    expanded.push(UnitAction::Attack { unit_id: *uid, target_id: *target_id });
+                }
+            }
+            UnitAction::GroupAttackBuilding { units, building_id } => {
+                for uid in units {
+                    expanded.push(UnitAction::AttackBuilding { unit_id: *uid, building_id: *building_id });
+                }
+            }
+            UnitAction::GroupHold { units } => {
+                for uid in units {
+                    expanded.push(UnitAction::Hold { unit_id: *uid });
+                }
+            }
+            UnitAction::GroupGather { units, resource_type, target_x, target_y } => {
+                for uid in units {
+                    expanded.push(UnitAction::Gather { unit_id: *uid, resource_type: resource_type.clone(), target_x: *target_x, target_y: *target_y });
+                }
+            }
+            UnitAction::TypeSelectorMove { select, target_x, target_y } => {
+                for uid in resolve_type_selector(select, team, world) {
+                    expanded.push(UnitAction::Move { unit_id: uid, target_x: *target_x, target_y: *target_y });
+                }
+            }
+            UnitAction::TypeSelectorAttack { select, target_id } => {
+                for uid in resolve_type_selector(select, team, world) {
+                    expanded.push(UnitAction::Attack { unit_id: uid, target_id: *target_id });
+                }
+            }
+            UnitAction::TypeSelectorAttackBuilding { select, building_id } => {
+                for uid in resolve_type_selector(select, team, world) {
+                    expanded.push(UnitAction::AttackBuilding { unit_id: uid, building_id: *building_id });
+                }
+            }
+            UnitAction::TypeSelectorHold { select } => {
+                for uid in resolve_type_selector(select, team, world) {
+                    expanded.push(UnitAction::Hold { unit_id: uid });
+                }
+            }
+            // Pass through all individual commands unchanged
+            other => expanded.push(other.clone()),
+        }
+    }
+    expanded
+}
+
+/// Resolve a type selector string to a sorted list of matching unit IDs.
+/// Result is sorted by UnitId for deterministic expansion.
+fn resolve_type_selector(selector: &str, team: u8, world: &mut World) -> Vec<UnitId> {
+    use crate::components::unit::{AttackTarget, UnitType};
+
+    let mut query = world.query_filtered::<(&Unit, Option<&MovementTarget>, Option<&AttackTarget>), With<Alive>>();
+    let mut result: Vec<UnitId> = query.iter(world)
+        .filter(|(unit, movement, attack_target)| {
+            if unit.team.0 != team {
+                return false;
+            }
+            match selector {
+                "all_marines" => unit.unit_type == UnitType::Marine,
+                "all_workers" => unit.unit_type == UnitType::Worker,
+                "all_marauders" => unit.unit_type == UnitType::Marauder,
+                "all_tanks" => unit.unit_type == UnitType::Tank,
+                "all_firebats" => unit.unit_type == UnitType::Firebat,
+                "all_scouts" => unit.unit_type == UnitType::Scout,
+                "all_disruptors" => unit.unit_type == UnitType::Disruptor,
+                "all_snipers" => unit.unit_type == UnitType::Sniper,
+                "idle_workers" => unit.unit_type == UnitType::Worker && movement.is_none() && attack_target.is_none(),
+                "idle_army" => unit.unit_type != UnitType::Worker && movement.is_none() && attack_target.is_none(),
+                "all_army" => unit.unit_type != UnitType::Worker,
+                _ => false,
+            }
+        })
+        .map(|(unit, _, _)| unit.id)
+        .collect();
+    result.sort();
+    result
 }
 
 /// Orchestrator loop that listens for match requests and spawns matches
