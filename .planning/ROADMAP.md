@@ -71,7 +71,10 @@ The LLM Game Client milestone transforms the Python agent from a dumb JSON pipe 
   2. Agent receives debounced UnitUnderAttack and BuildingUnderAttack events when entities take damage (not spammed every tick -- max once per 2s per entity)
   3. Observe message includes a can_afford list showing which units, buildings, and upgrades the team can purchase right now
   4. Production queue items show ticks remaining until completion
-**Plans**: TBD
+**Plans**: 2 plans
+Plans:
+- [ ] 19-01-PLAN.md — Protocol enrichment + observation logic (activity, can_afford, ticks_remaining)
+- [ ] 19-02-PLAN.md — Under-attack events with debounce (UnitUnderAttack, BuildingUnderAttack)
 
 ### Phase 20: Server Command Enrichment & Balance
 **Goal**: The server supports entity targeting with fog-of-war awareness, group/type-selector command expansion, and combat balance tuned for LLM reaction times
@@ -148,7 +151,7 @@ Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 19. Server Observation Enrichment | v3.0 | 0/TBD | Not started | - |
+| 19. Server Observation Enrichment | v3.0 | 0/2 | Planned | - |
 | 20. Server Command Enrichment & Balance | v3.0 | 0/TBD | Not started | - |
 | 21. WorldModel | v3.0 | 0/TBD | Not started | - |
 | 22. Screen Renderer | v3.0 | 0/TBD | Not started | - |
