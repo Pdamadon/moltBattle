@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-16)
 ## Current Position
 
 Phase: 19 of 25 (Server Observation Enrichment)
-Plan: -- (phase not yet planned)
-Status: Ready to plan
-Last activity: 2026-02-16 -- v3.0 roadmap created (7 phases, 53 requirements)
+Plan: 01 of 02 (Observation Enrichment)
+Status: In progress
+Last activity: 2026-02-17 -- Completed 19-01-PLAN.md
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] ~7% (1/14 v3.0 plans estimated)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [░░░░░░░░░░] 0%
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 0
-- Average duration: --
-- Total execution time: 0 hours
+- Total plans completed: 1
+- Average duration: 4.3 min
+- Total execution time: 0.07 hours
 
 ## Accumulated Context
 
@@ -47,6 +47,9 @@ Key architectural decisions from v3.0 design:
 | v3.0 design | Interrupt & re-orient | Cancel stale LLM calls on emergencies |
 | v3.0 design | Entity targeting + last-known-pos | Chase in vision, move to last known when lost, idle |
 | v3.0 design | Server balance for LLM | High TTK, moderate speed, generous timeouts |
+| 19-01 | Activity derived from ECS components | Avoids new component; activity is view-layer concept |
+| 19-01 | can_afford includes all purchasable items | Comprehensive list for informed LLM build decisions |
+| 19-01 | Pre-collect worker activities as strings | HarvestState lacks Clone; pre-derive avoids modifying shared component |
 
 ### Pending Todos
 
@@ -57,14 +60,15 @@ None yet.
 - LLM API latency (1-5s) vs 200ms action timeout -- command queuing addresses this
 - Token cost of frequent LLM calls during combat -- adaptive cadence mitigates
 - Streaming action parser already exists but needs integration with new architecture
+- Pre-existing test failure: replay::snapshot::tests::test_unit_serialization (unrelated to v3.0 work)
 
 ## Session Continuity
 
-Last session: 2026-02-16
-Stopped at: v3.0 roadmap created
+Last session: 2026-02-17
+Stopped at: Completed 19-01-PLAN.md
 Resume file: None
-Next up: `/gsd:plan-phase 19` (Server Observation Enrichment)
+Next up: 19-02-PLAN.md (Event Enrichment)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-16 -- v3.0 roadmap created*
+*Last updated: 2026-02-17 -- Completed 19-01-PLAN.md*
