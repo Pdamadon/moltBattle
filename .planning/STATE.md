@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-16)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** v3.0 LLM Game Client Architecture -- Phase 20 complete, Phase 21 next
+**Current focus:** v3.0 LLM Game Client Architecture -- Phase 21 complete, Phase 22 next
 
 ## Current Position
 
-Phase: 21 of 25 (WorldModel)
+Phase: 22 of 25 (Screen Renderer)
 Plan: 0 of TBD in current phase
-Status: Research complete, ready to plan
-Last activity: 2026-02-17 -- Completed Phase 20 (all 3 plans)
+Status: Ready to research & plan
+Last activity: 2026-02-17 -- Completed Phase 21 (all 3 plans)
 
-Progress: [████░░░░░░] ~36% (5/14 v3.0 plans estimated)
+Progress: [██████░░░░] ~57% (8/14 v3.0 plans estimated)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [████░░░░░░] ~36% (5/14 v3.0 plans estimated)
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 5
+- Total plans completed: 8
 - Average duration: 5.4 min
-- Total execution time: 0.45 hours
+- Total execution time: 0.72 hours
 
 ## Accumulated Context
 
@@ -60,6 +60,14 @@ Key architectural decisions from v3.0 design:
 | 20-02 | combat_system prioritizes AttackTarget::Unit over nearest enemy | Without this, chasing unit would attack closest enemy, not specified target |
 | 20-03 | Pre-expansion action count limit (5 pre-expansion) | Group command counts as 1 action; expanded commands bypass count limit |
 | 20-03 | resolve_type_selector sorts by UnitId | Deterministic expansion order prevents replay divergence |
+| 21-01 | WorldModel in separate file (agents/world_model.py) | Keeps llm_agent.py manageable; WorldModel independently testable |
+| 21-01 | Enriched data types include Phase 19 fields | UnitState.activity, ProductionQueueState.ticks_remaining, can_afford list |
+| 21-01 | try/except import pattern for world_model | Handles both module and direct execution of llm_agent.py |
+| 21-02 | Fog memory keyed by "u:{team}:{index}" / "b:{building_id}" | Stable keys for entity tracking across ticks |
+| 21-02 | Dead units NOT added to fog; destroyed buildings checked via events | Distinguishes "fogged" from "dead/destroyed" |
+| 21-03 | Net income rates from 50-tick sliding window | Simple approach; spending dips average out over 5s window |
+| 21-03 | Gap log tracks state transitions only (not HP changes) | Prevents explosion during combat (Pitfall 2) |
+| 21-03 | consume-and-reset pattern for gap log + failed commands | LLM sees exactly what happened since last look |
 
 ### Pending Todos
 
@@ -75,10 +83,10 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-17
-Stopped at: Completed Phase 20 (all 3 plans), Phase 21 research complete
+Stopped at: Completed Phase 21 (all 3 plans)
 Resume file: None
-Next up: Phase 21 planning (WorldModel)
+Next up: Phase 22 research & planning (Screen Renderer)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-17 -- Completed Phase 20, Phase 21 research done*
+*Last updated: 2026-02-17 -- Completed Phase 21, ready for Phase 22*
