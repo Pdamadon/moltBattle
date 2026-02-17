@@ -220,6 +220,28 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
                 // Objective events always visible (control points are strategic info)
                 true
             }
+            GameEvent::UnitUnderAttack { unit_id, .. } => {
+                // Own team always sees attacks on their units
+                unit_id.team == team
+            }
+            GameEvent::BuildingUnderAttack { pos, .. } => {
+                // Include if position is visible or full view
+                full_view || team_grid.is_visible(pos.0 as usize, pos.1 as usize)
+            }
+            GameEvent::BuildingComplete { team: event_team, .. }
+            | GameEvent::BuildingDestroyed { team: event_team, .. }
+            | GameEvent::UpgradeComplete { team: event_team, .. } => {
+                full_view || *event_team == team
+            }
+            GameEvent::UnitProduced { team: event_team, position, .. } => {
+                full_view || *event_team == team || team_grid.is_visible(position.0 as usize, position.1 as usize)
+            }
+            GameEvent::MineralPatchDepleted { position } => {
+                full_view || team_grid.is_visible(position.0 as usize, position.1 as usize)
+            }
+            GameEvent::WorkerReassigned { unit_id, .. } => {
+                unit_id.team == team
+            }
 
             // LOD0 events shouldn't be in LOD1 filtered list, but handle gracefully
             _ => false,
@@ -235,6 +257,14 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
                 GameEvent::UnitRespawned { .. } => "unit_respawned",
                 GameEvent::ObjectiveCaptured { .. } => "objective_captured",
                 GameEvent::ObjectiveNeutralized { .. } => "objective_neutralized",
+                GameEvent::UnitUnderAttack { .. } => "unit_under_attack",
+                GameEvent::BuildingUnderAttack { .. } => "building_under_attack",
+                GameEvent::BuildingComplete { .. } => "building_complete",
+                GameEvent::BuildingDestroyed { .. } => "building_destroyed",
+                GameEvent::UnitProduced { .. } => "unit_produced",
+                GameEvent::UpgradeComplete { .. } => "upgrade_complete",
+                GameEvent::MineralPatchDepleted { .. } => "mineral_patch_depleted",
+                GameEvent::WorkerReassigned { .. } => "worker_reassigned",
                 _ => "unknown",
             };
 

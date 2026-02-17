@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
 use crate::components::abilities::{Cloak, Cloaked, ConcussiveShells, SiegeMode, SniperSetup, Slowed, StimPack};
-use crate::components::unit::{Alive, AttackState, Health, Unit, UnitType};
+use crate::components::unit::{Alive, AttackState, Health, LastAttackAlert, Unit, UnitType};
 use crate::math::combat::{damage_multiplier, apply_armor_reduction, Dmg, Hp};
 use crate::math::position::{FixedPos, FixedVel, Pos, Vel};
 use crate::resources::balance::BalanceConfig;
@@ -119,10 +119,12 @@ pub fn combat_system(
     mut commands: Commands,
     mut attackers: Query<(Entity, &Unit, &FixedPos, &FixedVel, &mut AttackState, Option<&OverchargeBuff>, Option<&SniperSetup>, Option<&ConcussiveShells>, Option<&mut StimPack>, Option<&mut SiegeMode>, Option<&mut Cloak>), With<Alive>>,
     mut targets: Query<(Entity, &Unit, &FixedPos, &mut Health, Option<&ReinforceBuff>), With<Alive>>,
+    attack_alerts: Query<&LastAttackAlert>,
     mut events: ResMut<EventLog>,
     team_upgrades: Res<TeamUpgrades>,
     map: Res<GameMap>,
     mut rng: ResMut<SimRng>,
+    tick: Res<crate::simulation::tick::TickCounter>,
 ) {
     // Collect all unit positions for splash calculations (before mutable borrows)
     let all_unit_data: Vec<(Entity, TeamId, FixedPos)> = targets.iter()
@@ -137,6 +139,8 @@ pub fn combat_system(
     let mut deferred_splash: Vec<(Entity, Dmg, crate::types::ids::UnitId)> = Vec::new();
     // Deferred slow application list for Marauder attacks
     let mut deferred_slows: Vec<(Entity, u32, u32)> = Vec::new();
+    // Deferred under-attack alerts: (target_entity, target_unit_id, attacker_unit_id, target_position)
+    let mut deferred_attack_alerts: Vec<(Entity, crate::types::ids::UnitId, crate::types::ids::UnitId, (u16, u16))> = Vec::new();
 
     for (attacker_entity, attacker_unit, attacker_pos, attacker_vel, mut attack_state, overcharge_buff, sniper_setup, concussive_shells, mut stim_pack, mut siege_mode, mut cloak) in attacker_list {
         // Get attacker elevation for combat bonuses
@@ -254,6 +258,9 @@ pub fn combat_system(
                     damage: final_damage.to_num::<i32>(),
                     remaining_hp: target_health.current.to_num::<i32>(),
                 });
+
+                // Track for under-attack alert
+                deferred_attack_alerts.push((target_entity, target_unit.id, attacker_unit.id, (tx as u16, ty as u16)));
             }
 
             // Set cooldown after cone attack
@@ -440,6 +447,9 @@ pub fn combat_system(
             remaining_hp: target_health.current.to_num::<i32>(),
         });
 
+        // Track for under-attack alert
+        deferred_attack_alerts.push((target_entity, target_unit.id, attacker_unit.id, (tx as u16, ty as u16)));
+
         // Marauder applies slow on hit
         if attacker_unit.unit_type == UnitType::Marauder {
             if let Some(shells) = concussive_shells {
@@ -490,6 +500,28 @@ pub fn combat_system(
             duration_remaining: duration,
             speed_reduction_pct: percent,
         });
+    }
+
+    // Emit debounced UnitUnderAttack events (max once per 20 ticks per entity)
+    let current_tick = tick.current;
+    let mut alerted_this_tick: std::collections::HashSet<Entity> = std::collections::HashSet::new();
+    for (target_entity, target_unit_id, attacker_unit_id, pos) in deferred_attack_alerts {
+        if alerted_this_tick.contains(&target_entity) {
+            continue;
+        }
+        let should_alert = match attack_alerts.get(target_entity) {
+            Ok(last) => current_tick.saturating_sub(last.tick) >= 20,
+            Err(_) => true, // No previous alert
+        };
+        if should_alert {
+            events.emit(GameEvent::UnitUnderAttack {
+                unit_id: target_unit_id,
+                attacker_id: attacker_unit_id,
+                pos,
+            });
+            commands.entity(target_entity).insert(LastAttackAlert { tick: current_tick });
+            alerted_this_tick.insert(target_entity);
+        }
     }
 }
 
@@ -545,6 +577,7 @@ mod tests {
         world.insert_resource(TeamResources::default());
         world.insert_resource(BalanceConfig::load());
         world.insert_resource(crate::resources::upgrades::TeamUpgrades::default());
+        world.insert_resource(crate::simulation::tick::TickCounter::new());
         world
     }
 
