@@ -26,6 +26,27 @@ except ImportError:
 # Production building types that can produce units
 PRODUCTION_BUILDING_TYPES = {"TownHall", "Barracks", "Armory", "TechLab"}
 
+# Cost lookup table for CAN AFFORD display (SCRN-04)
+# Maps unit/building names to human-readable cost strings.
+COST_TABLE = {
+    "Worker": "50m",
+    "Marine": "50m",
+    "Scout": "50m+25g",
+    "Marauder": "100m+25g",
+    "Firebat": "75m+50g",
+    "Tank": "150m+50g",
+    "Disruptor": "100m+100g",
+    "Sniper": "75m+75g",
+    "TownHall": "400m",
+    "Barracks": "150m",
+    "Armory": "200m+50g",
+    "TechLab": "200m+100g",
+    "Refinery": "75m",
+    "SupplyDepot": "100m",
+    "Turret": "100m",
+    "Watchtower": "75m",
+}
+
 
 class ScreenRenderer:
     """Transforms WorldModel state into LLM-readable text screen (Layer 2)."""
@@ -37,7 +58,6 @@ class ScreenRenderer:
         Must be called exactly once per LLM call.
         """
         # Consume accumulated data (resets for next cycle).
-        # These are stored for use by future render sections (Plans 22-02/22-03).
         gap_entries = world.consume_gap_log()
         failed_cmds = world.consume_failed_commands()
 
@@ -50,12 +70,15 @@ class ScreenRenderer:
             if rendered_gap:
                 sections.append(rendered_gap)
 
-        # Placeholder sections for units, enemies, fog, can_afford
-        # will be added by Plan 22-03.
+        sections.append(self._render_my_units(world, tracker))
         sections.append(self._render_my_buildings(world))
+        sections.append(self._render_can_afford(world))
+        sections.append(self._render_enemies(world))
+        sections.append(self._render_fog_memory(world))
 
         if failed_cmds:
             sections.append(self._render_failed_commands(failed_cmds))
+
         return "\n\n".join(s for s in sections if s)
 
     # ------------------------------------------------------------------
@@ -317,6 +340,232 @@ class ScreenRenderer:
                 if include_dead or u.alive:
                     return u
         return None
+
+    # ------------------------------------------------------------------
+    # My Units (SCRN-03)
+    # ------------------------------------------------------------------
+
+    def _render_my_units(self, world: WorldModel, tracker) -> str:
+        """Render the player's units grouped by role (Workers vs Army) and activity.
+
+        Workers are grouped by activity with compact index notation.
+        Army units are listed individually with type, position, and activity.
+        """
+        my_units = [
+            u for u in world.units
+            if u.unit_id.get("team") == world.my_team and u.alive
+        ]
+        if not my_units:
+            return "YOUR UNITS:\n  (none)"
+
+        workers = [u for u in my_units if u.unit_type == "Worker"]
+        army = [u for u in my_units if u.unit_type != "Worker"]
+
+        lines = [f"YOUR UNITS:"]
+
+        # --- Workers section ---
+        if workers:
+            lines.append(f"  Workers ({len(workers)}):")
+            # Group workers by activity label
+            activity_groups: dict[str, list] = {}
+            for u in workers:
+                label = self._worker_activity_label(u)
+                activity_groups.setdefault(label, []).append(u)
+
+            # Build sub-group strings
+            sub_parts = []
+            for label, units in activity_groups.items():
+                indices = sorted(u.unit_id.get("index", 0) for u in units)
+                idx_str = self._format_indices(indices)
+                sub_parts.append(f"{idx_str} {label}")
+
+            # Join with pipe separator if they fit on one line, else separate lines
+            combined = " | ".join(sub_parts)
+            if len(sub_parts) <= 3 and len(combined) < 80:
+                lines.append(f"    {combined}")
+            else:
+                for part in sub_parts:
+                    lines.append(f"    {part}")
+
+        # --- Army section ---
+        if army:
+            lines.append(f"  Army ({len(army)}):")
+            # Sort army units by index for consistent output
+            army_sorted = sorted(army, key=lambda u: u.unit_id.get("index", 0))
+            for u in army_sorted:
+                idx = u.unit_id.get("index", "?")
+                pos = f"({u.x},{u.y})"
+                activity_desc = self._army_activity_desc(u)
+                base = f"    [{idx}] {u.unit_type} at {pos} -- {activity_desc}"
+                if u.hp < u.max_hp:
+                    base += f" ({u.hp}/{u.max_hp} HP)"
+                lines.append(base)
+
+        return "\n".join(lines)
+
+    @staticmethod
+    def _worker_activity_label(u) -> str:
+        """Derive a human-readable activity label for a worker unit."""
+        activity = u.activity.lower() if u.activity else ""
+        if activity == "harvesting":
+            # Try to distinguish minerals vs gas from activity_target
+            if u.activity_target and isinstance(u.activity_target, dict):
+                rt = u.activity_target.get("resource_type", "")
+                if rt:
+                    return f"harvesting {rt}"
+            return "harvesting minerals"
+        if activity == "constructing":
+            return "constructing"
+        if activity == "moving":
+            return "moving"
+        if activity == "idle" or not activity:
+            return "idle"
+        return activity
+
+    @staticmethod
+    def _army_activity_desc(u) -> str:
+        """Derive a human-readable activity description for an army unit."""
+        activity = u.activity.lower() if u.activity else ""
+        if activity == "attacking":
+            return "attacking"
+        if activity == "moving":
+            if u.activity_target and isinstance(u.activity_target, dict):
+                tx = u.activity_target.get("x")
+                ty = u.activity_target.get("y")
+                if tx is not None and ty is not None:
+                    return f"moving to ({tx},{ty})"
+            return "moving"
+        if activity == "idle" or not activity:
+            return "idle"
+        return activity
+
+    @staticmethod
+    def _format_indices(indices: list[int]) -> str:
+        """Format a sorted list of unit indices into compact notation.
+
+        Examples:
+            [0,1,2,3,5] -> '[0-3,5]'
+            [6,7,9]     -> '[6,7,9]'
+            [3]         -> '[3]'
+        """
+        if not indices:
+            return "[]"
+        indices = sorted(indices)
+        ranges: list[str] = []
+        start = end = indices[0]
+        for i in indices[1:]:
+            if i == end + 1:
+                end = i
+            else:
+                ranges.append(f"{start}-{end}" if end > start else str(start))
+                start = end = i
+        ranges.append(f"{start}-{end}" if end > start else str(start))
+        return f"[{','.join(ranges)}]"
+
+    # ------------------------------------------------------------------
+    # Can Afford (SCRN-04)
+    # ------------------------------------------------------------------
+
+    def _render_can_afford(self, world: WorldModel) -> str:
+        """Render the can-afford section listing items the player can build/produce now.
+
+        Returns empty string if nothing is affordable (section omitted).
+        """
+        if not world.can_afford:
+            return ""
+
+        items = []
+        for name in world.can_afford:
+            cost = COST_TABLE.get(name)
+            if cost:
+                items.append(f"{name} ({cost})")
+            else:
+                items.append(name)
+
+        return "CAN AFFORD: " + ", ".join(items)
+
+    # ------------------------------------------------------------------
+    # Visible Enemies (SCRN-05)
+    # ------------------------------------------------------------------
+
+    def _render_enemies(self, world: WorldModel) -> str:
+        """Render visible enemy units and buildings with HP, position, and activity.
+
+        Returns empty string if no enemies are visible (section omitted).
+        """
+        enemy_units = [
+            u for u in world.units
+            if u.unit_id.get("team") != world.my_team and u.alive
+        ]
+        enemy_buildings = [
+            b for b in world.buildings
+            if b.team != world.my_team
+        ]
+
+        if not enemy_units and not enemy_buildings:
+            return ""
+
+        lines = ["VISIBLE ENEMIES:"]
+
+        # Enemy units
+        for u in enemy_units:
+            idx = u.unit_id.get("index", "?")
+            pos = f"({u.x},{u.y})"
+            hp_str = f"{u.hp}/{u.max_hp} HP"
+            line = f"  {u.unit_type}[{idx}] at {pos} -- {hp_str}"
+            activity = u.activity.lower() if u.activity else ""
+            if activity and activity != "idle":
+                line += f", {activity}"
+            lines.append(line)
+
+        # Enemy buildings
+        for b in enemy_buildings:
+            pos = f"({b.x},{b.y})"
+            hp_str = f"{b.hp}/{b.max_hp} HP"
+            line = f"  {b.building_type}[{b.building_id}] at {pos} -- {hp_str}"
+            if b.is_constructing:
+                line += f", constructing {b.construction_progress}%"
+            lines.append(line)
+
+        return "\n".join(lines)
+
+    # ------------------------------------------------------------------
+    # Fog-of-War Memory (SCRN-06)
+    # ------------------------------------------------------------------
+
+    def _render_fog_memory(self, world: WorldModel) -> str:
+        """Render fog-of-war memory showing remembered enemy positions with staleness.
+
+        Returns empty string if no fog entries exist (section omitted).
+        """
+        entries = world.get_fog_entries()
+        if not entries:
+            return ""
+
+        lines = ["ENEMY MEMORY (fog of war):"]
+
+        for key, entry in entries:
+            staleness_sec = (world.tick - entry.last_seen_tick) / 10.0
+            if staleness_sec < 60:
+                age_str = f"~{staleness_sec:.0f}s ago"
+            else:
+                age_str = f"~{staleness_sec / 60:.1f}min ago"
+
+            d = entry.data
+            if entry.entity_type == "unit":
+                utype = d.get("unit_type", "?")
+                lines.append(
+                    f"  {utype} at ({d.get('x', '?')},{d.get('y', '?')}) -- last seen {age_str}"
+                )
+            else:
+                btype = d.get("building_type", "?")
+                # Parse building_id from key format "b:{building_id}"
+                bid = key.split(":")[1] if ":" in key else "?"
+                lines.append(
+                    f"  {btype}[{bid}] at ({d.get('x', '?')},{d.get('y', '?')}) -- last seen {age_str}"
+                )
+
+        return "\n".join(lines)
 
     # ------------------------------------------------------------------
     # Failed Commands (SCRN-09)
