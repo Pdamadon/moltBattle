@@ -2,8 +2,8 @@
     worker: (
         cost: (minerals: 50, gas: 0, supply: 1),
         stats: (
-            max_health: 40,
-            move_speed_thousandths: 500,
+            max_health: 60,
+            move_speed_thousandths: 400,
             vision_radius: 5,
             harvest_amount: 5,
             harvest_duration: 10,
@@ -17,8 +17,8 @@
         "Marine": (
             cost: (minerals: 50, gas: 0, supply: 1),
             stats: (
-                max_health: 60,
-                move_speed_thousandths: 500,
+                max_health: 85,
+                move_speed_thousandths: 400,
                 attack_damage: 8,
                 attack_range: 5,
                 attack_cooldown: 7,
@@ -29,8 +29,8 @@
         "Marauder": (
             cost: (minerals: 100, gas: 25, supply: 2),
             stats: (
-                max_health: 125,
-                move_speed_thousandths: 400,
+                max_health: 175,
+                move_speed_thousandths: 320,
                 attack_damage: 20,
                 attack_range: 5,
                 attack_cooldown: 10,
@@ -41,8 +41,8 @@
         "Tank": (
             cost: (minerals: 150, gas: 50, supply: 3),
             stats: (
-                max_health: 200,
-                move_speed_thousandths: 300,
+                max_health: 280,
+                move_speed_thousandths: 250,
                 attack_damage: 25,
                 attack_range: 4,
                 attack_cooldown: 10,
@@ -53,8 +53,8 @@
         "Firebat": (
             cost: (minerals: 75, gas: 50, supply: 2),
             stats: (
-                max_health: 100,
-                move_speed_thousandths: 450,
+                max_health: 140,
+                move_speed_thousandths: 360,
                 attack_damage: 15,
                 attack_range: 2,
                 attack_cooldown: 8,
@@ -65,8 +65,8 @@
         "Scout": (
             cost: (minerals: 50, gas: 25, supply: 1),
             stats: (
-                max_health: 50,
-                move_speed_thousandths: 900,
+                max_health: 70,
+                move_speed_thousandths: 750,
                 attack_damage: 6,
                 attack_range: 3,
                 attack_cooldown: 5,
@@ -77,8 +77,8 @@
         "Disruptor": (
             cost: (minerals: 100, gas: 100, supply: 2),
             stats: (
-                max_health: 100,
-                move_speed_thousandths: 350,
+                max_health: 140,
+                move_speed_thousandths: 280,
                 attack_damage: 45,
                 attack_range: 6,
                 attack_cooldown: 15,
@@ -89,8 +89,8 @@
         "Sniper": (
             cost: (minerals: 75, gas: 75, supply: 2),
             stats: (
-                max_health: 60,
-                move_speed_thousandths: 350,
+                max_health: 85,
+                move_speed_thousandths: 280,
                 attack_damage: 50,
                 attack_range: 9,
                 attack_cooldown: 20,
@@ -103,7 +103,7 @@
         "TownHall": (
             cost: (minerals: 400, gas: 0, supply: 0),
             stats: (
-                max_health: 1500,
+                max_health: 2000,
                 vision_radius: 8,
                 provides_supply: 10,
                 build_time: 100,
@@ -114,7 +114,7 @@
         "Barracks": (
             cost: (minerals: 150, gas: 0, supply: 0),
             stats: (
-                max_health: 1000,
+                max_health: 1500,
                 vision_radius: 5,
                 provides_supply: 0,
                 build_time: 60,
@@ -125,7 +125,7 @@
         "Armory": (
             cost: (minerals: 200, gas: 50, supply: 0),
             stats: (
-                max_health: 1000,
+                max_health: 1500,
                 vision_radius: 5,
                 provides_supply: 0,
                 build_time: 80,
@@ -136,7 +136,7 @@
         "TechLab": (
             cost: (minerals: 200, gas: 100, supply: 0),
             stats: (
-                max_health: 800,
+                max_health: 1200,
                 vision_radius: 5,
                 provides_supply: 0,
                 build_time: 100,
@@ -147,7 +147,7 @@
         "Refinery": (
             cost: (minerals: 75, gas: 0, supply: 0),
             stats: (
-                max_health: 500,
+                max_health: 750,
                 vision_radius: 3,
                 provides_supply: 0,
                 build_time: 40,
@@ -158,7 +158,7 @@
         "Turret": (
             cost: (minerals: 100, gas: 0, supply: 0),
             stats: (
-                max_health: 400,
+                max_health: 600,
                 vision_radius: 5,
                 provides_supply: 0,
                 build_time: 40,
@@ -169,7 +169,7 @@
         "SupplyDepot": (
             cost: (minerals: 100, gas: 0, supply: 0),
             stats: (
-                max_health: 500,
+                max_health: 750,
                 vision_radius: 5,
                 provides_supply: 10,
                 build_time: 50,
@@ -180,7 +180,7 @@
         "Watchtower": (
             cost: (minerals: 75, gas: 0, supply: 0),
             stats: (
-                max_health: 300,
+                max_health: 450,
                 vision_radius: 10,
                 provides_supply: 0,
                 build_time: 30,
