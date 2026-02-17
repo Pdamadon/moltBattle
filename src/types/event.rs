@@ -148,6 +148,16 @@ pub enum GameEvent {
         team: u8,
         upgrade_type: String,
     },
+    UnitUnderAttack {
+        unit_id: UnitId,
+        attacker_id: UnitId,
+        pos: (u16, u16),
+    },
+    BuildingUnderAttack {
+        building_id: u16,
+        attacker_id: UnitId,
+        pos: (u16, u16),
+    },
 
     // LOD2 events (summary)
     MatchStarted {
@@ -198,7 +208,9 @@ impl GameEvent {
             | GameEvent::BuildingComplete { .. }
             | GameEvent::BuildingDestroyed { .. }
             | GameEvent::UnitProduced { .. }
-            | GameEvent::UpgradeComplete { .. } => LodLevel::Lod1,
+            | GameEvent::UpgradeComplete { .. }
+            | GameEvent::UnitUnderAttack { .. }
+            | GameEvent::BuildingUnderAttack { .. } => LodLevel::Lod1,
 
             // LOD2 events
             GameEvent::MatchStarted { .. }

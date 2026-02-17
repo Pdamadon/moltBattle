@@ -198,6 +198,15 @@ pub struct Dead {
     pub respawn_timer: u32,
 }
 
+/// Debounce component for under-attack alert events.
+/// Tracks the tick when the last alert was emitted for this entity.
+/// Used by combat_system to throttle UnitUnderAttack/BuildingUnderAttack events
+/// to at most once per 20 ticks (2 seconds at 10Hz).
+#[derive(Component, Debug)]
+pub struct LastAttackAlert {
+    pub tick: u64,
+}
+
 /// Spawn a unit entity with all required components
 /// Returns the entity ID for adding additional components
 pub fn spawn_unit(
