@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-16)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** v3.0 LLM Game Client Architecture -- Phase 21 complete, Phase 22 next
+**Current focus:** v3.0 LLM Game Client Architecture -- Phase 22 complete, Phase 23 next
 
 ## Current Position
 
-Phase: 22 of 25 (Screen Renderer)
+Phase: 23 of 25 (Action Translator)
 Plan: 0 of TBD in current phase
 Status: Ready to research & plan
-Last activity: 2026-02-17 -- Completed Phase 21 (all 3 plans)
+Last activity: 2026-02-17 -- Completed Phase 22 (all 3 plans)
 
-Progress: [██████░░░░] ~57% (8/14 v3.0 plans estimated)
+Progress: [███████░░░] ~79% (11/14 v3.0 plans estimated)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [██████░░░░] ~57% (8/14 v3.0 plans estimated)
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 8
+- Total plans completed: 11
 - Average duration: 5.4 min
-- Total execution time: 0.72 hours
+- Total execution time: 0.99 hours
 
 ## Accumulated Context
 
@@ -68,6 +68,11 @@ Key architectural decisions from v3.0 design:
 | 21-03 | Net income rates from 50-tick sliding window | Simple approach; spending dips average out over 5s window |
 | 21-03 | Gap log tracks state transitions only (not HP changes) | Prevents explosion during combat (Pitfall 2) |
 | 21-03 | consume-and-reset pattern for gap log + failed commands | LLM sees exactly what happened since last look |
+| 22-01 | ScreenRenderer in separate file (agents/screen.py) | Keeps rendering logic out of llm_agent.py |
+| 22-01 | Removed macro alerts from screen | Strategic advice doesn't belong in renderer; facts shown instead |
+| 22-02 | Gap log deduplication: state transitions preferred over server events | Skip UnitDied/UnitProduced/BuildingComplete server events that duplicate state transitions |
+| 22-03 | Workers vs Army split, group by activity | Compact index notation [0-4] for similar workers |
+| 22-03 | Cost table hardcoded in screen.py | Game constants, change rarely |
 
 ### Pending Todos
 
@@ -83,10 +88,10 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-17
-Stopped at: Completed Phase 21 (all 3 plans)
+Stopped at: Completed Phase 22 (all 3 plans)
 Resume file: None
-Next up: Phase 22 research & planning (Screen Renderer)
+Next up: Phase 23 research & planning (Action Translator)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-17 -- Completed Phase 21, ready for Phase 22*
+*Last updated: 2026-02-17 -- Completed Phase 22, ready for Phase 23*
