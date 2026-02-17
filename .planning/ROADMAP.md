@@ -115,7 +115,11 @@ Plans:
   2. Screen shows the gap log -- everything that happened since the LLM last looked (events, combat, completed production)
   3. Screen shows what the LLM can afford, visible enemies with HP and activity, and fog-of-war memory with staleness timestamps
   4. Screen includes tick number, elapsed time, time since last LLM call, and any failed commands from the previous batch
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+- [ ] 22-01-PLAN.md — Core ScreenRenderer + header/resources/buildings (SCRN-01, SCRN-07, SCRN-08)
+- [ ] 22-02-PLAN.md — Gap log + failed commands (SCRN-02, SCRN-09)
+- [ ] 22-03-PLAN.md — Unit grouping + enemies + fog memory + can afford (SCRN-03, SCRN-04, SCRN-05, SCRN-06)
 
 ### Phase 23: Action Translator
 **Goal**: The LLM issues JSON commands with reasoning text, and the client expands, validates, and translates them to server protocol without making any game decisions
