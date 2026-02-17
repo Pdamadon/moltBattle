@@ -599,8 +599,14 @@ def validate_action(action: dict, my_team: int, valid_indices: set[int]) -> dict
     return action
 
 
-def parse_llm_response(text: str, my_team: int, valid_indices: set[int]) -> list[dict]:
-    """Parse a complete LLM response into validated actions (non-streaming fallback)."""
+def parse_llm_response(text: str, my_team: int, valid_indices: set[int],
+                       on_reject=None) -> list[dict]:
+    """Parse a complete LLM response into validated actions (non-streaming fallback).
+
+    Args:
+        on_reject: Optional callback(action_dict) called for each action that
+                   fails validation. Used by the agent to record failed commands.
+    """
     text = text.strip()
     text = re.sub(r"^```(?:json)?\s*", "", text)
     text = re.sub(r"\s*```$", "", text)
@@ -631,6 +637,8 @@ def parse_llm_response(text: str, my_team: int, valid_indices: set[int]) -> list
         v = validate_action(action, my_team, valid_indices)
         if v:
             validated.append(v)
+        elif on_reject is not None:
+            on_reject(action)
     return validated
 
 
@@ -753,6 +761,12 @@ class MoltBotsAgent:
                     msg.get("message"),
                     msg.get("tick"),
                 )
+                # Record server error as failed command
+                self.world.record_failed_command(
+                    msg.get("tick", self.world.tick),
+                    {"server_error": msg.get("code")},
+                    msg.get("message", "unknown server error"),
+                )
 
             elif msg_type == "action_ack":
                 log.debug("Action ack for tick %s", msg.get("tick"))
@@ -844,6 +858,10 @@ class MoltBotsAgent:
                         action["type"],
                         uid_info,
                     )
+                else:
+                    self.world.record_failed_command(
+                        self.world.tick, raw_action, "validation_failed"
+                    )
 
         elapsed = time.monotonic() - t0
         if first_action_time is not None:
@@ -863,7 +881,12 @@ class MoltBotsAgent:
         elapsed = time.monotonic() - t0
         log.info("LLM responded in %.1fs (%d chars)", elapsed, len(response_text))
 
-        actions = parse_llm_response(response_text, self.world.my_team, valid_indices)
+        actions = parse_llm_response(
+            response_text, self.world.my_team, valid_indices,
+            on_reject=lambda a: self.world.record_failed_command(
+                self.world.tick, a, "validation_failed"
+            ),
+        )
         if actions:
             action_msg = json.dumps({
                 "type": "action",
