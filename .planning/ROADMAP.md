@@ -85,7 +85,11 @@ Plans:
   2. When the target leaves vision, the attacker moves to the target's last-known position and goes idle, and the agent is notified
   3. Server expands group commands (units array) and type selectors (select: "all_marines") into individual unit commands
   4. Units survive long enough for LLM to react -- a 2-second reaction gap is punishing but not fatal (TTK 5-10s, moderate movement speed, high building HP)
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+- [ ] 20-01-PLAN.md — Balance tuning: HP +40%, speed -20%, building HP +50% (SBAL-01/02/03)
+- [ ] 20-02-PLAN.md — Entity targeting: AttackTarget component, chase system, unit-vs-building combat (SENR-07/08/09)
+- [ ] 20-03-PLAN.md — Group/type-selector command expansion (SENR-10/11)
 
 ### Phase 21: WorldModel
 **Goal**: The Python agent maintains a complete, history-aware game state that tracks everything the LLM needs to make informed decisions
@@ -152,7 +156,7 @@ Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 19. Server Observation Enrichment | v3.0 | 0/2 | Planned | - |
-| 20. Server Command Enrichment & Balance | v3.0 | 0/TBD | Not started | - |
+| 20. Server Command Enrichment & Balance | v3.0 | 0/3 | Planned | - |
 | 21. WorldModel | v3.0 | 0/TBD | Not started | - |
 | 22. Screen Renderer | v3.0 | 0/TBD | Not started | - |
 | 23. Action Translator | v3.0 | 0/TBD | Not started | - |
