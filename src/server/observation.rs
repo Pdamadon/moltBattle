@@ -1,15 +1,17 @@
 use bevy_ecs::prelude::*;
+use std::collections::HashMap;
 use crate::components::objective::{ControlPoint, ResourceNode, Channeling};
-use crate::components::unit::{Alive, Health, Unit};
+use crate::components::unit::{Alive, AttackState, Health, MovementTarget, Unit, UnitType};
+use crate::components::economy::HarvestState;
 use crate::components::building::{Building, ConstructionState, ProductionQueue};
 use crate::math::position::FixedPos;
-use crate::math::combat::Hp;
 use crate::resources::events::EventLog;
 use crate::resources::game_state::MatchState;
 use crate::resources::visibility::TeamVisibility;
 use crate::server::protocol::{ControlPointSnapshot, EventSnapshot, ResourceNodeSnapshot, ServerMessage, UnitSnapshot, BuildingSnapshot, ProductionQueueSnapshot};
 use crate::systems::resources::TeamEnergy;
 use crate::types::event::{GameEvent, LodLevel};
+use serde_json::json;
 
 /// Builds a fog-of-war filtered observation for a specific team
 /// Special case: team=255 means "full view" (show everything, no fog-of-war)
@@ -25,12 +27,33 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
         visibility.grids[team_idx].clone()
     };
 
+    // Collect worker activity strings into a HashMap BEFORE the main unit query
+    // We derive the activity string here to avoid needing Clone on HarvestState
+    let mut worker_activities: HashMap<crate::types::ids::UnitId, &'static str> = HashMap::new();
+    {
+        let mut worker_query = world.query::<(&Unit, &HarvestState)>();
+        for (unit, harvest_state) in worker_query.iter(world) {
+            let activity = match harvest_state {
+                HarvestState::Idle => "idle",
+                HarvestState::MoveToResource { .. } => "harvesting",
+                HarvestState::Harvesting { .. } => "harvesting",
+                HarvestState::MoveToTownHall { .. } => "harvesting",
+                HarvestState::Depositing { .. } => "harvesting",
+                HarvestState::Building { .. } => "constructing",
+            };
+            worker_activities.insert(unit.id, activity);
+        }
+    }
+
     // Query all units - own team always visible, enemy only if fog-visible
     // For full_view (team=255), include ALL units regardless of team or visibility
     let mut units = Vec::new();
-    let mut query = world.query::<(&Unit, &FixedPos, &Health, Option<&Alive>)>();
+    let mut query = world.query::<(
+        &Unit, &FixedPos, &Health, Option<&Alive>,
+        Option<&MovementTarget>, Option<&AttackState>,
+    )>();
 
-    for (unit, pos, health, alive) in query.iter(world) {
+    for (unit, pos, health, alive, movement_target, attack_state) in query.iter(world) {
         // Full view: include everything
         // Own team: always include all units
         // Enemy team: only include if fog-visible
@@ -46,25 +69,50 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
             // Alive status: Some(&Alive) = true, None = false
             let is_alive = alive.is_some();
 
-            let unit_type = match unit.unit_type {
-                crate::components::unit::UnitType::Worker => "worker",
-                crate::components::unit::UnitType::Marine => "marine",
-                crate::components::unit::UnitType::Marauder => "marauder",
-                crate::components::unit::UnitType::Tank => "tank",
-                crate::components::unit::UnitType::Firebat => "firebat",
-                crate::components::unit::UnitType::Scout => "scout",
-                crate::components::unit::UnitType::Disruptor => "disruptor",
-                crate::components::unit::UnitType::Sniper => "sniper",
+            let unit_type_str = match unit.unit_type {
+                UnitType::Worker => "worker",
+                UnitType::Marine => "marine",
+                UnitType::Marauder => "marauder",
+                UnitType::Tank => "tank",
+                UnitType::Firebat => "firebat",
+                UnitType::Scout => "scout",
+                UnitType::Disruptor => "disruptor",
+                UnitType::Sniper => "sniper",
+            };
+
+            // Derive activity and activity_target (SENR-01/02)
+            let (activity, activity_target) = if !is_alive {
+                ("dead".to_string(), None)
+            } else if unit.unit_type == UnitType::Worker {
+                // Check worker activity from pre-collected map
+                let worker_activity = worker_activities.get(&unit.id).copied().unwrap_or("idle");
+                (worker_activity.to_string(), None)
+            } else if let Some(atk) = attack_state {
+                if atk.cooldown_remaining > 0 {
+                    ("attacking".to_string(), None)
+                } else if let Some(mt) = movement_target {
+                    let target_pos = mt.path.last().map(|p| json!({"x": p.0, "y": p.1}));
+                    ("moving".to_string(), target_pos)
+                } else {
+                    ("idle".to_string(), None)
+                }
+            } else if let Some(mt) = movement_target {
+                let target_pos = mt.path.last().map(|p| json!({"x": p.0, "y": p.1}));
+                ("moving".to_string(), target_pos)
+            } else {
+                ("idle".to_string(), None)
             };
 
             units.push(UnitSnapshot {
                 unit_id: unit.id,
-                unit_type: unit_type.to_string(),
+                unit_type: unit_type_str.to_string(),
                 x,
                 y,
                 hp,
                 max_hp,
                 alive: is_alive,
+                activity,
+                activity_target,
             });
         }
     }
@@ -300,9 +348,83 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
                 building_id,
                 queue,
                 current_progress,
+                ticks_remaining: current_timer,
             });
         }
         queues
+    };
+
+    // Compute can_afford list (SENR-05)
+    let can_afford = if full_view {
+        vec![]
+    } else {
+        let balance = world.get_resource::<crate::resources::balance::BalanceConfig>().unwrap();
+        let team_resources = world.get_resource::<crate::resources::economy::TeamResources>().unwrap();
+        let ca_minerals = team_resources.get_minerals(team);
+        let ca_gas = team_resources.get_gas(team);
+        let ca_supply_remaining = team_resources.supply_cap[team_idx]
+            .saturating_sub(team_resources.supply_used[team_idx]);
+        let mut affordable = Vec::new();
+
+        // Check worker
+        if ca_minerals >= balance.worker.cost.minerals as i32
+            && ca_gas >= balance.worker.cost.gas as i32
+            && ca_supply_remaining >= balance.worker.cost.supply
+        {
+            affordable.push("Worker".to_string());
+        }
+
+        // Check each unit type
+        for (name, config) in &balance.units {
+            if ca_minerals >= config.cost.minerals as i32
+                && ca_gas >= config.cost.gas as i32
+                && ca_supply_remaining >= config.cost.supply
+            {
+                affordable.push(name.clone());
+            }
+        }
+
+        // Check each building type
+        for (name, config) in &balance.buildings {
+            if ca_minerals >= config.cost.minerals as i32
+                && ca_gas >= config.cost.gas as i32
+            {
+                affordable.push(name.clone());
+            }
+        }
+
+        // Check upgrades (weapon/armor levels, abilities)
+        let team_upgrades = world.get_resource::<crate::resources::upgrades::TeamUpgrades>().unwrap();
+        let weapon_level = team_upgrades.weapon_level[team_idx];
+        if (weapon_level as usize) < balance.upgrades.weapon.len() {
+            let next = &balance.upgrades.weapon[weapon_level as usize];
+            if ca_minerals >= next.minerals as i32 && ca_gas >= next.gas as i32 {
+                affordable.push(format!("WeaponLv{}", weapon_level + 1));
+            }
+        }
+        let armor_level = team_upgrades.armor_level[team_idx];
+        if (armor_level as usize) < balance.upgrades.armor.len() {
+            let next = &balance.upgrades.armor[armor_level as usize];
+            if ca_minerals >= next.minerals as i32 && ca_gas >= next.gas as i32 {
+                affordable.push(format!("ArmorLv{}", armor_level + 1));
+            }
+        }
+        for (name, config) in &balance.upgrades.abilities {
+            let already_unlocked = match name.as_str() {
+                "StimPack" => team_upgrades.unlocked_stim_pack[team_idx],
+                "SiegeMode" => team_upgrades.unlocked_siege_mode[team_idx],
+                "Cloak" => team_upgrades.unlocked_cloak[team_idx],
+                _ => false,
+            };
+            if !already_unlocked
+                && ca_minerals >= config.minerals as i32
+                && ca_gas >= config.gas as i32
+            {
+                affordable.push(name.clone());
+            }
+        }
+
+        affordable
     };
 
     ServerMessage::Observe {
@@ -320,13 +442,15 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
         buildings,
         upgrades,
         production_queues,
+        can_afford,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::unit::{spawn_unit, UnitType};
+    use crate::components::unit::{spawn_unit};
+    use crate::math::combat::Hp;
     use crate::types::ids::{ObjectiveId, TeamId, UnitId};
 
     fn setup_test_world() -> World {

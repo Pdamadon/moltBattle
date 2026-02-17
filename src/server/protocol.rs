@@ -61,6 +61,8 @@ pub enum ServerMessage {
         buildings: Vec<BuildingSnapshot>,
         upgrades: Vec<String>,
         production_queues: Vec<ProductionQueueSnapshot>,
+        #[serde(default)]
+        can_afford: Vec<String>,
     },
     /// Confirms actions received for tick
     ActionAck { tick: u64 },
@@ -185,6 +187,10 @@ pub struct UnitSnapshot {
     pub hp: i32,
     pub max_hp: i32,
     pub alive: bool,
+    #[serde(default)]
+    pub activity: String,
+    #[serde(default)]
+    pub activity_target: Option<serde_json::Value>,
 }
 
 /// Control point state
@@ -228,6 +234,8 @@ pub struct ProductionQueueSnapshot {
     pub building_id: u16,
     pub queue: Vec<String>,       // Unit type names in production order
     pub current_progress: u8,     // 0-100 for currently producing unit
+    #[serde(default)]
+    pub ticks_remaining: Option<u32>,  // Raw ticks remaining for current production item
 }
 
 /// Simplified event for agents (LOD1 filtered)
