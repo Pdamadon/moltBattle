@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-16)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** v3.0 LLM Game Client Architecture -- Phase 20 in progress
+**Current focus:** v3.0 LLM Game Client Architecture -- Phase 20 complete, Phase 21 next
 
 ## Current Position
 
-Phase: 20 of 25 (Server Command Enrichment & Balance)
-Plan: 2 of 3 in current phase
-Status: In progress
-Last activity: 2026-02-17 -- Completed 20-02-PLAN.md
+Phase: 21 of 25 (WorldModel)
+Plan: 0 of TBD in current phase
+Status: Research complete, ready to plan
+Last activity: 2026-02-17 -- Completed Phase 20 (all 3 plans)
 
-Progress: [███░░░░░░░] ~29% (4/14 v3.0 plans estimated)
+Progress: [████░░░░░░] ~36% (5/14 v3.0 plans estimated)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [███░░░░░░░] ~29% (4/14 v3.0 plans estimated)
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 4
-- Average duration: 5.6 min
-- Total execution time: 0.37 hours
+- Total plans completed: 5
+- Average duration: 5.4 min
+- Total execution time: 0.45 hours
 
 ## Accumulated Context
 
@@ -57,6 +57,9 @@ Key architectural decisions from v3.0 design:
 | 20-02 | Separate building_combat.rs from combat.rs | combat.rs >500 lines; separation improves maintainability |
 | 20-02 | Entity::to_bits() for deterministic sort keys | Entity::index() returns EntityIndex not u32; to_bits() is stable u64 |
 | 20-02 | BuildingUnderAttack 20-tick debounce via LastAttackAlert | Same pattern as UnitUnderAttack from Phase 19-02 |
+| 20-02 | combat_system prioritizes AttackTarget::Unit over nearest enemy | Without this, chasing unit would attack closest enemy, not specified target |
+| 20-03 | Pre-expansion action count limit (5 pre-expansion) | Group command counts as 1 action; expanded commands bypass count limit |
+| 20-03 | resolve_type_selector sorts by UnitId | Deterministic expansion order prevents replay divergence |
 
 ### Pending Todos
 
@@ -72,10 +75,10 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-17
-Stopped at: Completed 20-02-PLAN.md
+Stopped at: Completed Phase 20 (all 3 plans), Phase 21 research complete
 Resume file: None
-Next up: 20-03-PLAN.md (Group/type-selector command expansion)
+Next up: Phase 21 planning (WorldModel)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-17 -- Completed 20-02-PLAN.md*
+*Last updated: 2026-02-17 -- Completed Phase 20, Phase 21 research done*
