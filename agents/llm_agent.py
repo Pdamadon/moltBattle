@@ -24,6 +24,11 @@ except ImportError:
         ControlPointState, ProductionQueueState,
     )
 
+try:
+    from agents.screen import ScreenRenderer
+except ImportError:
+    from screen import ScreenRenderer
+
 log = logging.getLogger("moltbots-agent")
 
 
@@ -309,9 +314,16 @@ EVERY decision, check this priority list top-to-bottom:
 7. EXPAND: At 400+ minerals with saturated workers, build 2nd TownHall at natural expansion.
 
 === OBSERVATION FORMAT ===
-"NEEDS YOUR ORDERS" = units waiting for commands. Act on these.
-"BUSY" = workers auto-harvesting/building. NEVER re-command these.
-"PRODUCTION: IDLE - can produce!" = building doing nothing. ALWAYS produce from idle buildings!
+The observation shows a structured screen with sections:
+- Header: tick number, elapsed time, time since last look
+- RESOURCES: current minerals/gas with income rates, supply
+- WHAT HAPPENED: events since your last look (gap log)
+- YOUR UNITS: grouped by role (Workers/Army) and activity
+- YOUR BUILDINGS: with production progress and time remaining
+- CAN AFFORD: what you can build/produce right now
+- VISIBLE ENEMIES: enemy units and buildings with HP and activity
+- ENEMY MEMORY: fog-of-war memories with staleness
+- FAILED COMMANDS: any commands that failed last batch
 
 === ECONOMY ===
 Workers auto-continue harvesting after ONE gather command. Only gather IDLE workers.
@@ -358,136 +370,6 @@ Rally: {{"type":"set_rally_point","building_id":BID,"target_x":X,"target_y":Y}}
 
 RESPOND WITH ONLY a JSON array of actions. No text."""
 
-
-def format_observation(state: WorldModel, tracker: OrderTracker) -> str:
-    """Format current game state as a concise text prompt for the LLM.
-
-    Separates units into 'NEEDS ORDERS' vs 'BUSY' so the LLM focuses
-    on what actually needs commanding.
-    """
-    my = state.my_team
-    opp = 1 - my
-    lines = [
-        f"Tick {state.tick} | Minerals:{state.minerals} Gas:{state.gas} Supply:{state.supply_used}/{state.supply_cap}"
-    ]
-
-    # Split my units into needing orders vs busy
-    my_units = [u for u in state.units if u.unit_id.get("team") == my and u.alive]
-    dead_units = [u for u in state.units if u.unit_id.get("team") == my and not u.alive]
-    enemy_units = [u for u in state.units if u.unit_id.get("team") != my and u.alive]
-
-    idle_units = []
-    busy_units = []
-    for u in my_units:
-        idx = u.unit_id["index"]
-        if u.unit_type == "Worker" and tracker.is_busy_worker(idx):
-            busy_units.append(u)
-        else:
-            idle_units.append(u)
-
-    # === NEEDS ORDERS (actionable) ===
-    if idle_units:
-        lines.append("")
-        lines.append(">>> NEEDS YOUR ORDERS:")
-        for u in idle_units:
-            status_str = tracker.get_status(u.unit_id["index"], u.unit_type)
-            lines.append(f"  [{u.unit_id['index']}] {u.unit_type} ({u.x},{u.y}) HP {u.hp}/{u.max_hp} - {status_str}")
-    else:
-        lines.append("")
-        lines.append(">>> ALL UNITS BUSY (consider: build, produce, or wait)")
-
-    # === BUSY (auto, skip these) ===
-    if busy_units:
-        lines.append("")
-        lines.append("BUSY (auto, do NOT re-command):")
-        for u in busy_units:
-            status_str = tracker.get_status(u.unit_id["index"], u.unit_type)
-            lines.append(f"  [{u.unit_id['index']}] {u.unit_type} ({u.x},{u.y}) - {status_str}")
-
-    # === BUILDINGS ===
-    my_buildings = [b for b in state.buildings if b.team == my]
-    enemy_buildings = [b for b in state.buildings if b.team != my]
-    if my_buildings:
-        lines.append("")
-        lines.append("MY BUILDINGS:")
-        for b in my_buildings:
-            status = f"BUILDING {b.construction_progress}%" if b.is_constructing else f"READY HP {b.hp}/{b.max_hp}"
-            lines.append(f"  [id={b.building_id}] {b.building_type} ({b.x},{b.y}) {status}")
-
-    # === PRODUCTION QUEUES ===
-    # Show both active and empty (ready to produce) queues
-    if my_buildings:
-        ready_buildings = [
-            b for b in my_buildings
-            if not b.is_constructing and b.building_type in ("TownHall", "Barracks", "Armory", "TechLab")
-        ]
-        active_pqs = {pq.building_id: pq for pq in state.production_queues if pq.queue}
-
-        prod_lines = []
-        for b in ready_buildings:
-            pq = active_pqs.get(b.building_id)
-            if pq:
-                prod_lines.append(f"  building {pq.building_id} ({b.building_type}): producing {pq.queue} ({pq.current_progress}%)")
-            else:
-                prod_lines.append(f"  building {b.building_id} ({b.building_type}): IDLE - can produce!")
-        if prod_lines:
-            lines.append("")
-            lines.append("PRODUCTION:")
-            lines.extend(prod_lines)
-
-    # === ENEMIES ===
-    if enemy_units:
-        lines.append("")
-        lines.append("VISIBLE ENEMIES:")
-        for u in enemy_units:
-            lines.append(f"  [{u.unit_id['index']}] {u.unit_type} ({u.x},{u.y}) HP {u.hp}/{u.max_hp}")
-    if enemy_buildings:
-        lines.append("ENEMY BUILDINGS:")
-        for b in enemy_buildings:
-            lines.append(f"  [id={b.building_id}] {b.building_type} ({b.x},{b.y}) HP {b.hp}/{b.max_hp}")
-
-    # === UPGRADES ===
-    if state.upgrades:
-        lines.append(f"UPGRADES: {', '.join(state.upgrades)}")
-
-    # === EVENTS ===
-    if state.events:
-        lines.append("EVENTS:")
-        for ev in state.events[-5:]:
-            lines.append(f"  {ev.get('event_type', '?')}")
-
-    # === DEAD UNITS ===
-    if dead_units:
-        lines.append(f"DEAD: {len(dead_units)} unit(s)")
-
-    # === MACRO ALERTS (high-priority reminders) ===
-    alerts = []
-    # Check for idle production buildings
-    if my_buildings:
-        for b in my_buildings:
-            if not b.is_constructing and b.building_type in ("TownHall", "Barracks", "Armory", "TechLab"):
-                pq = next((pq for pq in state.production_queues if pq.building_id == b.building_id and pq.queue), None)
-                if not pq:
-                    alerts.append(f"{b.building_type}[{b.building_id}] is IDLE - produce something!")
-
-    # Check for floating minerals
-    if state.minerals >= 300:
-        alerts.append(f"HIGH MINERALS ({state.minerals})! Build more production or units!")
-    elif state.minerals >= 150 and not any(b.building_type == "Barracks" for b in my_buildings):
-        alerts.append("You have 150+ minerals but no Barracks! Build one now!")
-
-    # Check supply block
-    if state.supply_used >= state.supply_cap - 1 and state.supply_cap < 200:
-        alerts.append(f"SUPPLY BLOCKED ({state.supply_used}/{state.supply_cap})! Build SupplyDepot!")
-
-    if alerts:
-        lines.append("")
-        lines.append("!!! MACRO ALERTS !!!")
-        for a in alerts:
-            lines.append(f"  -> {a}")
-
-    lines.append("\nJSON array only. Prioritize: produce > build > army movement. If nothing to do, respond with []")
-    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
@@ -662,6 +544,7 @@ class MoltBotsAgent:
         self.use_streaming = use_streaming
         self.world = WorldModel()
         self.tracker = OrderTracker()
+        self.renderer = ScreenRenderer()
         self.system_prompt = ""
         self.agent_id = ""
         self._ws = None
@@ -805,7 +688,7 @@ class MoltBotsAgent:
                 if b.team == self.world.my_team and not b.is_constructing:
                     self.tracker.clear_build_orders_for(b.building_type)
 
-            observation = format_observation(self.world, self.tracker)
+            observation = self.renderer.render(self.world, self.tracker)
             log.info(
                 "Tick %d: Requesting LLM decision (reason: %s, mode: %s)",
                 self.world.tick,
