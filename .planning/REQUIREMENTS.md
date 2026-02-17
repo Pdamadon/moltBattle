@@ -10,10 +10,10 @@ Requirements for the LLM Game Client Architecture milestone. The Python agent be
 
 ### Server Enrichment
 
-- [ ] **SENR-01**: UnitSnapshot includes `activity` field describing current behavior (idle, moving, attacking, harvesting, constructing, under_attack)
+- [ ] **SENR-01**: UnitSnapshot includes `activity` field describing current behavior (idle, moving, attacking, harvesting, constructing, dead)
 - [ ] **SENR-02**: UnitSnapshot includes `activity_target` field with the target entity ID or position for the current activity
 - [ ] **SENR-03**: Server emits UnitUnderAttack event when a unit takes damage (debounced: max once per 2 seconds per unit)
-- [ ] **SENR-04**: Server emits BuildingUnderAttack event when a building takes damage (debounced: max once per 2 seconds per building)
+- [ ] **SENR-04**: Server emits BuildingUnderAttack event when a building takes damage (debounced: max once per 2 seconds per building) -- NOTE: Phase 19 defines event type + observation wiring; emission deferred to Phase 20 (no building damage code path exists yet)
 - [ ] **SENR-05**: Observe message includes `can_afford` list showing which units, buildings, and upgrades the team can currently afford
 - [ ] **SENR-06**: ProductionQueueSnapshot includes `ticks_remaining` for each item in queue
 - [ ] **SENR-07**: Attack command supports entity targeting via `target_id` (unit follows and chases target while in vision)

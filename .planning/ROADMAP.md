@@ -67,8 +67,8 @@ The LLM Game Client milestone transforms the Python agent from a dumb JSON pipe 
 **Depends on**: Phase 18 (v2.0 complete -- all RTS gameplay exists)
 **Requirements**: SENR-01, SENR-02, SENR-03, SENR-04, SENR-05, SENR-06
 **Success Criteria** (what must be TRUE):
-  1. Each unit in the Observe message shows what it is currently doing (idle, moving, attacking, harvesting, constructing, under_attack) and what it is doing it to
-  2. Agent receives debounced UnitUnderAttack and BuildingUnderAttack events when entities take damage (not spammed every tick -- max once per 2s per entity)
+  1. Each unit in the Observe message shows what it is currently doing (idle, moving, attacking, harvesting, constructing, dead) and what it is doing it to (under_attack removed from activity values -- SENR-03/04 events provide attack notification instead)
+  2. Agent receives debounced UnitUnderAttack events when units take damage (max once per 2s per entity). BuildingUnderAttack event type is defined and wired into observation pipeline, but emission deferred to Phase 20 (no building damage code path exists yet)
   3. Observe message includes a can_afford list showing which units, buildings, and upgrades the team can purchase right now
   4. Production queue items show ticks remaining until completion
 **Plans**: 2 plans
