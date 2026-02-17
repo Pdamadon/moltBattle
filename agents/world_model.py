@@ -7,8 +7,8 @@ This is Layer 1 of the three-layer LLM game client architecture:
 
 The WorldModel replaces the old GameState class. It stores the full game
 state including Phase 19 enrichments (activity, activity_target, can_afford,
-ticks_remaining, resource_nodes). Future plans add fog memory, gap log,
-and income rate calculation.
+ticks_remaining, resource_nodes), fog-of-war memory, gap log, income rate
+calculation, and failed command tracking.
 """
 
 from __future__ import annotations
