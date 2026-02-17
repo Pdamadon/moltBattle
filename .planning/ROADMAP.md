@@ -156,7 +156,7 @@ Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 19. Server Observation Enrichment | v3.0 | 2/2 | Complete | 2026-02-17 |
-| 20. Server Command Enrichment & Balance | v3.0 | 1/3 | In progress | - |
+| 20. Server Command Enrichment & Balance | v3.0 | 2/3 | In progress | - |
 | 21. WorldModel | v3.0 | 0/TBD | Not started | - |
 | 22. Screen Renderer | v3.0 | 0/TBD | Not started | - |
 | 23. Action Translator | v3.0 | 0/TBD | Not started | - |

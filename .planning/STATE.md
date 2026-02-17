@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-16)
 ## Current Position
 
 Phase: 20 of 25 (Server Command Enrichment & Balance)
-Plan: 1 of 3 in current phase
+Plan: 2 of 3 in current phase
 Status: In progress
-Last activity: 2026-02-17 -- Completed 20-01-PLAN.md
+Last activity: 2026-02-17 -- Completed 20-02-PLAN.md
 
-Progress: [██░░░░░░░░] ~21% (3/14 v3.0 plans estimated)
+Progress: [███░░░░░░░] ~29% (4/14 v3.0 plans estimated)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [██░░░░░░░░] ~21% (3/14 v3.0 plans estimated)
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 3
-- Average duration: 3.7 min
-- Total execution time: 0.19 hours
+- Total plans completed: 4
+- Average duration: 5.6 min
+- Total execution time: 0.37 hours
 
 ## Accumulated Context
 
@@ -54,6 +54,9 @@ Key architectural decisions from v3.0 design:
 | 19-02 | BuildingUnderAttack emission deferred to Phase 20 | No building damage code path exists in current combat system |
 | 19-02 | Wire all unhandled LOD1 events into observation | 6 events were falling through to _ => false and never appearing in observations |
 | 20-01 | HP +40%, speed -20%, building HP +50% for LLM TTK | 1v1 Marine TTK now 7.4s (was 5.6s); LLMs need 5-10s reaction windows |
+| 20-02 | Separate building_combat.rs from combat.rs | combat.rs >500 lines; separation improves maintainability |
+| 20-02 | Entity::to_bits() for deterministic sort keys | Entity::index() returns EntityIndex not u32; to_bits() is stable u64 |
+| 20-02 | BuildingUnderAttack 20-tick debounce via LastAttackAlert | Same pattern as UnitUnderAttack from Phase 19-02 |
 
 ### Pending Todos
 
@@ -69,10 +72,10 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-17
-Stopped at: Completed 20-01-PLAN.md
+Stopped at: Completed 20-02-PLAN.md
 Resume file: None
-Next up: 20-02-PLAN.md (Entity targeting)
+Next up: 20-03-PLAN.md (Group/type-selector command expansion)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-17 -- Completed 20-01-PLAN.md*
+*Last updated: 2026-02-17 -- Completed 20-02-PLAN.md*
