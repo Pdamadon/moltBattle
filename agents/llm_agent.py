@@ -11,6 +11,7 @@ import json
 import logging
 import re
 import time
+from collections import deque
 import websockets
 
 try:
@@ -107,6 +108,58 @@ class OrderTracker:
         for idx in to_clear:
             self._orders.pop(idx, None)
 
+
+
+# ---------------------------------------------------------------------------
+# Command Queue
+# ---------------------------------------------------------------------------
+
+class CommandQueue:
+    """Holds validated actions in LLM-specified priority order.
+    Drip-fed to the server one per tick by the queue consumer."""
+
+    def __init__(self):
+        self._queue: deque[dict] = deque()
+        self._empty_event = asyncio.Event()
+        self._empty_event.set()  # starts empty
+
+    def fill(self, actions: list[dict]):
+        """Replace queue contents with a new action plan from the LLM."""
+        self._queue.clear()
+        self._queue.extend(actions)
+        if actions:
+            self._empty_event.clear()
+
+    def append_one(self, action: dict):
+        """Append a single action (used by streaming pipeline)."""
+        self._queue.append(action)
+        self._empty_event.clear()
+
+    def pop_next(self) -> dict | None:
+        """Pop the next action (highest priority = front of queue)."""
+        if self._queue:
+            action = self._queue.popleft()
+            if not self._queue:
+                self._empty_event.set()
+            return action
+        return None
+
+    def flush(self):
+        """Discard all queued actions (interrupt scenario)."""
+        self._queue.clear()
+        self._empty_event.set()
+
+    async def wait_until_empty(self):
+        """Block until queue drains."""
+        await self._empty_event.wait()
+
+    @property
+    def size(self) -> int:
+        return len(self._queue)
+
+    @property
+    def is_empty(self) -> bool:
+        return len(self._queue) == 0
 
 
 # ---------------------------------------------------------------------------
@@ -556,8 +609,10 @@ class MoltBotsAgent:
         self.system_prompt = ""
         self.agent_id = ""
         self._ws = None
-        self._decision_pending = False
         self._running = True
+        self.command_queue = CommandQueue()
+        self._observation_received = asyncio.Event()
+        self._interrupt_event = asyncio.Event()  # used by Plan 24-02
 
     async def run(self):
         """Main entry point - connect, handshake, run game loop."""
@@ -566,9 +621,10 @@ class MoltBotsAgent:
             self._ws = ws
             await self._handshake(ws)
             listener_task = asyncio.create_task(self._ws_listener(ws))
-            decision_task = asyncio.create_task(self._decision_loop(ws))
+            consumer_task = asyncio.create_task(self._queue_consumer(ws))
+            cycle_task = asyncio.create_task(self._call_cycle())
             done, pending = await asyncio.wait(
-                [listener_task, decision_task],
+                [listener_task, consumer_task, cycle_task],
                 return_when=asyncio.FIRST_COMPLETED,
             )
             for task in pending:
@@ -626,6 +682,7 @@ class MoltBotsAgent:
 
             if msg_type == "observe":
                 triggers = self.world.ingest(msg)
+                self._observation_received.set()
                 if triggers:
                     log.debug("Tick %d triggers: %s", self.world.tick, triggers)
 
@@ -662,68 +719,84 @@ class MoltBotsAgent:
             elif msg_type == "action_ack":
                 log.debug("Action ack for tick %s", msg.get("tick"))
 
-    async def _decision_loop(self, ws):
-        """Periodically call LLM and send actions."""
-        await asyncio.sleep(0.5)
-
-        if not self.world.match_ended:
-            await self._make_decision(ws, reason="match_start")
-
+    async def _queue_consumer(self, ws):
+        """Drip-feed queued actions to the server, one per tick."""
         while self._running and not self.world.match_ended:
-            await asyncio.sleep(0.5)
-
+            await self._observation_received.wait()
+            self._observation_received.clear()
             if self.world.match_ended:
                 break
 
-            ticks_since = self.world.tick - self.world.last_decision_tick
-            if ticks_since >= self.decision_interval:
-                await self._make_decision(ws, reason="interval")
-
-    async def _make_decision(self, ws, reason: str = ""):
-        """Call LLM (streaming or batch) and send actions."""
-        if self._decision_pending:
-            return
-        self._decision_pending = True
-
-        try:
-            # Clear orders for dead units
-            for u in self.world.units:
-                if u.unit_id.get("team") == self.world.my_team and not u.alive:
-                    self.tracker.clear_unit(u.unit_id["index"])
-
-            # Clear build orders for completed buildings
-            for b in self.world.buildings:
-                if b.team == self.world.my_team and not b.is_constructing:
-                    self.tracker.clear_build_orders_for(b.building_type)
-
-            observation = self.renderer.render(self.world, self.tracker)
-            log.info(
-                "Tick %d: Requesting LLM decision (reason: %s, mode: %s)",
-                self.world.tick,
-                reason,
-                "stream" if self.use_streaming else "batch",
-            )
-
-            valid_indices = {uid["index"] for uid in self.world.my_unit_ids}
-            t0 = time.monotonic()
-
-            if self.use_streaming:
-                await self._stream_decision(ws, observation, valid_indices, t0)
+            action = self.command_queue.pop_next()
+            if action:
+                msg = json.dumps({
+                    "type": "action",
+                    "tick": self.world.tick,
+                    "actions": [action],
+                })
+                await ws.send(msg)
+                self.tracker.record(action, self.world.tick)
+                log.debug("Queue sent: %s (remaining: %d)",
+                          action.get("type", "?"), self.command_queue.size)
             else:
-                await self._batch_decision(ws, observation, valid_indices, t0)
+                # Send empty action to prevent timeout accumulation
+                msg = json.dumps({
+                    "type": "action",
+                    "tick": self.world.tick,
+                    "actions": [],
+                })
+                await ws.send(msg)
 
-            self.world.last_decision_tick = self.world.tick
-            self.world.enemy_spotted_this_cycle = False
+    async def _call_cycle(self):
+        """Continuous LLM call cycle: render -> call LLM -> fill queue -> wait for drain -> repeat."""
+        # Initial sleep to let first observations arrive
+        await asyncio.sleep(0.5)
 
-        except Exception:
-            log.exception("Error during LLM decision")
-        finally:
-            self._decision_pending = False
+        while self._running and not self.world.match_ended:
+            try:
+                # Clear orders for dead units
+                for u in self.world.units:
+                    if u.unit_id.get("team") == self.world.my_team and not u.alive:
+                        self.tracker.clear_unit(u.unit_id["index"])
 
-    async def _stream_decision(self, ws, observation: str, valid_indices: set[int], t0: float):
-        """Stream LLM response, sending each action as soon as it's parsed."""
+                # Clear build orders for completed buildings
+                for b in self.world.buildings:
+                    if b.team == self.world.my_team and not b.is_constructing:
+                        self.tracker.clear_build_orders_for(b.building_type)
+
+                # Render screen
+                observation = self.renderer.render(self.world, self.tracker)
+                log.info(
+                    "Tick %d: Requesting LLM decision (mode: %s)",
+                    self.world.tick,
+                    "stream" if self.use_streaming else "batch",
+                )
+
+                t0 = time.monotonic()
+
+                # Call LLM and fill queue
+                if self.use_streaming:
+                    await self._stream_into_queue(observation, t0)
+                else:
+                    await self._batch_into_queue(observation, t0)
+
+                # Update decision tracking
+                self.world.last_decision_tick = self.world.tick
+                self.world.enemy_spotted_this_cycle = False
+
+                # Wait for queue to drain before re-calling
+                await self.command_queue.wait_until_empty()
+
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("Error during LLM call cycle")
+                await asyncio.sleep(1.0)  # brief pause before retrying
+
+    async def _stream_into_queue(self, observation: str, t0: float):
+        """Stream LLM response, validate actions, and queue them for drip-feed."""
         parser = StreamingActionParser()
-        total_sent = 0
+        total_queued = 0
         first_action_time = None
 
         async for chunk in self.provider.stream(self.system_prompt, observation):
@@ -733,18 +806,12 @@ class MoltBotsAgent:
                 if validated:
                     if first_action_time is None:
                         first_action_time = time.monotonic() - t0
-                    action_msg = json.dumps({
-                        "type": "action",
-                        "tick": self.world.tick,
-                        "actions": [validated],
-                    })
-                    await ws.send(action_msg)
-                    self.tracker.record(validated, self.world.tick)
-                    total_sent += 1
+                    self.command_queue.append_one(validated)
+                    total_queued += 1
                     uid_info = validated.get("unit_id", {}).get("index", validated.get("building_id", "?"))
                     log.info(
-                        "  STREAMED action #%d at +%.1fs: %s %s",
-                        total_sent,
+                        "  QUEUED action #%d at +%.1fs: %s %s",
+                        total_queued,
                         time.monotonic() - t0,
                         validated["type"],
                         uid_info,
@@ -757,17 +824,16 @@ class MoltBotsAgent:
         elapsed = time.monotonic() - t0
         if first_action_time is not None:
             log.info(
-                "Stream complete: %d actions in %.1fs (first action at +%.1fs, %.1fs faster)",
-                total_sent,
+                "Stream complete: %d actions queued in %.1fs (first at +%.1fs)",
+                total_queued,
                 elapsed,
                 first_action_time,
-                elapsed - first_action_time,
             )
         else:
             log.warning("Stream complete in %.1fs but no valid actions parsed", elapsed)
 
-    async def _batch_decision(self, ws, observation: str, valid_indices: set[int], t0: float):
-        """Non-streaming: wait for full response then send all actions at once."""
+    async def _batch_into_queue(self, observation: str, t0: float):
+        """Non-streaming: wait for full response, validate, and fill queue at once."""
         response_text = await self.provider.generate(self.system_prompt, observation)
         elapsed = time.monotonic() - t0
         log.info("LLM responded in %.1fs (%d chars)", elapsed, len(response_text))
@@ -783,16 +849,9 @@ class MoltBotsAgent:
             self.world.record_failed_command(self.world.tick, cmd, reason)
 
         if result.actions:
-            action_msg = json.dumps({
-                "type": "action",
-                "tick": self.world.tick,
-                "actions": result.actions,
-            })
-            await ws.send(action_msg)
-            for action in result.actions:
-                self.tracker.record(action, self.world.tick)
+            self.command_queue.fill(result.actions)
             log.info(
-                "Sent %d actions at tick %d: %s",
+                "Queued %d actions at tick %d: %s",
                 len(result.actions),
                 self.world.tick,
                 [a["type"] for a in result.actions],
