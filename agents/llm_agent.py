@@ -612,7 +612,9 @@ class MoltBotsAgent:
         self._running = True
         self.command_queue = CommandQueue()
         self._observation_received = asyncio.Event()
-        self._interrupt_event = asyncio.Event()  # used by Plan 24-02
+        self._interrupt_event = asyncio.Event()
+        self._interrupt_reason: str = ""
+        self._interrupt_cooldowns: dict[str, int] = {}  # category -> remaining cooldown ticks
 
     async def run(self):
         """Main entry point - connect, handshake, run game loop."""
@@ -674,6 +676,85 @@ class MoltBotsAgent:
             self.world.match_id,
         )
 
+    def _should_interrupt(self, triggers: list[str]) -> tuple[bool, str]:
+        """Check if current game state warrants an interrupt.
+
+        Decrements all active cooldowns each call.  Returns (True, reason)
+        if an interrupt should fire, (False, "") otherwise.  Each category
+        has an independent cooldown to prevent infinite emergency loops.
+        """
+        # Decrement all active cooldowns
+        expired = []
+        for cat, remaining in self._interrupt_cooldowns.items():
+            remaining -= 1
+            if remaining <= 0:
+                expired.append(cat)
+            else:
+                self._interrupt_cooldowns[cat] = remaining
+        for cat in expired:
+            del self._interrupt_cooldowns[cat]
+
+        # 1. Base attacked: BuildingUnderAttack event where building_type is TownHall
+        if "base_attacked" not in self._interrupt_cooldowns:
+            for event in self.world.events:
+                if event.get("event_type") == "BuildingUnderAttack":
+                    btype = event.get("data", {}).get("building_type")
+                    if btype == "TownHall":
+                        self._interrupt_cooldowns["base_attacked"] = 30
+                        return True, "Your TownHall is under attack!"
+
+        # 2. Key unit died: unit_died trigger AND dead unit was not a Worker
+        if "unit_lost" not in self._interrupt_cooldowns:
+            if "unit_died" in triggers:
+                # Check recent gap log for the dead unit's type
+                for entry in reversed(list(self.world.gap_log)):
+                    if entry.entry_type == "unit_died" and entry.data.get("team") == "mine":
+                        key = entry.data.get("key", "")
+                        # Look up the unit to get its type
+                        unit = self._lookup_dead_unit(key)
+                        if unit and unit.unit_type != "Worker":
+                            self._interrupt_cooldowns["unit_lost"] = 20
+                            return True, f"Your {unit.unit_type} was killed!"
+                        elif unit is None:
+                            # Could not find unit, still interrupt conservatively
+                            self._interrupt_cooldowns["unit_lost"] = 20
+                            return True, "Your unit was killed!"
+
+        # 3. Building destroyed: gap log has building_destroyed for our team
+        if "building_destroyed" not in self._interrupt_cooldowns:
+            for entry in self.world.gap_log:
+                if entry.entry_type == "building_destroyed":
+                    if entry.data.get("team") == self.world.my_team:
+                        btype = entry.data.get("building_type", "building")
+                        self._interrupt_cooldowns["building_destroyed"] = 30
+                        return True, f"Your {btype} was destroyed!"
+
+        return False, ""
+
+    def _lookup_dead_unit(self, key: str):
+        """Look up a dead unit by gap-log key 'u:{team}:{index}'."""
+        parts = key.split(":")
+        if len(parts) != 3 or parts[0] != "u":
+            return None
+        try:
+            team = int(parts[1])
+            index = int(parts[2])
+        except (ValueError, IndexError):
+            return None
+        for u in self.world.units:
+            if u.unit_id.get("team") == team and u.unit_id.get("index") == index:
+                return u
+        return None
+
+    def _housekeeping(self):
+        """Clear stale order tracking for dead units and completed buildings."""
+        for u in self.world.units:
+            if u.unit_id.get("team") == self.world.my_team and not u.alive:
+                self.tracker.clear_unit(u.unit_id["index"])
+        for b in self.world.buildings:
+            if b.team == self.world.my_team and not b.is_constructing:
+                self.tracker.clear_build_orders_for(b.building_type)
+
     async def _ws_listener(self, ws):
         """Listen for all server messages and update game state."""
         async for raw in ws:
@@ -685,6 +766,12 @@ class MoltBotsAgent:
                 self._observation_received.set()
                 if triggers:
                     log.debug("Tick %d triggers: %s", self.world.tick, triggers)
+
+                # Check for interrupt conditions
+                should, reason = self._should_interrupt(triggers)
+                if should:
+                    self._interrupt_reason = reason
+                    self._interrupt_event.set()
 
             elif msg_type == "match_end":
                 self.world.match_ended = True
@@ -748,50 +835,91 @@ class MoltBotsAgent:
                 await ws.send(msg)
 
     async def _call_cycle(self):
-        """Continuous LLM call cycle: render -> call LLM -> fill queue -> wait for drain -> repeat."""
+        """Continuous LLM call cycle with interrupt support.
+
+        Races the LLM call against the interrupt event.  On interrupt:
+        cancels the in-flight LLM task, flushes the command queue, and
+        re-calls the LLM with a focused emergency prompt.
+        """
         # Initial sleep to let first observations arrive
         await asyncio.sleep(0.5)
 
         while self._running and not self.world.match_ended:
             try:
-                # Clear orders for dead units
-                for u in self.world.units:
-                    if u.unit_id.get("team") == self.world.my_team and not u.alive:
-                        self.tracker.clear_unit(u.unit_id["index"])
-
-                # Clear build orders for completed buildings
-                for b in self.world.buildings:
-                    if b.team == self.world.my_team and not b.is_constructing:
-                        self.tracker.clear_build_orders_for(b.building_type)
+                # Housekeeping (clear dead unit orders, etc.)
+                self._housekeeping()
 
                 # Render screen
                 observation = self.renderer.render(self.world, self.tracker)
                 log.info(
-                    "Tick %d: Requesting LLM decision (mode: %s)",
-                    self.world.tick,
-                    "stream" if self.use_streaming else "batch",
+                    "Tick %d: Starting LLM call (queue: %d)",
+                    self.world.tick, self.command_queue.size,
                 )
+
+                # Clear interrupt event before starting LLM call
+                self._interrupt_event.clear()
 
                 t0 = time.monotonic()
 
-                # Call LLM and fill queue
+                # Launch LLM call as a task
                 if self.use_streaming:
-                    await self._stream_into_queue(observation, t0)
+                    llm_task = asyncio.create_task(self._stream_into_queue(observation, t0))
                 else:
-                    await self._batch_into_queue(observation, t0)
+                    llm_task = asyncio.create_task(self._batch_into_queue(observation, t0))
 
-                # Update decision tracking
-                self.world.last_decision_tick = self.world.tick
-                self.world.enemy_spotted_this_cycle = False
+                # Create a waiter for the interrupt event
+                interrupt_waiter = asyncio.create_task(self._interrupt_event.wait())
 
-                # Wait for queue to drain before re-calling
+                # Race: LLM completes vs interrupt fires
+                done, pending = await asyncio.wait(
+                    [llm_task, interrupt_waiter],
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+
+                # Cancel pending tasks
+                for task in pending:
+                    task.cancel()
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
+
+                if interrupt_waiter in done:
+                    # INTERRUPT PATH: LLM cancelled, flush queue, emergency re-call
+                    log.warning(
+                        "INTERRUPT: %s -- cancelling LLM call, flushing queue",
+                        self._interrupt_reason,
+                    )
+                    self.command_queue.flush()
+
+                    # Emergency re-call with focused prompt
+                    emergency_screen = self.renderer.render_emergency(
+                        self.world, self.tracker, self._interrupt_reason
+                    )
+                    log.info("Emergency LLM call (prompt ~%d chars)", len(emergency_screen))
+
+                    t0_emergency = time.monotonic()
+                    if self.use_streaming:
+                        await self._stream_into_queue(emergency_screen, t0_emergency)
+                    else:
+                        await self._batch_into_queue(emergency_screen, t0_emergency)
+
+                    self.world.last_decision_tick = self.world.tick
+                    self.world.enemy_spotted_this_cycle = False
+                    self._interrupt_event.clear()
+                else:
+                    # NORMAL PATH: LLM completed, update state
+                    self.world.last_decision_tick = self.world.tick
+                    self.world.enemy_spotted_this_cycle = False
+
+                # Wait for queue to drain before next cycle
                 await self.command_queue.wait_until_empty()
 
             except asyncio.CancelledError:
                 raise
             except Exception:
-                log.exception("Error during LLM call cycle")
-                await asyncio.sleep(1.0)  # brief pause before retrying
+                log.exception("Error in call cycle")
+                await asyncio.sleep(1.0)  # back off on error
 
     async def _stream_into_queue(self, observation: str, t0: float):
         """Stream LLM response, validate actions, and queue them for drip-feed."""
