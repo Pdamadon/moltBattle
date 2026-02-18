@@ -160,7 +160,12 @@ class ActionTranslator:
     """
 
     def translate(self, llm_output: str, world: WorldModel) -> TranslationResult:
-        """Parse LLM output, expand, validate, and return server-ready commands.
+        """Parse, expand, validate, and return server-ready commands.
+
+        The caller is responsible for reporting ``result.failed`` entries to
+        ``WorldModel.record_failed_command()`` so they appear in the next
+        screen's FAILED COMMANDS section.  The translator does **not** call
+        ``record_failed_command()`` itself to avoid double-recording.
 
         Args:
             llm_output: Raw text from the LLM, which may contain reasoning
@@ -171,7 +176,8 @@ class ActionTranslator:
             TranslationResult with reasoning, valid actions, and failed list.
 
         Note: This method does NOT modify, infer, or generate any game
-        decisions. It only extracts and passes through what the LLM wrote.
+        decisions. It only extracts and passes through what the LLM wrote
+        (ACTN-08).
         """
         reasoning, raw_actions = self._extract_actions(llm_output)
         # Expand group commands and type selectors into individual commands
@@ -191,12 +197,18 @@ class ActionTranslator:
         arrives from the LLM, rather than waiting for the full batch.
         Does NOT track running resource balance (batch-only concern).
 
+        The caller is responsible for recording failures via
+        ``WorldModel.record_failed_command()`` when this method returns
+        ``(None, reason)``.
+
         Args:
             action: A single action dict parsed from the stream.
             world:  WorldModel instance for validation context.
 
         Returns:
-            (validated_action, None) if valid, or (None, error_reason) if invalid.
+            (validated_action, None) if valid, or (None, reason_string) if
+            invalid.  The reason string describes why validation failed
+            (e.g. ``"unit_not_found_or_dead"``, ``"building_not_found"``).
         """
         action_type = action.get("type")
         if not isinstance(action, dict) or not action_type:

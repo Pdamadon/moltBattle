@@ -29,6 +29,11 @@ try:
 except ImportError:
     from screen import ScreenRenderer
 
+try:
+    from agents.action_translator import ActionTranslator, TranslationResult
+except ImportError:
+    from action_translator import ActionTranslator, TranslationResult
+
 log = logging.getLogger("moltbots-agent")
 
 
@@ -373,7 +378,9 @@ RESPOND WITH ONLY a JSON array of actions. No text."""
 
 
 # ---------------------------------------------------------------------------
-# Action validation
+# Legacy -- superseded by ActionTranslator (Phase 23)
+# These functions are kept as reference but are NOT called by the agent.
+# All action parsing/validation now goes through ActionTranslator.
 # ---------------------------------------------------------------------------
 
 UNIT_ACTIONS = {"move", "attack", "hold", "use_tactic", "build", "gather", "attack_building", "use_ability"}
@@ -545,6 +552,7 @@ class MoltBotsAgent:
         self.world = WorldModel()
         self.tracker = OrderTracker()
         self.renderer = ScreenRenderer()
+        self.translator = ActionTranslator()
         self.system_prompt = ""
         self.agent_id = ""
         self._ws = None
@@ -721,29 +729,29 @@ class MoltBotsAgent:
         async for chunk in self.provider.stream(self.system_prompt, observation):
             new_actions = parser.feed(chunk)
             for raw_action in new_actions:
-                action = validate_action(raw_action, self.world.my_team, valid_indices)
-                if action:
+                validated, reason = self.translator.validate_single(raw_action, self.world)
+                if validated:
                     if first_action_time is None:
                         first_action_time = time.monotonic() - t0
                     action_msg = json.dumps({
                         "type": "action",
                         "tick": self.world.tick,
-                        "actions": [action],
+                        "actions": [validated],
                     })
                     await ws.send(action_msg)
-                    self.tracker.record(action, self.world.tick)
+                    self.tracker.record(validated, self.world.tick)
                     total_sent += 1
-                    uid_info = action.get("unit_id", {}).get("index", action.get("building_id", "?"))
+                    uid_info = validated.get("unit_id", {}).get("index", validated.get("building_id", "?"))
                     log.info(
                         "  STREAMED action #%d at +%.1fs: %s %s",
                         total_sent,
                         time.monotonic() - t0,
-                        action["type"],
+                        validated["type"],
                         uid_info,
                     )
                 else:
                     self.world.record_failed_command(
-                        self.world.tick, raw_action, "validation_failed"
+                        self.world.tick, raw_action, reason or "validation_failed"
                     )
 
         elapsed = time.monotonic() - t0
@@ -764,26 +772,30 @@ class MoltBotsAgent:
         elapsed = time.monotonic() - t0
         log.info("LLM responded in %.1fs (%d chars)", elapsed, len(response_text))
 
-        actions = parse_llm_response(
-            response_text, self.world.my_team, valid_indices,
-            on_reject=lambda a: self.world.record_failed_command(
-                self.world.tick, a, "validation_failed"
-            ),
-        )
-        if actions:
+        result = self.translator.translate(response_text, self.world)
+
+        # Log reasoning text if present (ACTN-07)
+        if result.reasoning:
+            log.info("LLM reasoning: %s", result.reasoning[:200])
+
+        # Record failed commands in WorldModel (ACTN-06)
+        for cmd, reason in result.failed:
+            self.world.record_failed_command(self.world.tick, cmd, reason)
+
+        if result.actions:
             action_msg = json.dumps({
                 "type": "action",
                 "tick": self.world.tick,
-                "actions": actions,
+                "actions": result.actions,
             })
             await ws.send(action_msg)
-            for action in actions:
+            for action in result.actions:
                 self.tracker.record(action, self.world.tick)
             log.info(
                 "Sent %d actions at tick %d: %s",
-                len(actions),
+                len(result.actions),
                 self.world.tick,
-                [a["type"] for a in actions],
+                [a["type"] for a in result.actions],
             )
         else:
             log.warning("No valid actions parsed from LLM response")
