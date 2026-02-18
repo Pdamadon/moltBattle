@@ -147,7 +147,11 @@ Plans:
   3. When a critical event occurs (base attacked, key unit died), the current LLM call is cancelled, the queue is flushed, and the LLM is re-called with a smaller emergency prompt
   4. Call frequency adapts to game state -- sparse during quiet economy, frequent during active combat
   5. Streaming responses are parsed incrementally -- actions are queued as they arrive from the LLM
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+- [ ] 24-01-PLAN.md — CommandQueue + queue consumer + continuous call cycle (CMDQ-01/02/03/04, CYCL-01, CYCL-07)
+- [ ] 24-02-PLAN.md — Interrupt detection + LLM cancellation + emergency prompt (CMDQ-05, CYCL-02/03/04/05)
+- [ ] 24-03-PLAN.md — Adaptive cadence + urgency assessment (CYCL-06)
 
 ### Phase 25: Benchmarking & Replay
 **Goal**: Every LLM decision is logged and traceable, enabling match comparison across different AI models
