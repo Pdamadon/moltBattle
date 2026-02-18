@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-16)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** v3.0 LLM Game Client Architecture -- Phase 24, Plan 02 complete
+**Current focus:** v3.0 LLM Game Client Architecture -- Phase 24 complete
 
 ## Current Position
 
 Phase: 24 of 25 (Call Cycle & Command Queue)
-Plan: 2 of 3 in current phase
-Status: In progress
-Last activity: 2026-02-18 -- Completed 24-02-PLAN.md
+Plan: 3 of 3 in current phase
+Status: Phase complete
+Last activity: 2026-02-18 -- Completed 24-03-PLAN.md
 
-Progress: [█████████░] ~94% (16/17 v3.0 plans estimated)
+Progress: [██████████] ~100% (17/17 v3.0 plans estimated)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [█████████░] ~94% (16/17 v3.0 plans estimated)
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 16
-- Average duration: 5.5 min
-- Total execution time: 1.46 hours
+- Total plans completed: 17
+- Average duration: 5.3 min
+- Total execution time: 1.49 hours
 
 ## Accumulated Context
 
@@ -89,6 +89,10 @@ Key architectural decisions from v3.0 design:
 | 24-02 | Emergency prompt omits gap log, fog, workers, can-afford | ~40% of full screen for faster LLM response |
 | 24-02 | render_emergency() does NOT consume gap_log/failed_commands | Reserved for next full render() call |
 | 24-02 | Queue flushed AFTER LLM cancellation completes | Prevents stale action race (Pitfall 2) |
+| 24-03 | Combat detection: under_attack events within 30 ticks OR units attacking | Recent events only; avoids stale signals |
+| 24-03 | Alert includes active interrupt cooldowns | Recent emergencies keep cadence elevated |
+| 24-03 | Adaptive wait interruptible via asyncio.wait() | Breaks immediately on interrupt, no wasted delay |
+| 24-03 | Delays: combat=0s, alert=0.5s, economy=1.5s | Balance token cost vs responsiveness |
 
 ### Pending Todos
 
@@ -96,16 +100,15 @@ None yet.
 
 ### Blockers/Concerns
 
-- Token cost of frequent LLM calls during combat -- adaptive cadence (Plan 24-03) mitigates
 - Pre-existing test failure: replay::snapshot::tests::test_unit_serialization (unrelated to v3.0 work)
 
 ## Session Continuity
 
 Last session: 2026-02-18
-Stopped at: Completed 24-02-PLAN.md
+Stopped at: Completed 24-03-PLAN.md (Phase 24 complete)
 Resume file: None
-Next up: Phase 24 Plan 03 (Adaptive cadence)
+Next up: Phase 25 (Benchmarking)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-18 -- Completed 24-02, interrupt detection + LLM cancellation + emergency prompt*
+*Last updated: 2026-02-18 -- Completed 24-03, adaptive cadence with urgency assessment*
