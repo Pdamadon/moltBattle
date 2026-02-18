@@ -51,6 +51,56 @@ COST_TABLE = {
 class ScreenRenderer:
     """Transforms WorldModel state into LLM-readable text screen (Layer 2)."""
 
+    def render_emergency(self, world: WorldModel, tracker, interrupt_reason: str) -> str:
+        """Produce a focused emergency prompt for interrupt scenarios.
+
+        Includes ONLY: header, resources, interrupt alert, army units, and
+        visible enemies.  Omits gap log, fog memory, workers, can-afford,
+        and failed commands to keep the prompt ~40% of a full screen.
+
+        Does NOT consume gap_log or failed_commands -- those are consumed
+        only by render() on the next full call.
+        """
+        sections: list[str] = []
+        sections.append(self._render_header(world))
+        sections.append(self._render_resources(world))
+
+        # Prominent interrupt alert
+        sections.append(f"!!! INTERRUPT: {interrupt_reason} !!!")
+
+        # Army units only (no workers)
+        army_section = self._render_army_only(world, tracker)
+        if army_section:
+            sections.append(army_section)
+
+        # Visible enemies (same as full render)
+        enemies_section = self._render_enemies(world)
+        if enemies_section:
+            sections.append(enemies_section)
+
+        return "\n\n".join(s for s in sections if s)
+
+    def _render_army_only(self, world: WorldModel, tracker) -> str:
+        """Render only army units (non-Worker) for emergency prompts."""
+        army = [
+            u for u in world.units
+            if u.unit_id.get("team") == world.my_team and u.alive and u.unit_type != "Worker"
+        ]
+        if not army:
+            return "YOUR ARMY:\n  (none)"
+
+        lines = [f"YOUR ARMY ({len(army)}):"]
+        army_sorted = sorted(army, key=lambda u: u.unit_id.get("index", 0))
+        for u in army_sorted:
+            idx = u.unit_id.get("index", "?")
+            pos = f"({u.x},{u.y})"
+            activity_desc = self._army_activity_desc(u)
+            base = f"  [{idx}] {u.unit_type} at {pos} -- {activity_desc}"
+            if u.hp < u.max_hp:
+                base += f" ({u.hp}/{u.max_hp} HP)"
+            lines.append(base)
+        return "\n".join(lines)
+
     def render(self, world: WorldModel, tracker) -> str:
         """Produce the full screen text for the LLM.
 
