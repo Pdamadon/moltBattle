@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-16)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** v3.0 LLM Game Client Architecture -- Phase 24, Plan 01 complete
+**Current focus:** v3.0 LLM Game Client Architecture -- Phase 24, Plan 02 complete
 
 ## Current Position
 
 Phase: 24 of 25 (Call Cycle & Command Queue)
-Plan: 1 of 3 in current phase
+Plan: 2 of 3 in current phase
 Status: In progress
-Last activity: 2026-02-18 -- Completed 24-01-PLAN.md
+Last activity: 2026-02-18 -- Completed 24-02-PLAN.md
 
-Progress: [█████████░] ~94% (15/16 v3.0 plans estimated)
+Progress: [█████████░] ~94% (16/17 v3.0 plans estimated)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [█████████░] ~94% (15/16 v3.0 plans estimated)
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 15
-- Average duration: 5.3 min
-- Total execution time: 1.33 hours
+- Total plans completed: 16
+- Average duration: 5.5 min
+- Total execution time: 1.46 hours
 
 ## Accumulated Context
 
@@ -84,6 +84,11 @@ Key architectural decisions from v3.0 design:
 | 24-01 | OrderTracker.record() at SEND time in consumer | Prevents stale tracking after queue flush (Pitfall 6) |
 | 24-01 | Empty action message when queue is empty | Prevents server forfeit timeout accumulation |
 | 24-01 | _interrupt_event initialized for Plan 24-02 | Wiring ready for interrupt detection |
+| 24-02 | Per-category interrupt cooldowns (30/20/30 ticks) | Prevents infinite emergency loops (Pitfall 7) |
+| 24-02 | asyncio.wait(FIRST_COMPLETED) for LLM-vs-interrupt racing | Clean task cancellation at any await point |
+| 24-02 | Emergency prompt omits gap log, fog, workers, can-afford | ~40% of full screen for faster LLM response |
+| 24-02 | render_emergency() does NOT consume gap_log/failed_commands | Reserved for next full render() call |
+| 24-02 | Queue flushed AFTER LLM cancellation completes | Prevents stale action race (Pitfall 2) |
 
 ### Pending Todos
 
@@ -97,10 +102,10 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-18
-Stopped at: Completed 24-01-PLAN.md
+Stopped at: Completed 24-02-PLAN.md
 Resume file: None
-Next up: Phase 24 Plan 02 (Interrupt detection + LLM cancellation + emergency prompt)
+Next up: Phase 24 Plan 03 (Adaptive cadence)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-18 -- Completed 24-01, CommandQueue + continuous call cycle*
+*Last updated: 2026-02-18 -- Completed 24-02, interrupt detection + LLM cancellation + emergency prompt*
