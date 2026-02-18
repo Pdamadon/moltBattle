@@ -755,6 +755,78 @@ class MoltBotsAgent:
             if b.team == self.world.my_team and not b.is_constructing:
                 self.tracker.clear_build_orders_for(b.building_type)
 
+    def _assess_urgency(self) -> str:
+        """Assess current game urgency for adaptive cadence.
+
+        Returns one of three urgency levels:
+        - "combat": under attack or actively fighting (immediate re-call)
+        - "alert": visible enemies or active interrupt cooldowns (short delay)
+        - "economy": peaceful, no enemies visible (longer delay)
+        """
+        # Check for active combat
+        under_attack = any(
+            entry.entry_type == "event"
+            and entry.data.get("event_type") in ("UnitUnderAttack", "BuildingUnderAttack")
+            and (self.world.tick - entry.tick) <= 30
+            for entry in self.world.gap_log
+        )
+        our_units_attacking = any(
+            u.unit_id.get("team") == self.world.my_team
+            and u.alive
+            and (u.activity or "").lower() == "attacking"
+            for u in self.world.units
+        )
+        if under_attack or our_units_attacking:
+            return "combat"
+
+        # Check for visible enemies or active interrupt cooldowns
+        visible_enemies = any(
+            u.unit_id.get("team") != self.world.my_team and u.alive
+            for u in self.world.units
+        )
+        has_active_cooldown = any(v > 0 for v in self._interrupt_cooldowns.values())
+        if visible_enemies or has_active_cooldown:
+            return "alert"
+
+        return "economy"
+
+    async def _adaptive_wait(self) -> bool:
+        """Wait after queue drains before re-calling LLM, based on urgency.
+
+        Returns True if interrupted during wait, False otherwise.
+        Delays: combat=0s, alert=0.5s, economy=1.5s.
+        The wait is interruptible -- breaks immediately if interrupt fires.
+        """
+        urgency = self._assess_urgency()
+
+        if urgency == "combat":
+            # No wait -- re-call immediately
+            log.debug("Urgency: combat -- immediate re-call")
+            return False
+        elif urgency == "alert":
+            delay = 0.5  # 500ms = 5 ticks
+            log.debug("Urgency: alert -- waiting %.1fs", delay)
+        else:
+            delay = 1.5  # 1.5s = 15 ticks
+            log.debug("Urgency: economy -- waiting %.1fs", delay)
+
+        # Interruptible wait: race sleep against interrupt event
+        sleep_task = asyncio.create_task(asyncio.sleep(delay))
+        interrupt_task = asyncio.create_task(self._interrupt_event.wait())
+
+        done, pending = await asyncio.wait(
+            [sleep_task, interrupt_task],
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        for task in pending:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+        return interrupt_task in done
+
     async def _ws_listener(self, ws):
         """Listen for all server messages and update game state."""
         async for raw in ws:
@@ -914,6 +986,13 @@ class MoltBotsAgent:
 
                 # Wait for queue to drain before next cycle
                 await self.command_queue.wait_until_empty()
+
+                # Adaptive cadence: wait based on urgency (interruptible)
+                interrupted = await self._adaptive_wait()
+                if interrupted:
+                    # Interrupt fired during wait -- the interrupt handler in the
+                    # next loop iteration will handle it
+                    continue
 
             except asyncio.CancelledError:
                 raise
