@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-16)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** v3.0 LLM Game Client Architecture -- Phase 22 complete, Phase 23 next
+**Current focus:** v3.0 LLM Game Client Architecture -- Phase 24, Plan 01 complete
 
 ## Current Position
 
-Phase: 23 of 25 (Action Translator)
-Plan: 0 of TBD in current phase
-Status: Ready to research & plan
-Last activity: 2026-02-17 -- Completed Phase 22 (all 3 plans)
+Phase: 24 of 25 (Call Cycle & Command Queue)
+Plan: 1 of 3 in current phase
+Status: In progress
+Last activity: 2026-02-18 -- Completed 24-01-PLAN.md
 
-Progress: [███████░░░] ~79% (11/14 v3.0 plans estimated)
+Progress: [█████████░] ~94% (15/16 v3.0 plans estimated)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [███████░░░] ~79% (11/14 v3.0 plans estimated)
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 11
-- Average duration: 5.4 min
-- Total execution time: 0.99 hours
+- Total plans completed: 15
+- Average duration: 5.3 min
+- Total execution time: 1.33 hours
 
 ## Accumulated Context
 
@@ -73,6 +73,17 @@ Key architectural decisions from v3.0 design:
 | 22-02 | Gap log deduplication: state transitions preferred over server events | Skip UnitDied/UnitProduced/BuildingComplete server events that duplicate state transitions |
 | 22-03 | Workers vs Army split, group by activity | Compact index notation [0-4] for similar workers |
 | 22-03 | Cost table hardcoded in screen.py | Game constants, change rarely |
+| 23-01 | ActionTranslator in separate file (agents/action_translator.py) | Layer 3 of 3-layer architecture |
+| 23-01 | Extract JSON from mixed LLM output (reasoning + JSON) | Handles code fences, trailing text, pure JSON |
+| 23-02 | Client expands groups/selectors locally for validation, sends original format | Server handles actual expansion |
+| 23-02 | Running resource balance in batch validation | Prevents double-spending across batch |
+| 23-02 | Building spiral search capped at 10 tiles | No strategic decisions per ACTN-08 |
+| 23-03 | Caller-records-failures contract | Translator returns failures; agent records to WorldModel |
+| 23-03 | Legacy validate_action/parse_llm_response retained but not called | Reference for future cleanup |
+| 24-01 | CommandQueue uses deque + asyncio.Event | Simpler than asyncio.Queue for single-consumer drip-feed |
+| 24-01 | OrderTracker.record() at SEND time in consumer | Prevents stale tracking after queue flush (Pitfall 6) |
+| 24-01 | Empty action message when queue is empty | Prevents server forfeit timeout accumulation |
+| 24-01 | _interrupt_event initialized for Plan 24-02 | Wiring ready for interrupt detection |
 
 ### Pending Todos
 
@@ -80,18 +91,16 @@ None yet.
 
 ### Blockers/Concerns
 
-- LLM API latency (1-5s) vs 200ms action timeout -- command queuing addresses this
-- Token cost of frequent LLM calls during combat -- adaptive cadence mitigates
-- Streaming action parser already exists but needs integration with new architecture
+- Token cost of frequent LLM calls during combat -- adaptive cadence (Plan 24-03) mitigates
 - Pre-existing test failure: replay::snapshot::tests::test_unit_serialization (unrelated to v3.0 work)
 
 ## Session Continuity
 
-Last session: 2026-02-17
-Stopped at: Completed Phase 22 (all 3 plans)
+Last session: 2026-02-18
+Stopped at: Completed 24-01-PLAN.md
 Resume file: None
-Next up: Phase 23 research & planning (Action Translator)
+Next up: Phase 24 Plan 02 (Interrupt detection + LLM cancellation + emergency prompt)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-17 -- Completed Phase 22, ready for Phase 23*
+*Last updated: 2026-02-18 -- Completed 24-01, CommandQueue + continuous call cycle*
