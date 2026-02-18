@@ -131,7 +131,11 @@ Plans:
   3. Commands are validated before sending (units exist, coordinates in bounds, buildings affordable) and invalid commands are reported back to WorldModel
   4. Building placement uses spiral search to find a valid position when the LLM's coordinates are blocked
   5. The Action Translator never makes game decisions -- no target selection, no auto-retry, no semantic location resolution
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+- [ ] 23-01-PLAN.md — Core ActionTranslator + JSON extraction + protocol conversion (ACTN-01, ACTN-07, ACTN-08)
+- [ ] 23-02-PLAN.md — Group/selector expansion + validation + building spiral (ACTN-02, ACTN-03, ACTN-04, ACTN-05)
+- [ ] 23-03-PLAN.md — Failed action reporting + integration with llm_agent.py (ACTN-06)
 
 ### Phase 24: Call Cycle & Command Queue
 **Goal**: The LLM operates continuously -- submitting batched action plans, the client drip-feeds them across ticks, and critical events trigger interrupts that cancel stale plans and re-call the LLM
