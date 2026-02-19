@@ -162,7 +162,10 @@ Plans:
   2. Match-level metrics are tracked: total commands issued, response latency distribution, invalid action rate
   3. Every server command traces back to a specific LLM decision via decision ID
   4. Match replay includes full LLM decision history alongside the game replay (enabling side-by-side model comparison)
-**Plans**: TBD
+**Plans**: 2 plans
+Plans:
+- [x] 25-01-PLAN.md — DecisionLogger module with DecisionRecord, MatchMetrics, and JSONL output
+- [ ] 25-02-PLAN.md — Wire DecisionLogger into llm_agent.py (gap closure)
 
 ## Progress
 
