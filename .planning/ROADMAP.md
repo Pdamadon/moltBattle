@@ -179,7 +179,9 @@ Plans:
   4. Screen renderer correctly groups workers vs army, renders under-attack and target-lost events
   5. Type selectors (all_workers, idle_workers) correctly resolve to worker unit lists
   6. _should_interrupt does not spuriously fire for worker deaths
-**Plans**: TBD
+**Plans**: 1 plan
+Plans:
+- [ ] 26-01-PLAN.md — Fix event_type casing (snake_case), unit_type casing (lowercase), and BuildingUnderAttack building_id lookup
 
 ## Progress
 
@@ -195,7 +197,7 @@ Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25 -> 26
 | 23. Action Translator | v3.0 | 3/3 | Complete | 2026-02-19 |
 | 24. Call Cycle & Command Queue | v3.0 | 3/3 | Complete | 2026-02-19 |
 | 25. Benchmarking & Replay | v3.0 | 2/2 | Complete | 2026-02-19 |
-| 26. Cross-Language String Contract Fix | v3.0 | 0/TBD | Not started | - |
+| 26. Cross-Language String Contract Fix | v3.0 | 0/1 | Not started | - |
 
 ---
 *Last updated: 2026-02-19 -- Phase 26 added (gap closure from milestone audit)*
