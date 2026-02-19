@@ -4,7 +4,7 @@
 
 - ✅ **v1.0 MVP** - Phases 1-7 (partial -- carried Portal, Competitive, DX to v2.0)
 - ✅ **v2.0 RTS Expansion** - Phases 8-18 (shipped 2026-02-16)
-- 🚧 **v3.0 LLM Game Client** - Phases 19-26 (gap closure in progress)
+- ✅ **v3.0 LLM Game Client** - Phases 19-26 (shipped 2026-02-19)
 
 ## Overview
 
@@ -48,7 +48,7 @@ The LLM Game Client milestone transforms the Python agent from a dumb JSON pipe 
 
 </details>
 
-### 🚧 v3.0 LLM Game Client (Gap Closure)
+### ✅ v3.0 LLM Game Client (Complete)
 
 **Milestone Goal:** Rewrite the Python agent as a game client -- the agent presents the game, the LLM plays the game. Every game action originates from an LLM decision.
 
@@ -59,7 +59,7 @@ The LLM Game Client milestone transforms the Python agent from a dumb JSON pipe 
 - [x] **Phase 23: Action Translator** - Macro expander converts LLM JSON commands to server protocol
 - [x] **Phase 24: Call Cycle & Command Queue** - Continuous LLM loop with batched plans, drip-feed, interrupts, and adaptive cadence
 - [x] **Phase 25: Benchmarking & Replay** - Per-decision logging and match replay with full LLM decision history
-- [ ] **Phase 26: Cross-Language String Contract Fix** - Fix casing mismatches between Rust server and Python client
+- [x] **Phase 26: Cross-Language String Contract Fix** - Fix casing mismatches between Rust server and Python client
 
 ## Phase Details
 
@@ -181,7 +181,7 @@ Plans:
   6. _should_interrupt does not spuriously fire for worker deaths
 **Plans**: 1 plan
 Plans:
-- [ ] 26-01-PLAN.md — Fix event_type casing (snake_case), unit_type casing (lowercase), and BuildingUnderAttack building_id lookup
+- [x] 26-01-PLAN.md — Fix event_type casing (snake_case), unit_type casing (lowercase), and BuildingUnderAttack building_id lookup
 
 ## Progress
 
@@ -197,7 +197,7 @@ Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25 -> 26
 | 23. Action Translator | v3.0 | 3/3 | Complete | 2026-02-19 |
 | 24. Call Cycle & Command Queue | v3.0 | 3/3 | Complete | 2026-02-19 |
 | 25. Benchmarking & Replay | v3.0 | 2/2 | Complete | 2026-02-19 |
-| 26. Cross-Language String Contract Fix | v3.0 | 0/1 | Not started | - |
+| 26. Cross-Language String Contract Fix | v3.0 | 1/1 | Complete | 2026-02-19 |
 
 ---
-*Last updated: 2026-02-19 -- Phase 26 added (gap closure from milestone audit)*
+*Last updated: 2026-02-19 -- Phase 26 complete (all gap closure done)*
