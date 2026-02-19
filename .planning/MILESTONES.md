@@ -47,5 +47,23 @@
 **Requirements completed:** 80 of 80 (all v2.0 requirements)
 
 ---
+
+## v3.0 — LLM Game Client
+
+**Status:** Complete — All 8 phases (19-26), 20 plans executed
+**Completed:** 2026-02-19
+**Last Phase:** Phase 26 (8 phases total, all executed)
+
+**What shipped:**
+- Server enrichment: activity tracking, attack events, affordability hints, production timing, entity targeting with fog-of-war chase, and LLM-tuned combat balance (HP +40%, speed -20%, TTK 7.4s)
+- WorldModel: stateful game engine replacing GameState with object permanence, income tracking, gap log, and failed command history
+- Screen Renderer: 9-section dynamic text HUD that formats the game for LLM consumption (resources, units, buildings, enemies, fog memory, gap log, costs, failed commands)
+- Action Translator: JSON extraction from mixed LLM output, group/type-selector expansion, validation with running resource balance, and spiral-search building placement
+- Call Cycle: continuous async loop with CommandQueue drip-feed, interrupt detection with per-category cooldowns, emergency re-calls with focused prompts, and adaptive cadence (combat/alert/economy tiers)
+- Benchmarking: per-decision JSONL logging with command traceability via decision IDs, match-level metrics (latency p95, invalid rate), and replay integration
+
+**Requirements completed:** 53 of 53 (all v3.0 requirements)
+
+---
 *Milestones log created: 2026-02-14*
-*Last updated: 2026-02-16 after v2.0 completion*
+*Last updated: 2026-02-19 after v3.0 completion*
