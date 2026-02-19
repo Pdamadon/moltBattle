@@ -868,6 +868,14 @@ class MoltBotsAgent:
                     self.world.win_reason,
                     final_vp,
                 )
+
+                # Save decision log before shutting down
+                try:
+                    filepath = self.decision_logger.save(self.log_dir)
+                    log.info("Decision log saved: %s", filepath)
+                except Exception:
+                    log.exception("Failed to save decision log")
+
                 self._running = False
                 return
 
@@ -1228,6 +1236,11 @@ def main():
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         help="Log level (default: INFO)",
     )
+    parser.add_argument(
+        "--log-dir",
+        default="./decisions",
+        help="Directory for decision log JSONL files (default: ./decisions)",
+    )
 
     args = parser.parse_args()
 
@@ -1252,6 +1265,7 @@ def main():
         provider=provider,
         decision_interval=args.decision_interval,
         use_streaming=not args.no_stream,
+        log_dir=args.log_dir,
     )
 
     mode = "batch" if args.no_stream else "streaming"
