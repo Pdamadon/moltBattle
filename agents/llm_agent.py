@@ -898,6 +898,9 @@ class MoltBotsAgent:
 
             action = self.command_queue.pop_next()
             if action:
+                # Pop _decision_id BEFORE json.dumps to prevent metadata leaking to server
+                decision_id = action.pop("_decision_id", None)
+
                 msg = json.dumps({
                     "type": "action",
                     "tick": self.world.tick,
@@ -905,6 +908,18 @@ class MoltBotsAgent:
                 })
                 await ws.send(msg)
                 self.tracker.record(action, self.world.tick)
+
+                # Record command traceability
+                if decision_id is not None:
+                    action_type = action.get("type", "unknown")
+                    unit_index = action.get("unit_id", {}).get("index", -1)
+                    self.decision_logger.record_command_sent(
+                        decision_id=decision_id,
+                        action_type=action_type,
+                        unit_index=unit_index,
+                        tick=self.world.tick,
+                    )
+
                 log.debug("Queue sent: %s (remaining: %d)",
                           action.get("type", "?"), self.command_queue.size)
             else:
@@ -1089,6 +1104,7 @@ class MoltBotsAgent:
                 if validated:
                     if first_action_time is None:
                         first_action_time = time.monotonic() - t0
+                    validated["_decision_id"] = self.decision_logger.current_decision_id
                     self.command_queue.append_one(validated)
                     all_issued.append(validated)
                     total_queued += 1
@@ -1146,6 +1162,9 @@ class MoltBotsAgent:
             self.world.record_failed_command(self.world.tick, cmd, reason)
 
         if result.actions:
+            current_did = self.decision_logger.current_decision_id
+            for act in result.actions:
+                act["_decision_id"] = current_did
             self.command_queue.fill(result.actions)
             log.info(
                 "Queued %d actions at tick %d: %s",
