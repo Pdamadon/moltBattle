@@ -4,7 +4,7 @@
 
 - ✅ **v1.0 MVP** - Phases 1-7 (partial -- carried Portal, Competitive, DX to v2.0)
 - ✅ **v2.0 RTS Expansion** - Phases 8-18 (shipped 2026-02-16)
-- ✅ **v3.0 LLM Game Client** - Phases 19-25 (shipped 2026-02-19)
+- 🚧 **v3.0 LLM Game Client** - Phases 19-26 (gap closure in progress)
 
 ## Overview
 
@@ -48,7 +48,7 @@ The LLM Game Client milestone transforms the Python agent from a dumb JSON pipe 
 
 </details>
 
-### ✅ v3.0 LLM Game Client (Complete)
+### 🚧 v3.0 LLM Game Client (Gap Closure)
 
 **Milestone Goal:** Rewrite the Python agent as a game client -- the agent presents the game, the LLM plays the game. Every game action originates from an LLM decision.
 
@@ -59,6 +59,7 @@ The LLM Game Client milestone transforms the Python agent from a dumb JSON pipe 
 - [x] **Phase 23: Action Translator** - Macro expander converts LLM JSON commands to server protocol
 - [x] **Phase 24: Call Cycle & Command Queue** - Continuous LLM loop with batched plans, drip-feed, interrupts, and adaptive cadence
 - [x] **Phase 25: Benchmarking & Replay** - Per-decision logging and match replay with full LLM decision history
+- [ ] **Phase 26: Cross-Language String Contract Fix** - Fix casing mismatches between Rust server and Python client
 
 ## Phase Details
 
@@ -167,10 +168,23 @@ Plans:
 - [x] 25-01-PLAN.md — DecisionLogger module with DecisionRecord, MatchMetrics, and JSONL output
 - [x] 25-02-PLAN.md — Wire DecisionLogger into llm_agent.py (gap closure)
 
+### Phase 26: Cross-Language String Contract Fix
+**Goal**: Fix all casing mismatches between Rust server and Python client so that interrupt detection, unit grouping, type selectors, and gap log rendering work correctly
+**Depends on**: Phase 25 (all prior phases complete -- this is gap closure from milestone audit)
+**Gap Closure**: Closes INT-01, INT-02, INT-03, FLOW-01, FLOW-02, FLOW-03 from v3.0-MILESTONE-AUDIT.md
+**Success Criteria** (what must be TRUE):
+  1. Python event_type checks match server snake_case strings (unit_under_attack, building_under_attack, target_lost, etc.)
+  2. BuildingUnderAttack interrupt correctly identifies TownHall buildings (via building_id lookup or event enrichment)
+  3. Python unit_type comparisons match server lowercase strings (worker, marine, tank, etc.)
+  4. Screen renderer correctly groups workers vs army, renders under-attack and target-lost events
+  5. Type selectors (all_workers, idle_workers) correctly resolve to worker unit lists
+  6. _should_interrupt does not spuriously fire for worker deaths
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25
+Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25 -> 26
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -181,6 +195,7 @@ Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25
 | 23. Action Translator | v3.0 | 3/3 | Complete | 2026-02-19 |
 | 24. Call Cycle & Command Queue | v3.0 | 3/3 | Complete | 2026-02-19 |
 | 25. Benchmarking & Replay | v3.0 | 2/2 | Complete | 2026-02-19 |
+| 26. Cross-Language String Contract Fix | v3.0 | 0/TBD | Not started | - |
 
 ---
-*Last updated: 2026-02-19 -- v3.0 milestone complete (all 7 phases, 19 plans)*
+*Last updated: 2026-02-19 -- Phase 26 added (gap closure from milestone audit)*
