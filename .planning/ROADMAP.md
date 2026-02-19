@@ -58,7 +58,7 @@ The LLM Game Client milestone transforms the Python agent from a dumb JSON pipe 
 - [ ] **Phase 22: Screen Renderer** - Dynamic text HUD renders the game for LLM consumption
 - [ ] **Phase 23: Action Translator** - Macro expander converts LLM JSON commands to server protocol
 - [ ] **Phase 24: Call Cycle & Command Queue** - Continuous LLM loop with batched plans, drip-feed, interrupts, and adaptive cadence
-- [ ] **Phase 25: Benchmarking & Replay** - Per-decision logging and match replay with full LLM decision history
+- [x] **Phase 25: Benchmarking & Replay** - Per-decision logging and match replay with full LLM decision history
 
 ## Phase Details
 
@@ -165,7 +165,7 @@ Plans:
 **Plans**: 2 plans
 Plans:
 - [x] 25-01-PLAN.md — DecisionLogger module with DecisionRecord, MatchMetrics, and JSONL output
-- [ ] 25-02-PLAN.md — Wire DecisionLogger into llm_agent.py (gap closure)
+- [x] 25-02-PLAN.md — Wire DecisionLogger into llm_agent.py (gap closure)
 
 ## Progress
 
@@ -180,7 +180,7 @@ Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25
 | 22. Screen Renderer | v3.0 | 0/TBD | Not started | - |
 | 23. Action Translator | v3.0 | 0/TBD | Not started | - |
 | 24. Call Cycle & Command Queue | v3.0 | 0/TBD | Not started | - |
-| 25. Benchmarking & Replay | v3.0 | 0/TBD | Not started | - |
+| 25. Benchmarking & Replay | v3.0 | 2/2 | Complete | 2026-02-19 |
 
 ---
-*Last updated: 2026-02-16 -- v3.0 roadmap created (7 phases, 53 requirements)*
+*Last updated: 2026-02-19 -- Phase 25 complete (Benchmarking & Replay)*

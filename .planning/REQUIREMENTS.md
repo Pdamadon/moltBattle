@@ -150,10 +150,10 @@ Requirements for the LLM Game Client Architecture milestone. The Python agent be
 | CYCL-05 | Phase 24 | Pending |
 | CYCL-06 | Phase 24 | Pending |
 | CYCL-07 | Phase 24 | Pending |
-| BNCH-01 | Phase 25 | Pending |
-| BNCH-02 | Phase 25 | Pending |
-| BNCH-03 | Phase 25 | Pending |
-| BNCH-04 | Phase 25 | Pending |
+| BNCH-01 | Phase 25 | Complete |
+| BNCH-02 | Phase 25 | Complete |
+| BNCH-03 | Phase 25 | Complete |
+| BNCH-04 | Phase 25 | Complete |
 | SBAL-01 | Phase 20 | Pending |
 | SBAL-02 | Phase 20 | Pending |
 | SBAL-03 | Phase 20 | Pending |
@@ -165,4 +165,4 @@ Requirements for the LLM Game Client Architecture milestone. The Python agent be
 
 ---
 *Requirements defined: 2026-02-16*
-*Last updated: 2026-02-16 -- traceability complete (53/53 mapped)*
+*Last updated: 2026-02-19 -- BNCH-01 through BNCH-04 marked Complete (Phase 25)*
