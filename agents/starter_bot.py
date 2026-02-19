@@ -65,7 +65,7 @@ async def main(server_url, bot_name):
                 units = msg.get("units", [])
 
                 # Find my alive workers (for building) and buildings
-                my_workers = [u for u in units if u["unit_id"]["team"] == team and u["unit_type"] == "Worker" and u["alive"]]
+                my_workers = [u for u in units if u["unit_id"]["team"] == team and u["unit_type"] == "worker" and u["alive"]]
                 my_barracks = [b for b in buildings if b["team"] == team and b["building_type"] == "Barracks"]
 
                 # Build actions list
