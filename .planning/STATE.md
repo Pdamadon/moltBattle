@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-16)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** v3.0 LLM Game Client Architecture -- Phase 24 complete
+**Current focus:** v3.0 LLM Game Client Architecture -- Phase 25 in progress
 
 ## Current Position
 
-Phase: 24 of 25 (Call Cycle & Command Queue)
-Plan: 3 of 3 in current phase
-Status: Phase complete
-Last activity: 2026-02-18 -- Completed 24-03-PLAN.md
+Phase: 25 of 25 (Benchmarking & Replay)
+Plan: 1 of ? in current phase
+Status: In progress
+Last activity: 2026-02-18 -- Completed 25-01-PLAN.md
 
-Progress: [██████████] ~100% (17/17 v3.0 plans estimated)
+Progress: [██████████] ~100% (18/18 v3.0 plans estimated)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [██████████] ~100% (17/17 v3.0 plans estimated)
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 17
-- Average duration: 5.3 min
-- Total execution time: 1.49 hours
+- Total plans completed: 18
+- Average duration: 5.1 min
+- Total execution time: 1.52 hours
 
 ## Accumulated Context
 
@@ -93,6 +93,9 @@ Key architectural decisions from v3.0 design:
 | 24-03 | Alert includes active interrupt cooldowns | Recent emergencies keep cadence elevated |
 | 24-03 | Adaptive wait interruptible via asyncio.wait() | Breaks immediately on interrupt, no wasted delay |
 | 24-03 | Delays: combat=0s, alert=0.5s, economy=1.5s | Balance token cost vs responsiveness |
+| 25-01 | JSONL with typed records (decision, command_sent, match_summary) | Single file, typed lines for post-match analysis |
+| 25-01 | statistics.quantiles(n=20) for p95 with max() fallback | stdlib quantiles needs >= 2 points |
+| 25-01 | begin/end decision lifecycle with pending dict | Captures timing around LLM call boundaries |
 
 ### Pending Todos
 
@@ -105,10 +108,10 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-18
-Stopped at: Completed 24-03-PLAN.md (Phase 24 complete)
+Stopped at: Completed 25-01-PLAN.md (DecisionLogger module)
 Resume file: None
-Next up: Phase 25 (Benchmarking)
+Next up: Phase 25 Plan 02 (agent integration or replay analysis)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-18 -- Completed 24-03, adaptive cadence with urgency assessment*
+*Last updated: 2026-02-18 -- Completed 25-01, DecisionLogger with DecisionRecord, MatchMetrics, and JSONL output*
