@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-16)
 ## Current Position
 
 Phase: 25 of 25 (Benchmarking & Replay)
-Plan: 1 of ? in current phase
-Status: In progress
-Last activity: 2026-02-18 -- Completed 25-01-PLAN.md
+Plan: 2 of 2 in current phase
+Status: Phase complete
+Last activity: 2026-02-19 -- Completed 25-02-PLAN.md
 
-Progress: [██████████] ~100% (18/18 v3.0 plans estimated)
+Progress: [██████████] 100% (19/19 v3.0 plans completed)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [██████████] ~100% (18/18 v3.0 plans estimated)
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 18
-- Average duration: 5.1 min
-- Total execution time: 1.52 hours
+- Total plans completed: 19
+- Average duration: 5.0 min
+- Total execution time: 1.57 hours
 
 ## Accumulated Context
 
@@ -96,6 +96,10 @@ Key architectural decisions from v3.0 design:
 | 25-01 | JSONL with typed records (decision, command_sent, match_summary) | Single file, typed lines for post-match analysis |
 | 25-01 | statistics.quantiles(n=20) for p95 with max() fallback | stdlib quantiles needs >= 2 points |
 | 25-01 | begin/end decision lifecycle with pending dict | Captures timing around LLM call boundaries |
+| 25-02 | Pop _decision_id before json.dumps | Prevents metadata leaking to game server |
+| 25-02 | End interrupted decisions before emergency begin | Clean begin/end lifecycle pairing |
+| 25-02 | try/except around decision_logger.save() | Save failure must not block match shutdown |
+| 25-02 | Result dict return from _stream/_batch_into_queue | Structured data for end_decision consumption |
 
 ### Pending Todos
 
@@ -107,11 +111,11 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-18
-Stopped at: Completed 25-01-PLAN.md (DecisionLogger module)
+Last session: 2026-02-19
+Stopped at: Completed 25-02-PLAN.md (DecisionLogger agent integration)
 Resume file: None
-Next up: Phase 25 Plan 02 (agent integration or replay analysis)
+Next up: Phase 25 complete. All BNCH success criteria closed.
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-18 -- Completed 25-01, DecisionLogger with DecisionRecord, MatchMetrics, and JSONL output*
+*Last updated: 2026-02-19 -- Completed 25-02, DecisionLogger fully wired into MoltBotsAgent call cycle*
