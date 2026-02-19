@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-16)
 ## Current Position
 
 Phase: 26 of 26 (Cross-Language String Contract Fix)
-Plan: 0 of TBD in current phase
-Status: Not started (gap closure from milestone audit)
-Last activity: 2026-02-19 -- Phase 26 added from v3.0-MILESTONE-AUDIT.md
+Plan: 1 of 1 in current phase
+Status: Phase complete
+Last activity: 2026-02-19 -- Completed 26-01-PLAN.md
 
-Progress: [█████████░] 95% (19/19 original plans + 0/TBD gap closure)
+Progress: [██████████] 100% (19/19 original plans + 1/1 gap closure)
 
 ## Performance Metrics
 
@@ -29,9 +29,9 @@ Progress: [█████████░] 95% (19/19 original plans + 0/TBD gap
 - Total execution time: 3.54 hours
 
 **v3.0 Velocity:**
-- Total plans completed: 19
-- Average duration: 5.0 min
-- Total execution time: 1.57 hours
+- Total plans completed: 20
+- Average duration: 4.9 min
+- Total execution time: 1.62 hours
 
 ## Accumulated Context
 
@@ -100,6 +100,9 @@ Key architectural decisions from v3.0 design:
 | 25-02 | End interrupted decisions before emergency begin | Clean begin/end lifecycle pairing |
 | 25-02 | try/except around decision_logger.save() | Save failure must not block match shutdown |
 | 25-02 | Result dict return from _stream/_batch_into_queue | Structured data for end_decision consumption |
+| 26-01 | Serde envelope unwrap via single-key dict detection | Handles externally-tagged enum format from Rust serde |
+| 26-01 | BuildingUnderAttack uses WorldModel building_id lookup | Event data has building_id not building_type; must look up from buildings list |
+| 26-01 | Two-casing convention: observation=lowercase, command=PascalCase | Server sends snake_case event_type and lowercase unit_type in observations |
 
 ### Pending Todos
 
@@ -112,10 +115,10 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-19
-Stopped at: Milestone audit found 3 critical casing mismatches, Phase 26 added
+Stopped at: Completed 26-01-PLAN.md (all gap closure complete)
 Resume file: None
-Next up: Plan and execute Phase 26 (gap closure)
+Next up: v3.0 milestone complete -- ready for end-to-end integration testing
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-19 -- Phase 26 added from milestone audit (3 critical integration gaps)*
+*Last updated: 2026-02-19 -- Phase 26-01 complete, all casing mismatches fixed*
