@@ -704,14 +704,24 @@ class MoltBotsAgent:
         for cat in expired:
             del self._interrupt_cooldowns[cat]
 
-        # 1. Base attacked: BuildingUnderAttack event where building_type is TownHall
+        # 1. Base attacked: building_under_attack event where building is a TownHall
         if "base_attacked" not in self._interrupt_cooldowns:
             for event in self.world.events:
-                if event.get("event_type") == "BuildingUnderAttack":
-                    btype = event.get("data", {}).get("building_type")
-                    if btype == "TownHall":
-                        self._interrupt_cooldowns["base_attacked"] = 30
-                        return True, "Your TownHall is under attack!"
+                if event.get("event_type") == "building_under_attack":
+                    # Unwrap serde externally-tagged envelope
+                    raw_data = event.get("data", {})
+                    inner = raw_data.get("BuildingUnderAttack", raw_data)
+                    bid = inner.get("building_id") if isinstance(inner, dict) else None
+                    # Look up building_type from WorldModel
+                    if bid is not None:
+                        btype = None
+                        for b in self.world.buildings:
+                            if b.building_id == bid:
+                                btype = b.building_type
+                                break
+                        if btype == "TownHall":
+                            self._interrupt_cooldowns["base_attacked"] = 30
+                            return True, "Your TownHall is under attack!"
 
         # 2. Key unit died: unit_died trigger AND dead unit was not a Worker
         if "unit_lost" not in self._interrupt_cooldowns:
@@ -722,7 +732,7 @@ class MoltBotsAgent:
                         key = entry.data.get("key", "")
                         # Look up the unit to get its type
                         unit = self._lookup_dead_unit(key)
-                        if unit and unit.unit_type != "Worker":
+                        if unit and unit.unit_type != "worker":
                             self._interrupt_cooldowns["unit_lost"] = 20
                             return True, f"Your {unit.unit_type} was killed!"
                         elif unit is None:
@@ -776,7 +786,7 @@ class MoltBotsAgent:
         # Check for active combat
         under_attack = any(
             entry.entry_type == "event"
-            and entry.data.get("event_type") in ("UnitUnderAttack", "BuildingUnderAttack")
+            and entry.data.get("event_type") in ("unit_under_attack", "building_under_attack")
             and (self.world.tick - entry.tick) <= 30
             for entry in self.world.gap_log
         )

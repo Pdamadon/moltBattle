@@ -567,7 +567,7 @@ class WorldModel:
         # Check events for BuildingDestroyed
         destroyed_building_ids: set[str] = set()
         for event in self.events:
-            if event.get("event_type") == "BuildingDestroyed":
+            if event.get("event_type") == "building_destroyed":
                 bid = event.get("data", {}).get("building_id")
                 if bid is not None:
                     destroyed_building_ids.add(f"b:{bid}")

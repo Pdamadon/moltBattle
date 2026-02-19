@@ -188,8 +188,8 @@ class ScreenRenderer:
 
     # Server event types that duplicate state transitions -- skip these.
     _SKIP_EVENT_TYPES = {
-        "UnitDied", "UnitProduced", "BuildingComplete",
-        "BuildingDestroyed", "ObjectiveCaptured", "ObjectiveNeutralized",
+        "unit_died", "unit_produced", "building_complete",
+        "building_destroyed", "objective_captured", "objective_neutralized",
     }
 
     def _render_gap_log(self, world: WorldModel, gap_entries: list) -> str:
@@ -260,32 +260,42 @@ class ScreenRenderer:
         if event_type in self._SKIP_EVENT_TYPES:
             return ""
 
-        event_data = data.get("data", {})
+        # Unwrap serde externally-tagged enum envelope.
+        # data["data"] is {"VariantName": {actual_fields...}} from serde.
+        raw_data = data.get("data", {})
+        # Try to unwrap the single-key envelope; fall back to raw_data itself
+        if isinstance(raw_data, dict) and len(raw_data) == 1:
+            event_data = next(iter(raw_data.values()))
+            if not isinstance(event_data, dict):
+                event_data = raw_data
+        else:
+            event_data = raw_data
 
-        if event_type == "UnitUnderAttack":
-            unit_type = event_data.get("unit_type", "unit")
-            index = event_data.get("index", "?")
-            return f"Your {unit_type}[{index}] is under attack!"
+        if event_type == "unit_under_attack":
+            uid = event_data.get("unit_id", {})
+            index = uid.get("index", "?")
+            # Look up unit type from observation data if possible
+            return f"Unit[{index}] is under attack!"
 
-        if event_type == "BuildingUnderAttack":
-            building_type = event_data.get("building_type", "building")
+        if event_type == "building_under_attack":
             bid = event_data.get("building_id", "?")
-            return f"Your {building_type}[{bid}] is under attack!"
+            return f"Building[{bid}] is under attack!"
 
-        if event_type == "TargetLost":
-            unit_type = event_data.get("unit_type", "unit")
-            index = event_data.get("index", "?")
-            return f"{unit_type}[{index}] lost its target, now idle"
+        if event_type == "target_lost":
+            uid = event_data.get("unit_id", {})
+            index = uid.get("index", "?")
+            return f"Unit[{index}] lost its target, now idle"
 
-        if event_type == "UpgradeComplete":
+        if event_type == "upgrade_complete":
             upgrade_type = event_data.get("upgrade_type", "upgrade")
             return f"{upgrade_type} research complete"
 
-        if event_type == "WorkerReassigned":
-            index = event_data.get("index", "?")
+        if event_type == "worker_reassigned":
+            uid = event_data.get("unit_id", {})
+            index = uid.get("index", "?")
             return f"Worker[{index}] reassigned"
 
-        if event_type == "MineralPatchDepleted":
+        if event_type == "mineral_patch_depleted":
             return "Mineral patch depleted"
 
         # Unknown event type -- skip to avoid noise
