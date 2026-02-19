@@ -4,7 +4,7 @@
 
 - ✅ **v1.0 MVP** - Phases 1-7 (partial -- carried Portal, Competitive, DX to v2.0)
 - ✅ **v2.0 RTS Expansion** - Phases 8-18 (shipped 2026-02-16)
-- 🚧 **v3.0 LLM Game Client** - Phases 19-25 (in progress)
+- ✅ **v3.0 LLM Game Client** - Phases 19-25 (shipped 2026-02-19)
 
 ## Overview
 
@@ -48,16 +48,16 @@ The LLM Game Client milestone transforms the Python agent from a dumb JSON pipe 
 
 </details>
 
-### 🚧 v3.0 LLM Game Client (In Progress)
+### ✅ v3.0 LLM Game Client (Complete)
 
 **Milestone Goal:** Rewrite the Python agent as a game client -- the agent presents the game, the LLM plays the game. Every game action originates from an LLM decision.
 
-- [ ] **Phase 19: Server Observation Enrichment** - Server provides activity tracking, attack events, affordability hints, and production progress
-- [ ] **Phase 20: Server Command Enrichment & Balance** - Entity targeting, group/type-selector expansion, and LLM-tuned combat balance
-- [ ] **Phase 21: WorldModel** - Stateful engine replaces GameState with history, object permanence, and derived metrics
-- [ ] **Phase 22: Screen Renderer** - Dynamic text HUD renders the game for LLM consumption
-- [ ] **Phase 23: Action Translator** - Macro expander converts LLM JSON commands to server protocol
-- [ ] **Phase 24: Call Cycle & Command Queue** - Continuous LLM loop with batched plans, drip-feed, interrupts, and adaptive cadence
+- [x] **Phase 19: Server Observation Enrichment** - Server provides activity tracking, attack events, affordability hints, and production progress
+- [x] **Phase 20: Server Command Enrichment & Balance** - Entity targeting, group/type-selector expansion, and LLM-tuned combat balance
+- [x] **Phase 21: WorldModel** - Stateful engine replaces GameState with history, object permanence, and derived metrics
+- [x] **Phase 22: Screen Renderer** - Dynamic text HUD renders the game for LLM consumption
+- [x] **Phase 23: Action Translator** - Macro expander converts LLM JSON commands to server protocol
+- [x] **Phase 24: Call Cycle & Command Queue** - Continuous LLM loop with batched plans, drip-feed, interrupts, and adaptive cadence
 - [x] **Phase 25: Benchmarking & Replay** - Per-decision logging and match replay with full LLM decision history
 
 ## Phase Details
@@ -73,8 +73,8 @@ The LLM Game Client milestone transforms the Python agent from a dumb JSON pipe 
   4. Production queue items show ticks remaining until completion
 **Plans**: 2 plans
 Plans:
-- [ ] 19-01-PLAN.md — Protocol enrichment + observation logic (activity, can_afford, ticks_remaining)
-- [ ] 19-02-PLAN.md — Under-attack events with debounce (UnitUnderAttack, BuildingUnderAttack)
+- [x] 19-01-PLAN.md — Protocol enrichment + observation logic (activity, can_afford, ticks_remaining)
+- [x] 19-02-PLAN.md — Under-attack events with debounce (UnitUnderAttack, BuildingUnderAttack)
 
 ### Phase 20: Server Command Enrichment & Balance
 **Goal**: The server supports entity targeting with fog-of-war awareness, group/type-selector command expansion, and combat balance tuned for LLM reaction times
@@ -87,9 +87,9 @@ Plans:
   4. Units survive long enough for LLM to react -- a 2-second reaction gap is punishing but not fatal (TTK 5-10s, moderate movement speed, high building HP)
 **Plans**: 3 plans
 Plans:
-- [ ] 20-01-PLAN.md — Balance tuning: HP +40%, speed -20%, building HP +50% (SBAL-01/02/03)
-- [ ] 20-02-PLAN.md — Entity targeting: AttackTarget component, chase system, unit-vs-building combat (SENR-07/08/09)
-- [ ] 20-03-PLAN.md — Group/type-selector command expansion (SENR-10/11)
+- [x] 20-01-PLAN.md — Balance tuning: HP +40%, speed -20%, building HP +50% (SBAL-01/02/03)
+- [x] 20-02-PLAN.md — Entity targeting: AttackTarget component, chase system, unit-vs-building combat (SENR-07/08/09)
+- [x] 20-03-PLAN.md — Group/type-selector command expansion (SENR-10/11)
 
 ### Phase 21: WorldModel
 **Goal**: The Python agent maintains a complete, history-aware game state that tracks everything the LLM needs to make informed decisions
@@ -102,9 +102,9 @@ Plans:
   4. A gap log tracks all changes since the last LLM call -- events, state diffs, new/lost entities, failed commands
 **Plans**: 3 plans
 Plans:
-- [ ] 21-01-PLAN.md — Core WorldModel class + enriched data types + replace GameState (WMOD-01, WMOD-05)
-- [ ] 21-02-PLAN.md — Object permanence + fog-of-war memory (WMOD-02)
-- [ ] 21-03-PLAN.md — Income rates + gap log + failed commands (WMOD-03, WMOD-04, WMOD-06)
+- [x] 21-01-PLAN.md — Core WorldModel class + enriched data types + replace GameState (WMOD-01, WMOD-05)
+- [x] 21-02-PLAN.md — Object permanence + fog-of-war memory (WMOD-02)
+- [x] 21-03-PLAN.md — Income rates + gap log + failed commands (WMOD-03, WMOD-04, WMOD-06)
 
 ### Phase 22: Screen Renderer
 **Goal**: The LLM sees a well-organized text "screen" showing current state, what changed, what it can afford, and what failed -- not raw JSON
@@ -117,9 +117,9 @@ Plans:
   4. Screen includes tick number, elapsed time, time since last LLM call, and any failed commands from the previous batch
 **Plans**: 3 plans
 Plans:
-- [ ] 22-01-PLAN.md — Core ScreenRenderer + header/resources/buildings (SCRN-01, SCRN-07, SCRN-08)
-- [ ] 22-02-PLAN.md — Gap log + failed commands (SCRN-02, SCRN-09)
-- [ ] 22-03-PLAN.md — Unit grouping + enemies + fog memory + can afford (SCRN-03, SCRN-04, SCRN-05, SCRN-06)
+- [x] 22-01-PLAN.md — Core ScreenRenderer + header/resources/buildings (SCRN-01, SCRN-07, SCRN-08)
+- [x] 22-02-PLAN.md — Gap log + failed commands (SCRN-02, SCRN-09)
+- [x] 22-03-PLAN.md — Unit grouping + enemies + fog memory + can afford (SCRN-03, SCRN-04, SCRN-05, SCRN-06)
 
 ### Phase 23: Action Translator
 **Goal**: The LLM issues JSON commands with reasoning text, and the client expands, validates, and translates them to server protocol without making any game decisions
@@ -133,9 +133,9 @@ Plans:
   5. The Action Translator never makes game decisions -- no target selection, no auto-retry, no semantic location resolution
 **Plans**: 3 plans
 Plans:
-- [ ] 23-01-PLAN.md — Core ActionTranslator + JSON extraction + protocol conversion (ACTN-01, ACTN-07, ACTN-08)
-- [ ] 23-02-PLAN.md — Group/selector expansion + validation + building spiral (ACTN-02, ACTN-03, ACTN-04, ACTN-05)
-- [ ] 23-03-PLAN.md — Failed action reporting + integration with llm_agent.py (ACTN-06)
+- [x] 23-01-PLAN.md — Core ActionTranslator + JSON extraction + protocol conversion (ACTN-01, ACTN-07, ACTN-08)
+- [x] 23-02-PLAN.md — Group/selector expansion + validation + building spiral (ACTN-02, ACTN-03, ACTN-04, ACTN-05)
+- [x] 23-03-PLAN.md — Failed action reporting + integration with llm_agent.py (ACTN-06)
 
 ### Phase 24: Call Cycle & Command Queue
 **Goal**: The LLM operates continuously -- submitting batched action plans, the client drip-feeds them across ticks, and critical events trigger interrupts that cancel stale plans and re-call the LLM
@@ -149,9 +149,9 @@ Plans:
   5. Streaming responses are parsed incrementally -- actions are queued as they arrive from the LLM
 **Plans**: 3 plans
 Plans:
-- [ ] 24-01-PLAN.md — CommandQueue + queue consumer + continuous call cycle (CMDQ-01/02/03/04, CYCL-01, CYCL-07)
-- [ ] 24-02-PLAN.md — Interrupt detection + LLM cancellation + emergency prompt (CMDQ-05, CYCL-02/03/04/05)
-- [ ] 24-03-PLAN.md — Adaptive cadence + urgency assessment (CYCL-06)
+- [x] 24-01-PLAN.md — CommandQueue + queue consumer + continuous call cycle (CMDQ-01/02/03/04, CYCL-01, CYCL-07)
+- [x] 24-02-PLAN.md — Interrupt detection + LLM cancellation + emergency prompt (CMDQ-05, CYCL-02/03/04/05)
+- [x] 24-03-PLAN.md — Adaptive cadence + urgency assessment (CYCL-06)
 
 ### Phase 25: Benchmarking & Replay
 **Goal**: Every LLM decision is logged and traceable, enabling match comparison across different AI models
@@ -175,12 +175,12 @@ Phases execute in numeric order: 19 -> 20 -> 21 -> 22 -> 23 -> 24 -> 25
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 19. Server Observation Enrichment | v3.0 | 2/2 | Complete | 2026-02-17 |
-| 20. Server Command Enrichment & Balance | v3.0 | 2/3 | In progress | - |
-| 21. WorldModel | v3.0 | 0/3 | Not started | - |
-| 22. Screen Renderer | v3.0 | 0/TBD | Not started | - |
-| 23. Action Translator | v3.0 | 0/TBD | Not started | - |
-| 24. Call Cycle & Command Queue | v3.0 | 0/TBD | Not started | - |
+| 20. Server Command Enrichment & Balance | v3.0 | 3/3 | Complete | 2026-02-18 |
+| 21. WorldModel | v3.0 | 3/3 | Complete | 2026-02-18 |
+| 22. Screen Renderer | v3.0 | 3/3 | Complete | 2026-02-18 |
+| 23. Action Translator | v3.0 | 3/3 | Complete | 2026-02-19 |
+| 24. Call Cycle & Command Queue | v3.0 | 3/3 | Complete | 2026-02-19 |
 | 25. Benchmarking & Replay | v3.0 | 2/2 | Complete | 2026-02-19 |
 
 ---
-*Last updated: 2026-02-19 -- Phase 25 complete (Benchmarking & Replay)*
+*Last updated: 2026-02-19 -- v3.0 milestone complete (all 7 phases, 19 plans)*
