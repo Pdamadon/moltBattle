@@ -50,31 +50,31 @@ def world():
     w.supply_used = 6
     w.supply_cap = 20
 
-    # Add alive units on my team
+    # Add alive units on my team (unit_type is lowercase in observation data)
     w.units = [
-        UnitState(unit_id={"team": 0, "index": 0}, unit_type="Worker",
+        UnitState(unit_id={"team": 0, "index": 0}, unit_type="worker",
                   x=10, y=48, hp=60, max_hp=60, alive=True, activity="idle"),
-        UnitState(unit_id={"team": 0, "index": 1}, unit_type="Worker",
+        UnitState(unit_id={"team": 0, "index": 1}, unit_type="worker",
                   x=12, y=48, hp=60, max_hp=60, alive=True, activity="Gathering"),
-        UnitState(unit_id={"team": 0, "index": 2}, unit_type="Worker",
+        UnitState(unit_id={"team": 0, "index": 2}, unit_type="worker",
                   x=14, y=48, hp=60, max_hp=60, alive=True, activity="idle"),
-        UnitState(unit_id={"team": 0, "index": 3}, unit_type="Marine",
+        UnitState(unit_id={"team": 0, "index": 3}, unit_type="marine",
                   x=20, y=50, hp=80, max_hp=80, alive=True, activity="idle"),
-        UnitState(unit_id={"team": 0, "index": 4}, unit_type="Marine",
+        UnitState(unit_id={"team": 0, "index": 4}, unit_type="marine",
                   x=22, y=50, hp=80, max_hp=80, alive=True, activity="Moving"),
-        UnitState(unit_id={"team": 0, "index": 5}, unit_type="Marine",
+        UnitState(unit_id={"team": 0, "index": 5}, unit_type="marine",
                   x=24, y=50, hp=80, max_hp=80, alive=True, activity="idle"),
-        UnitState(unit_id={"team": 0, "index": 6}, unit_type="Marauder",
+        UnitState(unit_id={"team": 0, "index": 6}, unit_type="marauder",
                   x=26, y=50, hp=120, max_hp=120, alive=True, activity="idle"),
-        UnitState(unit_id={"team": 0, "index": 7}, unit_type="Tank",
+        UnitState(unit_id={"team": 0, "index": 7}, unit_type="tank",
                   x=28, y=50, hp=200, max_hp=200, alive=True, activity="idle"),
         # Dead unit
-        UnitState(unit_id={"team": 0, "index": 8}, unit_type="Marine",
+        UnitState(unit_id={"team": 0, "index": 8}, unit_type="marine",
                   x=30, y=50, hp=0, max_hp=80, alive=False, activity=""),
         # Enemy units
-        UnitState(unit_id={"team": 1, "index": 0}, unit_type="Marine",
+        UnitState(unit_id={"team": 1, "index": 0}, unit_type="marine",
                   x=80, y=50, hp=80, max_hp=80, alive=True, activity="idle"),
-        UnitState(unit_id={"team": 1, "index": 1}, unit_type="Worker",
+        UnitState(unit_id={"team": 1, "index": 1}, unit_type="worker",
                   x=82, y=50, hp=60, max_hp=60, alive=True, activity="idle"),
     ]
 

@@ -84,7 +84,7 @@ class ScreenRenderer:
         """Render only army units (non-Worker) for emergency prompts."""
         army = [
             u for u in world.units
-            if u.unit_id.get("team") == world.my_team and u.alive and u.unit_type != "Worker"
+            if u.unit_id.get("team") == world.my_team and u.alive and u.unit_type != "worker"
         ]
         if not army:
             return "YOUR ARMY:\n  (none)"
@@ -418,8 +418,8 @@ class ScreenRenderer:
         if not my_units:
             return "YOUR UNITS:\n  (none)"
 
-        workers = [u for u in my_units if u.unit_type == "Worker"]
-        army = [u for u in my_units if u.unit_type != "Worker"]
+        workers = [u for u in my_units if u.unit_type == "worker"]
+        army = [u for u in my_units if u.unit_type != "worker"]
 
         lines = [f"YOUR UNITS:"]
 

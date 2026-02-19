@@ -82,17 +82,17 @@ SUPPLY_COSTS: dict[str, int] = {
 # unit_type_filter: specific type string, "!Worker" for army, or None for no type filter
 # idle_filter: True = only idle units, False = no idle filter
 _TYPE_SELECTORS: dict[str, tuple[str | None, bool]] = {
-    "all_marines": ("Marine", False),
-    "all_workers": ("Worker", False),
-    "all_marauders": ("Marauder", False),
-    "all_tanks": ("Tank", False),
-    "all_firebats": ("Firebat", False),
-    "all_scouts": ("Scout", False),
-    "all_disruptors": ("Disruptor", False),
-    "all_snipers": ("Sniper", False),
-    "idle_workers": ("Worker", True),
-    "idle_army": ("!Worker", True),
-    "all_army": ("!Worker", False),
+    "all_marines": ("marine", False),
+    "all_workers": ("worker", False),
+    "all_marauders": ("marauder", False),
+    "all_tanks": ("tank", False),
+    "all_firebats": ("firebat", False),
+    "all_scouts": ("scout", False),
+    "all_disruptors": ("disruptor", False),
+    "all_snipers": ("sniper", False),
+    "idle_workers": ("worker", True),
+    "idle_army": ("!worker", True),
+    "all_army": ("!worker", False),
 }
 
 
@@ -354,8 +354,8 @@ class ActionTranslator:
                 continue
 
             # Type filter
-            if type_filter == "!Worker":
-                if u.unit_type == "Worker":
+            if type_filter == "!worker":
+                if u.unit_type == "worker":
                     continue
             elif type_filter is not None:
                 if u.unit_type != type_filter:
