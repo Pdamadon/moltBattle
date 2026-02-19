@@ -35,6 +35,11 @@ try:
 except ImportError:
     from action_translator import ActionTranslator, TranslationResult
 
+try:
+    from agents.decision_logger import DecisionLogger
+except ImportError:
+    from decision_logger import DecisionLogger
+
 log = logging.getLogger("moltbots-agent")
 
 
@@ -596,16 +601,19 @@ class MoltBotsAgent:
         provider,
         decision_interval: int = 50,
         use_streaming: bool = True,
+        log_dir: str = "./decisions",
     ):
         self.server_url = server_url
         self.agent_name = agent_name
         self.provider = provider
         self.decision_interval = decision_interval
         self.use_streaming = use_streaming
+        self.log_dir = log_dir
         self.world = WorldModel()
         self.tracker = OrderTracker()
         self.renderer = ScreenRenderer()
         self.translator = ActionTranslator()
+        self.decision_logger = DecisionLogger(agent_name=agent_name)
         self.system_prompt = ""
         self.agent_id = ""
         self._ws = None
@@ -664,6 +672,8 @@ class MoltBotsAgent:
 
         self.world.my_team = msg["team"]
         self.world.match_id = msg["match_id"]
+        self.decision_logger.match_id = self.world.match_id
+        self.decision_logger.model_name = getattr(self.provider, 'model', '')
         self.world.map_width = msg["map_width"]
         self.world.map_height = msg["map_height"]
         self.world.my_unit_ids = [u["unit_id"] for u in msg["units"]]
@@ -933,6 +943,15 @@ class MoltBotsAgent:
 
                 t0 = time.monotonic()
 
+                # Begin decision logging (normal path)
+                urgency = self._assess_urgency()
+                decision_id = self.decision_logger.begin_decision(
+                    tick=self.world.tick,
+                    is_emergency=False,
+                    urgency=urgency,
+                    prompt_length=len(observation),
+                )
+
                 # Launch LLM call as a task
                 if self.use_streaming:
                     llm_task = asyncio.create_task(self._stream_into_queue(observation, t0))
@@ -958,6 +977,18 @@ class MoltBotsAgent:
 
                 if interrupt_waiter in done:
                     # INTERRUPT PATH: LLM cancelled, flush queue, emergency re-call
+
+                    # End the interrupted decision (cancelled mid-flight)
+                    elapsed_interrupted = time.monotonic() - t0
+                    self.decision_logger.end_decision(
+                        reasoning="",
+                        actions_issued=[],
+                        actions_failed=[],
+                        latency_total=elapsed_interrupted,
+                        latency_first_action=None,
+                        response_length=0,
+                    )
+
                     log.warning(
                         "INTERRUPT: %s -- cancelling LLM call, flushing queue",
                         self._interrupt_reason,
@@ -971,16 +1002,53 @@ class MoltBotsAgent:
                     log.info("Emergency LLM call (prompt ~%d chars)", len(emergency_screen))
 
                     t0_emergency = time.monotonic()
+
+                    # Begin emergency decision logging
+                    emergency_decision_id = self.decision_logger.begin_decision(
+                        tick=self.world.tick,
+                        is_emergency=True,
+                        urgency="combat",
+                        prompt_length=len(emergency_screen),
+                    )
+
                     if self.use_streaming:
-                        await self._stream_into_queue(emergency_screen, t0_emergency)
+                        emergency_result = await self._stream_into_queue(emergency_screen, t0_emergency)
                     else:
-                        await self._batch_into_queue(emergency_screen, t0_emergency)
+                        emergency_result = await self._batch_into_queue(emergency_screen, t0_emergency)
+
+                    # End emergency decision logging
+                    elapsed_emergency = time.monotonic() - t0_emergency
+                    self.decision_logger.end_decision(
+                        reasoning=emergency_result.get("reasoning", ""),
+                        actions_issued=emergency_result.get("actions_issued", []),
+                        actions_failed=emergency_result.get("actions_failed", []),
+                        latency_total=elapsed_emergency,
+                        latency_first_action=emergency_result.get("first_action_time"),
+                        response_length=emergency_result.get("response_length", 0),
+                    )
 
                     self.world.last_decision_tick = self.world.tick
                     self.world.enemy_spotted_this_cycle = False
                     self._interrupt_event.clear()
                 else:
                     # NORMAL PATH: LLM completed, update state
+                    elapsed = time.monotonic() - t0
+
+                    # Retrieve LLM result dict
+                    try:
+                        llm_result = llm_task.result()
+                    except (asyncio.CancelledError, Exception):
+                        llm_result = {}
+
+                    self.decision_logger.end_decision(
+                        reasoning=llm_result.get("reasoning", ""),
+                        actions_issued=llm_result.get("actions_issued", []),
+                        actions_failed=llm_result.get("actions_failed", []),
+                        latency_total=elapsed,
+                        latency_first_action=llm_result.get("first_action_time"),
+                        response_length=llm_result.get("response_length", 0),
+                    )
+
                     self.world.last_decision_tick = self.world.tick
                     self.world.enemy_spotted_this_cycle = False
 
@@ -1000,13 +1068,21 @@ class MoltBotsAgent:
                 log.exception("Error in call cycle")
                 await asyncio.sleep(1.0)  # back off on error
 
-    async def _stream_into_queue(self, observation: str, t0: float):
-        """Stream LLM response, validate actions, and queue them for drip-feed."""
+    async def _stream_into_queue(self, observation: str, t0: float) -> dict:
+        """Stream LLM response, validate actions, and queue them for drip-feed.
+
+        Returns a result dict with reasoning, actions_issued, actions_failed,
+        first_action_time, and response_length for decision logging.
+        """
         parser = StreamingActionParser()
         total_queued = 0
         first_action_time = None
+        all_issued: list[dict] = []
+        all_failed: list[dict] = []
+        total_chars = 0
 
         async for chunk in self.provider.stream(self.system_prompt, observation):
+            total_chars += len(chunk)
             new_actions = parser.feed(chunk)
             for raw_action in new_actions:
                 validated, reason = self.translator.validate_single(raw_action, self.world)
@@ -1014,6 +1090,7 @@ class MoltBotsAgent:
                     if first_action_time is None:
                         first_action_time = time.monotonic() - t0
                     self.command_queue.append_one(validated)
+                    all_issued.append(validated)
                     total_queued += 1
                     uid_info = validated.get("unit_id", {}).get("index", validated.get("building_id", "?"))
                     log.info(
@@ -1024,6 +1101,7 @@ class MoltBotsAgent:
                         uid_info,
                     )
                 else:
+                    all_failed.append({"action": raw_action, "reason": reason or "validation_failed"})
                     self.world.record_failed_command(
                         self.world.tick, raw_action, reason or "validation_failed"
                     )
@@ -1039,8 +1117,20 @@ class MoltBotsAgent:
         else:
             log.warning("Stream complete in %.1fs but no valid actions parsed", elapsed)
 
-    async def _batch_into_queue(self, observation: str, t0: float):
-        """Non-streaming: wait for full response, validate, and fill queue at once."""
+        return {
+            "reasoning": "",  # Streaming mode doesn't capture reasoning
+            "actions_issued": all_issued,
+            "actions_failed": all_failed,
+            "first_action_time": first_action_time,
+            "response_length": total_chars,
+        }
+
+    async def _batch_into_queue(self, observation: str, t0: float) -> dict:
+        """Non-streaming: wait for full response, validate, and fill queue at once.
+
+        Returns a result dict with reasoning, actions_issued, actions_failed,
+        first_action_time, and response_length for decision logging.
+        """
         response_text = await self.provider.generate(self.system_prompt, observation)
         elapsed = time.monotonic() - t0
         log.info("LLM responded in %.1fs (%d chars)", elapsed, len(response_text))
@@ -1065,6 +1155,14 @@ class MoltBotsAgent:
             )
         else:
             log.warning("No valid actions parsed from LLM response")
+
+        return {
+            "reasoning": result.reasoning or "",
+            "actions_issued": result.actions,
+            "actions_failed": [{"action": cmd, "reason": reason} for cmd, reason in result.failed],
+            "first_action_time": None,  # Batch mode has no incremental timing
+            "response_length": len(response_text),
+        }
 
 
 # ---------------------------------------------------------------------------
