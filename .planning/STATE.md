@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 29 - Viewer Cleanup & Win Condition (VERIFIED)
-Plan: 2/2 executed
-Status: Phase 29 verified (11/11 must-haves), ready for Phase 30
-Last activity: 2026-02-20 -- Phase 29 verified, all must-haves passed
+Phase: 30 - Lighting, Terrain & Post-Processing
+Plan: 1/2 executed
+Status: In progress -- Plan 30-01 complete, Plan 30-02 pending
+Last activity: 2026-02-20 -- Completed 30-01-PLAN.md (lighting & post-processing)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [===.....] 3/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====....] 4/8 phases
 
 ## Performance Metrics
 
@@ -57,6 +57,9 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [===.....] 3/8 phases
 - Scoreboard shows building counts per team with "Buildings" label, Draw handling for null winner
 - HealthBars uses per-entity child component pattern: useRef + useFrame for 60fps, zustand for ~10Hz re-renders
 - Team 1 upgrades prefixed with T2_ in merged upgrades array for replay
+- Bloom luminanceThreshold=1: only meshes with toneMapped=false + emissiveIntensity>1 glow
+- Grid overlay removed; terrain texture variation replaces it (30-02)
+- EffectComposer order: Bloom -> SSAO -> ToneMapping (ToneMapping always last)
 
 ### Pending Todos
 
@@ -70,10 +73,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Phase 29 verified
+Stopped at: Completed 30-01-PLAN.md
 Resume file: None
-Next up: Phase 30 (lighting, terrain & post-processing)
+Next up: Plan 30-02 (terrain shader & ground plane)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Phase 29 verified (viewer cleanup & win condition)*
+*Last updated: 2026-02-20 -- Completed 30-01 (lighting & post-processing pipeline)*
