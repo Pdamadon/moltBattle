@@ -1,3 +1,4 @@
+use crate::cli::export::export_replay_to_json_file;
 use crate::components::unit::{Alive, MovementTarget, Unit, Health};
 use crate::components::building::{Building, BuildingType, ConstructionState, ProductionQueue};
 use crate::components::economy::HarvestState;
@@ -164,10 +165,33 @@ impl MatchOrchestrator {
         // Finish recording and save replay file
         if let Some(recorder) = self.recorder.take() {
             match recorder.finish(self.sim.world_mut()) {
-                Ok(Some(path)) => {
+                Ok((Some(path), replay_file)) => {
                     tracing::info!("Replay saved to {:?}", path);
+
+                    // Auto-export JSON replay alongside binary
+                    let exports_dir = path.parent()
+                        .unwrap_or_else(|| std::path::Path::new("."))
+                        .join("exports");
+
+                    if let Err(e) = std::fs::create_dir_all(&exports_dir) {
+                        tracing::error!("Failed to create exports directory: {}", e);
+                    } else {
+                        let json_filename = path.file_stem()
+                            .unwrap_or_default()
+                            .to_string_lossy();
+                        let json_path = exports_dir.join(format!("{}.json", json_filename));
+
+                        match export_replay_to_json_file(&replay_file, &json_path) {
+                            Ok(()) => {
+                                tracing::info!("JSON replay exported to {:?}", json_path);
+                            }
+                            Err(e) => {
+                                tracing::error!("Failed to export JSON replay: {}", e);
+                            }
+                        }
+                    }
                 }
-                Ok(None) => {
+                Ok((None, _replay_file)) => {
                     tracing::debug!("Replay recording completed (not saved to disk)");
                 }
                 Err(e) => {
