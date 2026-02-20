@@ -64,7 +64,8 @@ impl ReplayRecorder {
     }
 
     /// Finish recording and save replay file
-    pub fn finish(mut self, world: &mut World) -> Result<Option<PathBuf>, ReplayError> {
+    /// Returns the saved path (if any) and the in-memory ReplayFile for downstream use (e.g. auto-export).
+    pub fn finish(mut self, world: &mut World) -> Result<(Option<PathBuf>, ReplayFile), ReplayError> {
         // Create final snapshot at match end
         let current_tick = self.frames.last().map(|f| f.tick).unwrap_or(0);
         let final_snapshot = create_snapshot(world, current_tick);
@@ -74,12 +75,14 @@ impl ReplayRecorder {
         let replay_file = self.build_replay_file(world)?;
 
         // Save to disk if output_path is provided
-        if let Some(ref path) = self.output_path {
+        let saved_path = if let Some(ref path) = self.output_path {
             replay_file.save(path)?;
-            Ok(Some(path.clone()))
+            Some(path.clone())
         } else {
-            Ok(None)
-        }
+            None
+        };
+
+        Ok((saved_path, replay_file))
     }
 
     /// Finish recording and return ReplayFile without saving to disk (for testing)
@@ -245,7 +248,7 @@ mod tests {
         }
 
         // Finish and save
-        let saved_path = recorder
+        let (saved_path, _replay_file) = recorder
             .finish(sim.world_mut())
             .expect("Failed to save replay");
 
@@ -278,7 +281,7 @@ mod tests {
         }
 
         // Finish without saving
-        let saved_path = recorder
+        let (saved_path, _replay_file) = recorder
             .finish(sim.world_mut())
             .expect("Failed to finish recording");
 
