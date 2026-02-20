@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 27 - Server VP/CP Removal (COMPLETE)
-Plan: 3/3 complete, verified ✓
-Status: Phase complete, verified
-Last activity: 2026-02-20 -- Phase 27 verified (13/13 must-haves)
+Phase: 28 - Replay Export Pipeline (PLANNED)
+Plan: 0/3 executed
+Status: Plans created and verified, ready for execution
+Last activity: 2026-02-20 -- Phase 28 planned (3 plans, 2 waves, verified)
 
 Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=.......] 1/8 phases
 
@@ -60,10 +60,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Phase 27 verified
+Stopped at: Phase 28 planned
 Resume file: None
-Next up: `/gsd:discuss-phase 28` -- Replay Export Pipeline
+Next up: `/gsd:execute-phase 28` -- Replay Export Pipeline
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Phase 27 complete and verified*
+*Last updated: 2026-02-20 -- Phase 28 planned and verified*
