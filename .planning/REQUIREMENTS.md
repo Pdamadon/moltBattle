@@ -113,10 +113,10 @@
 | RPLY-02 | Phase 28 | Complete |
 | RPLY-03 | Phase 28 | Complete |
 | RPLY-04 | Phase 28 | Complete |
-| VCLN-01 | Phase 29 | Pending |
-| VCLN-02 | Phase 29 | Pending |
-| VCLN-03 | Phase 29 | Pending |
-| VCLN-04 | Phase 29 | Pending |
+| VCLN-01 | Phase 29 | Complete |
+| VCLN-02 | Phase 29 | Complete |
+| VCLN-03 | Phase 29 | Complete |
+| VCLN-04 | Phase 29 | Complete |
 | VLIT-01 | Phase 30 | Pending |
 | VLIT-02 | Phase 30 | Pending |
 | VLIT-03 | Phase 30 | Pending |

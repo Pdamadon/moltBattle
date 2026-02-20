@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 29 - Viewer Cleanup & Win Condition (COMPLETE)
+Phase: 29 - Viewer Cleanup & Win Condition (VERIFIED)
 Plan: 2/2 executed
-Status: Phase 29 complete, ready for Phase 30
-Last activity: 2026-02-20 -- Completed 29-02-PLAN.md (scoreboard building counts + HealthBars perf fix)
+Status: Phase 29 verified (11/11 must-haves), ready for Phase 30
+Last activity: 2026-02-20 -- Phase 29 verified, all must-haves passed
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====....] 4/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [===.....] 3/8 phases
 
 ## Performance Metrics
 
@@ -70,10 +70,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 29-02-PLAN.md (Phase 29 complete)
+Stopped at: Phase 29 verified
 Resume file: None
-Next up: Phase 30 (viewer materials library)
+Next up: Phase 30 (lighting, terrain & post-processing)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 29-02 (scoreboard building counts + HealthBars perf fix)*
+*Last updated: 2026-02-20 -- Phase 29 verified (viewer cleanup & win condition)*
