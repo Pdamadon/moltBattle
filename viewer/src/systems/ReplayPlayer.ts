@@ -257,13 +257,20 @@ class ReplayPlayer {
       construction_progress: b.construction_progress,
     }));
 
+    // Derive building_counts from buildings array (count non-constructing buildings per team)
+    const buildingsArray = snapshot.buildings || [];
+    const buildingCounts: [number, number] = [0, 0];
+    for (const b of buildingsArray) {
+      if (!b.is_constructing && (b.team === 0 || b.team === 1)) {
+        buildingCounts[b.team]++;
+      }
+    }
+
     const observeMsg: ObserveMessage = {
       type: 'observe',
       tick: snapshot.tick,
       units: snapshot.units,
-      control_points: [],  // VP/CP removed -- empty for ObserveMessage compat
       resource_nodes: snapshot.resource_nodes || [],
-      vp: [0, 0],  // VP removed -- zero for ObserveMessage compat
       energy: 0,
       events: [],
       minerals: res0.minerals,
@@ -271,6 +278,7 @@ class ReplayPlayer {
       supply_used: res0.supply_used,
       supply_cap: res0.supply_cap,
       buildings,
+      building_counts: buildingCounts,
       upgrades: upgradeNames,
       production_queues: [],
     };

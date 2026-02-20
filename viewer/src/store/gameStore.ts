@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import {
   ObserveMessage,
   UnitSnapshot,
-  ControlPointSnapshot,
   ResourceNodeSnapshot,
   BuildingSnapshot,
   ProductionQueueSnapshot,
@@ -23,9 +22,8 @@ interface GameState {
   // Current tick data (latest received)
   tick: number;
   units: Record<string, UnitSnapshot>; // keyed by "team_index" (e.g., "0_2")
-  controlPoints: Record<number, ControlPointSnapshot>; // keyed by id
   resourceNodes: Record<number, ResourceNodeSnapshot>; // keyed by id
-  vp: [number, number];
+  buildingCounts: [number, number];
   energy: number;
 
   // v2.0 RTS data
@@ -41,7 +39,6 @@ interface GameState {
   matchEnded: boolean;
   winner: number | null;
   winReason: string | null;
-  finalVp: [number, number] | null;
 
   // Actions
   setConnected: (connected: boolean) => void;
@@ -59,9 +56,8 @@ const initialState = {
   terrainElevation: [],
   tick: 0,
   units: {},
-  controlPoints: {},
   resourceNodes: {},
-  vp: [0, 0] as [number, number],
+  buildingCounts: [0, 0] as [number, number],
   energy: 0,
   minerals: 0,
   gas: 0,
@@ -73,7 +69,6 @@ const initialState = {
   matchEnded: false,
   winner: null,
   winReason: null,
-  finalVp: null,
 };
 
 export const useGameStore = create<GameState>((set) => ({
@@ -92,7 +87,6 @@ export const useGameStore = create<GameState>((set) => ({
       matchEnded: false,
       winner: null,
       winReason: null,
-      finalVp: null,
     });
   },
 
@@ -102,12 +96,6 @@ export const useGameStore = create<GameState>((set) => ({
     for (const unit of obs.units) {
       const key = `${unit.unit_id.team}_${unit.unit_id.index}`;
       units[key] = unit;
-    }
-
-    // Index control points by id
-    const controlPoints: Record<number, ControlPointSnapshot> = {};
-    for (const cp of obs.control_points) {
-      controlPoints[cp.id] = cp;
     }
 
     // Index resource nodes by id
@@ -132,9 +120,8 @@ export const useGameStore = create<GameState>((set) => ({
     set({
       tick: obs.tick,
       units,
-      controlPoints,
       resourceNodes,
-      vp: obs.vp,
+      buildingCounts: obs.building_counts || [0, 0],
       energy: obs.energy,
       minerals: obs.minerals,
       gas: obs.gas,
@@ -151,7 +138,6 @@ export const useGameStore = create<GameState>((set) => ({
       matchEnded: true,
       winner: msg.winner,
       winReason: msg.reason,
-      finalVp: msg.final_vp,
     });
   },
 
