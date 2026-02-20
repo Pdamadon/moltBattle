@@ -16,10 +16,10 @@
 
 ### Replay Export
 
-- [ ] **RPLY-01**: Server auto-exports JSON replay alongside binary .mbreplay after each match
-- [ ] **RPLY-02**: export.rs unit type mapping fixed (v2.0+ unit types, not v1.0 names)
-- [ ] **RPLY-03**: JSON export includes events, per-team resources, and upgrades (currently stripped)
-- [ ] **RPLY-04**: Viewer can load auto-exported JSON replays directly
+- [x] **RPLY-01**: Server auto-exports JSON replay alongside binary .mbreplay after each match
+- [x] **RPLY-02**: export.rs unit type mapping fixed (v2.0+ unit types, not v1.0 names)
+- [x] **RPLY-03**: JSON export includes events, per-team resources, and upgrades (currently stripped)
+- [x] **RPLY-04**: Viewer can load auto-exported JSON replays directly
 
 ### Viewer Cleanup
 
@@ -109,10 +109,10 @@
 | SRVR-04 | Phase 27 | Complete |
 | SRVR-05 | Phase 27 | Complete |
 | SRVR-06 | Phase 27 | Complete |
-| RPLY-01 | Phase 28 | Pending |
-| RPLY-02 | Phase 28 | Pending |
-| RPLY-03 | Phase 28 | Pending |
-| RPLY-04 | Phase 28 | Pending |
+| RPLY-01 | Phase 28 | Complete |
+| RPLY-02 | Phase 28 | Complete |
+| RPLY-03 | Phase 28 | Complete |
+| RPLY-04 | Phase 28 | Complete |
 | VCLN-01 | Phase 29 | Pending |
 | VCLN-02 | Phase 29 | Pending |
 | VCLN-03 | Phase 29 | Pending |

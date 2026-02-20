@@ -14,7 +14,7 @@ Plan: 3/3 executed
 Status: Phase 28 complete
 Last activity: 2026-02-20 -- Completed 28-03-PLAN.md (viewer replay ingestion)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [===.....] 3/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==......] 2/8 phases
 
 ## Performance Metrics
 

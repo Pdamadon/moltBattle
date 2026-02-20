@@ -69,11 +69,11 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
   - [x] 27-01-PLAN.md -- Core VP/CP system removal (game_state, tick, setup, events)
   - [x] 27-02-PLAN.md -- Protocol, observation, orchestrator, replay/CLI cleanup
   - [x] 27-03-PLAN.md -- Python legacy method cleanup (validate_action, parse_llm_response)
-- [ ] **Phase 28: Replay Export Pipeline** - Every match auto-exports viewer-ready JSON with correct unit types
-  Plans: 3 plans
-  - [ ] 28-01-PLAN.md -- Enrich snapshot format + fix export unit type mapping
-  - [ ] 28-02-PLAN.md -- Auto-export hook in orchestrator
-  - [ ] 28-03-PLAN.md -- Viewer JSON replay loading + URL parameter support
+- [x] **Phase 28: Replay Export Pipeline** - Every match auto-exports viewer-ready JSON with correct unit types ✓
+  Plans: 3/3 complete
+  - [x] 28-01-PLAN.md -- Enrich snapshot format + fix export unit type mapping
+  - [x] 28-02-PLAN.md -- Auto-export hook in orchestrator
+  - [x] 28-03-PLAN.md -- Viewer JSON replay loading + URL parameter support
 - [ ] **Phase 29: Viewer Cleanup & Win Condition** - Dead VP code removed; scoreboard shows building counts
 - [ ] **Phase 30: Lighting, Terrain & Post-Processing** - Three-point lighting, shadows, Bloom, terrain readability
 - [ ] **Phase 31: Distinct Entity Meshes** - 8 unit types and 8 building types with recognizable silhouettes
@@ -86,4 +86,4 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
 </details>
 
 ---
-*Last updated: 2026-02-20 -- Phase 28 planned (3 plans in 2 waves)*
+*Last updated: 2026-02-20 -- Phase 28 complete (replay export pipeline)*
