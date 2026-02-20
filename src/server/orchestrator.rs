@@ -327,16 +327,14 @@ impl MatchOrchestrator {
             match_state.surrender(surrendering_team);
         }
 
-        // Emit MatchEnded event with reason=4 (surrender)
+        // Emit MatchEnded event
         {
             let match_state = world.get_resource::<MatchState>().unwrap();
             let winner = match_state.winner;
-            let final_vp = match_state.vp;
             let mut events = world.get_resource_mut::<EventLog>().unwrap();
             events.emit(crate::types::event::GameEvent::MatchEnded {
                 winner,
-                final_vp,
-                reason: 4, // 4 = surrender
+                reason: "surrender".to_string(),
             });
         }
 
@@ -415,26 +413,50 @@ impl MatchOrchestrator {
     async fn send_match_end(&mut self) {
         let match_state = self.sim.get_match_state();
 
-        let winner = match_state.winner.unwrap_or(0);
+        let winner = match_state.winner;
         let reason = match match_state.win_reason {
-            Some(WinReason::VpThreshold) => "vp_threshold",
-            Some(WinReason::TimeLimit) => "time_limit",
             Some(WinReason::Forfeit) => "forfeit",
             Some(WinReason::Elimination) => "elimination",
             Some(WinReason::Surrender) => "surrender",
+            Some(WinReason::Draw) => "draw",
             None => "unknown",
+        };
+
+        // Count completed buildings per team
+        let building_counts = {
+            let world = self.sim.world_mut();
+            let mut counts = [0u32; 2];
+            let mut query = world.query::<(&Building, Option<&ConstructionState>)>();
+            for (building, construction) in query.iter(world) {
+                if construction.is_none() {
+                    counts[building.team.0 as usize] += 1;
+                }
+            }
+            counts
+        };
+
+        // Count alive units per team
+        let unit_counts = {
+            let world = self.sim.world_mut();
+            let mut counts = [0u32; 2];
+            let mut query = world.query::<(&Unit, &Alive)>();
+            for (unit, _) in query.iter(world) {
+                counts[unit.team.0 as usize] += 1;
+            }
+            counts
         };
 
         let msg = ServerMessage::MatchEnd {
             winner,
             reason: reason.to_string(),
-            final_vp: match_state.vp,
+            building_counts,
+            unit_counts,
         };
 
         let _ = self.agents[0].1.send(msg.clone()).await;
         let _ = self.agents[1].1.send(msg).await;
 
-        tracing::info!("MatchEnd sent: winner={}, reason={}", winner, reason);
+        tracing::info!("MatchEnd sent: winner={:?}, reason={}", winner, reason);
 
         // Persist match result to database if pool is available
         if let Some(ref pool) = self.db_pool {
@@ -443,7 +465,7 @@ impl MatchOrchestrator {
                 match_id: self.match_id.clone(),
                 agent_a_id: self.agents[0].0.clone(),
                 agent_b_id: self.agents[1].0.clone(),
-                winner_team: winner,
+                winner_team: winner.unwrap_or(255),
                 win_reason: reason.to_string(),
                 replay_path: None,
             };

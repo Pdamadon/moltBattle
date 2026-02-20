@@ -49,9 +49,8 @@ pub enum ServerMessage {
     Observe {
         tick: u64,
         units: Vec<UnitSnapshot>,
-        control_points: Vec<ControlPointSnapshot>,
         resource_nodes: Vec<ResourceNodeSnapshot>,
-        vp: [u32; 2],
+        building_counts: [u32; 2],
         energy: u32,
         events: Vec<EventSnapshot>,
         minerals: i32,
@@ -74,9 +73,10 @@ pub enum ServerMessage {
     },
     /// Match result
     MatchEnd {
-        winner: u8,
+        winner: Option<u8>,
         reason: String,
-        final_vp: [u32; 2],
+        building_counts: [u32; 2],
+        unit_counts: [u32; 2],
     },
     /// Challenge sent confirmation (to challenger)
     ChallengeSent { challenge_id: String, target_name: String },
@@ -238,16 +238,6 @@ pub struct UnitSnapshot {
     pub activity: String,
     #[serde(default)]
     pub activity_target: Option<serde_json::Value>,
-}
-
-/// Control point state
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ControlPointSnapshot {
-    pub id: u8,
-    pub x: u16,
-    pub y: u16,
-    pub owner: Option<u8>,
-    pub capture_progress: [i32; 2],
 }
 
 /// Resource node state

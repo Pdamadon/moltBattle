@@ -95,8 +95,7 @@ mod tests {
         }); // LOD0
         log.emit(GameEvent::MatchEnded {
             winner: Some(0),
-            final_vp: [500, 300],
-            reason: 0,
+            reason: "elimination".to_string(),
         }); // LOD2
 
         // LOD0 returns all events
@@ -162,8 +161,7 @@ mod tests {
         log.set_tick(40);
         log.emit(GameEvent::MatchEnded {
             winner: Some(0),
-            final_vp: [500, 300],
-            reason: 0,
+            reason: "elimination".to_string(),
         });
 
         // Drain events from tick 20 onward
