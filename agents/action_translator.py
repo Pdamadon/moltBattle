@@ -53,6 +53,16 @@ BUILDING_ACTIONS = {"produce", "cancel_build", "cancel_production", "set_rally_p
 VALID_UNIT_TYPES = {"Worker", "Marine", "Marauder", "Tank", "Firebat", "Scout", "Disruptor", "Sniper"}
 VALID_BUILDING_TYPES = {"TownHall", "Barracks", "Armory", "TechLab", "Refinery", "Turret", "SupplyDepot", "Watchtower"}
 
+# Normalization maps: LLM outputs lowercase (from screen), server expects PascalCase
+_UNIT_TYPE_NORMALIZE: dict[str, str] = {t.lower(): t for t in VALID_UNIT_TYPES}
+_BUILDING_TYPE_NORMALIZE: dict[str, str] = {t.lower(): t for t in VALID_BUILDING_TYPES}
+# Also handle snake_case variants the LLM might generate
+_BUILDING_TYPE_NORMALIZE.update({
+    "town_hall": "TownHall",
+    "tech_lab": "TechLab",
+    "supply_depot": "SupplyDepot",
+})
+
 # Building footprints (width, height) from balance.ron
 BUILDING_FOOTPRINTS: dict[str, tuple[int, int]] = {
     "TownHall": (3, 3),
@@ -180,6 +190,8 @@ class ActionTranslator:
         (ACTN-08).
         """
         reasoning, raw_actions = self._extract_actions(llm_output)
+        # Normalize LLM lowercase to server PascalCase
+        raw_actions = [self._normalize_command(a) for a in raw_actions]
         # Expand group commands and type selectors into individual commands
         expanded, expand_failed = self._expand_commands(raw_actions, world)
         # Validate each expanded command against world state
@@ -214,6 +226,9 @@ class ActionTranslator:
         if not isinstance(action, dict) or not action_type:
             return (None, "invalid_action_format")
 
+        # Normalize LLM lowercase to server PascalCase
+        action = self._normalize_command(action)
+
         # Build alive unit index set for validation
         alive_indices = {
             u.unit_id["index"]
@@ -247,10 +262,38 @@ class ActionTranslator:
         # Validate building actions
         elif action_type in BUILDING_ACTIONS:
             bid = action.get("building_id")
-            if bid is None or bid not in my_building_ids:
+            if not isinstance(bid, int):
+                return (None, "invalid_building_id")
+            if bid not in my_building_ids:
                 return (None, "building_not_found")
 
         return (action, None)
+
+    # -------------------------------------------------------------------
+    # Normalize stage (lowercase -> PascalCase for server)
+    # -------------------------------------------------------------------
+
+    @staticmethod
+    def _normalize_command(cmd: dict) -> dict:
+        """Normalize LLM lowercase types to server PascalCase.
+
+        The screen shows lowercase unit/building types (observation convention),
+        so LLMs naturally output lowercase in commands. The server expects
+        PascalCase for command fields (unit_type, building_type, upgrade).
+        """
+        ut = cmd.get("unit_type")
+        if isinstance(ut, str):
+            normalized = _UNIT_TYPE_NORMALIZE.get(ut.lower())
+            if normalized:
+                cmd["unit_type"] = normalized
+
+        bt = cmd.get("building_type")
+        if isinstance(bt, str):
+            normalized = _BUILDING_TYPE_NORMALIZE.get(bt.lower())
+            if normalized:
+                cmd["building_type"] = normalized
+
+        return cmd
 
     # -------------------------------------------------------------------
     # Expand stage (ACTN-02, ACTN-03)
@@ -459,7 +502,7 @@ class ActionTranslator:
             # --- Building actions ---
             elif action_type in BUILDING_ACTIONS:
                 bid = cmd.get("building_id")
-                if bid is None or bid not in my_building_ids:
+                if not isinstance(bid, int) or bid not in my_building_ids:
                     failed.append((cmd, "building_not_found"))
                     continue
 
