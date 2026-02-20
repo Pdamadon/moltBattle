@@ -23,11 +23,11 @@
   gap: 4px;
 }
 
-.scoreboard .team-a .vp {
+.scoreboard .team-a .building-count {
   color: #3b82f6;
 }
 
-.scoreboard .team-b .vp {
+.scoreboard .team-b .building-count {
   color: #ef4444;
 }
 
@@ -39,10 +39,17 @@
   color: rgba(255, 255, 255, 0.6);
 }
 
-.scoreboard .vp {
+.scoreboard .building-count {
   font-size: 36px;
   font-weight: 700;
   line-height: 1;
+}
+
+.scoreboard .count-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.4);
 }
 
 .scoreboard .center {

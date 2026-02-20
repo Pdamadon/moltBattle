@@ -11,18 +11,20 @@ export default function Scoreboard() {
     <div className="scoreboard">
       <div className="team team-a">
         <span className="team-label">Team A</span>
-        <span className="vp">{buildingCounts[0]}</span>
+        <span className="building-count">{buildingCounts[0]}</span>
+        <span className="count-label">Buildings</span>
       </div>
       <div className="center">
         <span className="tick">Tick {tick}</span>
-        {matchEnded && winner !== null && (
+        {matchEnded && (
           <span className="winner">
-            Winner: Team {winner === 0 ? 'A' : 'B'}
+            {winner !== null ? `Winner: Team ${winner === 0 ? 'A' : 'B'}` : 'Draw'}
           </span>
         )}
       </div>
       <div className="team team-b">
-        <span className="vp">{buildingCounts[1]}</span>
+        <span className="building-count">{buildingCounts[1]}</span>
+        <span className="count-label">Buildings</span>
         <span className="team-label">Team B</span>
       </div>
     </div>
