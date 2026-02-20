@@ -83,6 +83,10 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
   - [x] 30-01-PLAN.md -- Lighting, post-processing pipeline (Bloom, SSAO, ToneMapping), resource glow
   - [x] 30-02-PLAN.md -- CSM terrain with noise variation, edge fade, resource ground tints
 - [ ] **Phase 31: Distinct Entity Meshes** - 8 unit types and 8 building types with recognizable silhouettes
+  **Plans:** 2 plans
+  Plans:
+  - [ ] 31-01-PLAN.md -- Unit geometry factory (8 composed silhouettes) + Units.tsx/HealthBars integration
+  - [ ] 31-02-PLAN.md -- Building mesh components (8 composed shapes) + Buildings.tsx integration + construction Bloom
 - [ ] **Phase 32: Combat Visual Feedback** - Death effects, destruction animations, attack trails, screen shake
 - [ ] **Phase 33: HUD Overlays & Spectator Polish** - Army sidebar, kill feed, minimap, replay controls
 - [ ] **Phase 34: Game Balance, Map & Agent Prompt** - Slower simulation, randomized resources, complete game reference card
