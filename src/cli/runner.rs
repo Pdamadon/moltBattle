@@ -140,18 +140,22 @@ pub async fn run_local_match(
 
 /// Print match summary to stdout
 fn print_match_summary(result: &MatchResult) {
-    let winning_agent = if result.winner == 0 {
-        "agent_alpha"
-    } else {
-        "agent_beta"
+    let winner_str = match result.winner {
+        Some(0) => "Team 0 (agent_alpha)".to_string(),
+        Some(1) => "Team 1 (agent_beta)".to_string(),
+        _ => "Draw".to_string(),
     };
 
     println!();
     println!("=== MoltBots Match Complete ===");
-    println!("Winner: Team {} ({})", result.winner, winning_agent);
+    println!("Winner: {}", winner_str);
     println!(
-        "Final VP: Team 0: {} | Team 1: {}",
-        result.final_vp[0], result.final_vp[1]
+        "Buildings: Team 0: {} | Team 1: {}",
+        result.building_counts[0], result.building_counts[1]
+    );
+    println!(
+        "Units: Team 0: {} | Team 1: {}",
+        result.unit_counts[0], result.unit_counts[1]
     );
     println!("Duration: {} ticks ({:.1}s)", result.duration_ticks, result.duration_ticks as f64 / 10.0);
     println!("===============================");

@@ -12,7 +12,6 @@ struct ExportMetadata {
     map_height: u16,
     duration_ticks: u64,
     winner: Option<u8>,
-    final_vp: [u32; 2],
     team_names: [String; 2],
     timestamp: u64,
 }
@@ -30,9 +29,7 @@ struct ExportFrame {
 struct ExportSnapshot {
     tick: u64,
     units: Vec<ExportUnit>,
-    control_points: Vec<ExportControlPoint>,
     resource_nodes: Vec<ExportResourceNode>,
-    vp: [u32; 2],
 }
 
 /// Unit ID matching TypeScript UnitId interface
@@ -52,16 +49,6 @@ struct ExportUnit {
     hp: i32,
     max_hp: i32,
     alive: bool,
-}
-
-/// Control point matching TypeScript ControlPointSnapshot interface
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct ExportControlPoint {
-    id: u8,
-    x: usize,
-    y: usize,
-    owner: Option<u8>,
-    capture_progress: [i32; 2],
 }
 
 /// Resource node matching TypeScript ResourceNodeSnapshot interface
@@ -95,7 +82,6 @@ pub fn export_replay_to_json(path: &Path) -> Result<(), Box<dyn Error>> {
         map_height: replay.metadata.map_height,
         duration_ticks: replay.metadata.duration_ticks,
         winner: replay.metadata.winner,
-        final_vp: replay.metadata.final_vp,
         team_names: replay.metadata.team_names.clone(),
         timestamp: replay.metadata.timestamp,
     };
@@ -155,25 +141,6 @@ pub fn export_replay_to_json(path: &Path) -> Result<(), Box<dyn Error>> {
                 })
                 .collect();
 
-            // Convert control points to match TypeScript ControlPointSnapshot
-            let control_points = world_data
-                .control_points
-                .iter()
-                .map(|cp| ExportControlPoint {
-                    id: cp.id,
-                    x: cp.position.0,
-                    y: cp.position.1,
-                    owner: cp.owner,
-                    // Snapshot stores single progress value; export as [team0_progress, team1_progress]
-                    // Positive = team 0 progress, negative = team 1 progress
-                    capture_progress: if cp.capture_progress >= 0 {
-                        [cp.capture_progress, 0]
-                    } else {
-                        [0, -cp.capture_progress]
-                    },
-                })
-                .collect();
-
             // Convert resource nodes to match TypeScript ResourceNodeSnapshot
             let resource_nodes = world_data
                 .resource_nodes
@@ -191,9 +158,7 @@ pub fn export_replay_to_json(path: &Path) -> Result<(), Box<dyn Error>> {
             ExportSnapshot {
                 tick: world_data.tick,
                 units,
-                control_points,
                 resource_nodes,
-                vp: world_data.match_state.vp,
             }
         })
         .collect();

@@ -70,16 +70,12 @@ fn test_full_match_completes() {
 
     assert!(match_state.is_ended(), "Match should end");
 
-    // Match should end either by VP threshold or time limit
-    assert!(
-        match_state.winner.is_some(),
-        "Match should have a winner"
+    // Match should end either by elimination or time limit (draw)
+    // winner can be Some(team) or None (draw)
+    println!(
+        "Match ended: winner={:?}, reason={:?}",
+        match_state.winner, match_state.win_reason
     );
-
-    // VP should be tracked (may be 0 if no control points captured)
-    // This is acceptable - a match can end by time limit with 0 VP
-    let total_vp = match_state.vp[0] + match_state.vp[1];
-    println!("Final VP: Team 0 = {}, Team 1 = {}", match_state.vp[0], match_state.vp[1]);
 
     // Verify events were emitted
     let events = sim.get_events().all_events();

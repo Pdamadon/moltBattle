@@ -1,12 +1,13 @@
-use crate::server::protocol::{ClientMessage, ControlPointSnapshot, ServerMessage, UnitAction, UnitSnapshot};
+use crate::server::protocol::{ClientMessage, ServerMessage, UnitAction, UnitSnapshot};
 use crate::types::ids::UnitId;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 #[derive(Debug, Clone)]
 pub struct MatchResult {
-    pub winner: u8,
-    pub final_vp: [u32; 2],
+    pub winner: Option<u8>,
+    pub building_counts: [u32; 2],
+    pub unit_counts: [u32; 2],
     pub duration_ticks: u64,
 }
 
@@ -117,24 +118,20 @@ pub async fn run_dummy_agent(
                     ServerMessage::Observe {
                         tick,
                         units,
-                        control_points,
-                        vp,
                         ..
                     } => {
                         // Generate actions for each of our units
                         let actions = generate_random_actions(
                             &my_unit_ids,
                             &units,
-                            &control_points,
                             my_team,
                             &mut rng_seed,
                         );
 
                         if tick < 3 {
                             tracing::info!(
-                                "Agent {} tick {} CPs: {:?}, actions: {:?}",
+                                "Agent {} tick {}, actions: {:?}",
                                 agent_name, tick,
-                                control_points.iter().map(|cp| (cp.id, cp.x, cp.y, cp.owner)).collect::<Vec<_>>(),
                                 actions
                             );
                         }
@@ -145,30 +142,32 @@ pub async fn run_dummy_agent(
                         sender.send(Message::Text(action_json.into())).await?;
 
                         tracing::trace!(
-                            "Agent {} sent actions for tick {} (VP: {:?})",
+                            "Agent {} sent actions for tick {}",
                             agent_name,
                             tick,
-                            vp
                         );
                     }
 
                     ServerMessage::MatchEnd {
                         winner,
-                        final_vp,
                         reason,
+                        building_counts,
+                        unit_counts,
                     } => {
                         tracing::info!(
-                            "Agent {} match ended: winner={}, reason={}, final_vp={:?}",
+                            "Agent {} match ended: winner={:?}, reason={}, buildings={:?}, units={:?}",
                             agent_name,
                             winner,
                             reason,
-                            final_vp
+                            building_counts,
+                            unit_counts,
                         );
 
                         // Assume match duration is the current tick (we don't track it precisely)
                         return Ok(MatchResult {
                             winner,
-                            final_vp,
+                            building_counts,
+                            unit_counts,
                             duration_ticks: 0, // Will be set by caller if needed
                         });
                     }
@@ -210,7 +209,6 @@ pub async fn run_dummy_agent(
 fn generate_random_actions(
     my_unit_ids: &[UnitId],
     visible_units: &[UnitSnapshot],
-    control_points: &[ControlPointSnapshot],
     my_team: u8,
     rng_seed: &mut u64,
 ) -> Vec<UnitAction> {
@@ -228,15 +226,9 @@ fn generate_random_actions(
         .filter(|u| !my_unit_ids.contains(&u.unit_id) && u.alive)
         .collect();
 
-    // Find unowned or enemy-owned control points worth contesting
-    let target_cps: Vec<&ControlPointSnapshot> = control_points
-        .iter()
-        .filter(|cp| cp.owner != Some(my_team))
-        .collect();
-
-    for (i, unit) in my_alive_units.iter().enumerate() {
+    for unit in my_alive_units.iter() {
         let action = generate_action_for_unit(
-            unit, &enemy_units, &target_cps, my_team, i, rng_seed,
+            unit, &enemy_units, my_team, rng_seed,
         );
         actions.push(action);
     }
@@ -252,14 +244,12 @@ fn next_random(seed: &mut u64) -> u64 {
 
 /// Generate an action for a single unit with tactical priorities:
 /// 1. Attack nearby enemies
-/// 2. Move toward nearest unowned control point
-/// 3. Hold position (already on a CP)
+/// 2. Random patrol
+/// 3. Hold position
 fn generate_action_for_unit(
     unit: &UnitSnapshot,
     enemies: &[&UnitSnapshot],
-    target_cps: &[&ControlPointSnapshot],
     _my_team: u8,
-    unit_index: usize,
     rng_seed: &mut u64,
 ) -> UnitAction {
     // Priority 1: Attack nearby enemies (within ~6 cells manhattan distance)
@@ -280,26 +270,7 @@ fn generate_action_for_unit(
         };
     }
 
-    // Priority 2: Move toward a control point
-    // Distribute units: first 2 units go to CP by unit_index, rest go to nearest
-    if !target_cps.is_empty() {
-        let cp = if unit_index < target_cps.len() {
-            target_cps[unit_index]
-        } else {
-            // Go to nearest unowned CP
-            target_cps.iter().min_by_key(|cp| {
-                (cp.x as i32 - unit.x as i32).abs() + (cp.y as i32 - unit.y as i32).abs()
-            }).unwrap()
-        };
-
-        return UnitAction::Move {
-            unit_id: unit.unit_id,
-            target_x: cp.x,
-            target_y: cp.y,
-        };
-    }
-
-    // Priority 3: All CPs owned — random patrol or hold
+    // Priority 2: Random patrol or hold
     let roll = (next_random(rng_seed) % 100) as u32;
     if roll < 30 {
         let target_x = (next_random(rng_seed) % 64) as u16;

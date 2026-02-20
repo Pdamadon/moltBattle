@@ -2,7 +2,7 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 use crate::types::ids::UnitId;
 use crate::components::unit::{Unit, Health, Alive, Dead, AttackState, MovementTarget};
-use crate::components::objective::{ControlPoint, ResourceNode};
+use crate::components::objective::ResourceNode;
 use crate::math::position::FixedPos;
 use crate::resources::game_state::{MatchState, MatchPhase, WinReason};
 use crate::simulation::tick::TickCounter;
@@ -20,10 +20,8 @@ pub struct StateSnapshot {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MatchStateData {
     pub phase: u8, // 0=Setup, 1=Running, 2=Ended
-    pub vp: [u32; 2],
     pub winner: Option<u8>,
-    pub win_reason: Option<u8>, // 0=VpThreshold, 1=TimeLimit, 2=Forfeit, 3=Elimination, 4=Surrender
-    pub owned_objectives: [u8; 2],
+    pub win_reason: Option<u8>, // 0=Forfeit, 1=Elimination, 2=Surrender, 3=Draw
 }
 
 impl From<&MatchState> for MatchStateData {
@@ -35,19 +33,16 @@ impl From<&MatchState> for MatchStateData {
         };
 
         let win_reason = ms.win_reason.map(|wr| match wr {
-            WinReason::VpThreshold => 0,
-            WinReason::TimeLimit => 1,
-            WinReason::Forfeit => 2,
-            WinReason::Elimination => 3,
-            WinReason::Surrender => 4,
+            WinReason::Forfeit => 0,
+            WinReason::Elimination => 1,
+            WinReason::Surrender => 2,
+            WinReason::Draw => 3,
         });
 
         Self {
             phase,
-            vp: ms.vp,
             winner: ms.winner,
             win_reason,
-            owned_objectives: ms.owned_objectives,
         }
     }
 }
@@ -69,16 +64,6 @@ pub struct UnitStateData {
     pub movement_index: Option<usize>,
 }
 
-/// Serializable representation of control point
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ControlPointData {
-    pub id: u8,
-    pub position: (usize, usize),
-    pub owner: Option<u8>,
-    pub capture_progress: i32,
-    pub vp_accumulator: u32,
-}
-
 /// Serializable representation of resource node
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ResourceNodeData {
@@ -94,7 +79,6 @@ pub struct WorldStateData {
     pub tick: u64,
     pub match_state: MatchStateData,
     pub units: Vec<UnitStateData>,
-    pub control_points: Vec<ControlPointData>,
     pub resource_nodes: Vec<ResourceNodeData>,
 }
 
@@ -112,10 +96,8 @@ pub fn serialize_world_state(world: &mut World) -> WorldStateData {
         .map(|ms| MatchStateData::from(ms))
         .unwrap_or_else(|| MatchStateData {
             phase: 0,
-            vp: [0, 0],
             winner: None,
             win_reason: None,
-            owned_objectives: [0, 0],
         });
 
     // Query and serialize units (MUST be sorted for determinism)
@@ -163,25 +145,6 @@ pub fn serialize_world_state(world: &mut World) -> WorldStateData {
     // Sort units by UnitId for determinism
     units.sort_by_key(|u| u.unit_id);
 
-    // Query and serialize control points (MUST be sorted for determinism)
-    let mut control_points = Vec::new();
-    let mut cp_query = world.query::<&ControlPoint>();
-
-    for cp in cp_query.iter(world) {
-        let cp_data = ControlPointData {
-            id: cp.id.0,
-            position: cp.position,
-            owner: cp.owner,
-            capture_progress: cp.capture_progress,
-            vp_accumulator: cp.vp_accumulator,
-        };
-
-        control_points.push(cp_data);
-    }
-
-    // Sort control points by id for determinism
-    control_points.sort_by_key(|cp| cp.id);
-
     // Query and serialize resource nodes (MUST be sorted for determinism)
     let mut resource_nodes = Vec::new();
     let mut rn_query = world.query::<&ResourceNode>();
@@ -204,7 +167,6 @@ pub fn serialize_world_state(world: &mut World) -> WorldStateData {
         tick,
         match_state,
         units,
-        control_points,
         resource_nodes,
     }
 }

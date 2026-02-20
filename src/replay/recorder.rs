@@ -109,7 +109,6 @@ impl ReplayRecorder {
             map_height: 64,
             duration_ticks,
             winner: match_state.winner,
-            final_vp: match_state.vp,
             timestamp: self.start_time,
             team_names: self.team_names.clone(),
         };

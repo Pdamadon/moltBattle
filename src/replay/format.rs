@@ -77,7 +77,6 @@ pub struct ReplayMetadata {
     pub map_height: u16,
     pub duration_ticks: u64,
     pub winner: Option<u8>,
-    pub final_vp: [u32; 2],
     pub timestamp: u64,
     pub team_names: [String; 2],
 }
@@ -222,7 +221,6 @@ mod tests {
                 map_height: 64,
                 duration_ticks: 1000,
                 winner: Some(0),
-                final_vp: [500, 300],
                 timestamp: 1234567890,
                 team_names: ["Team A".to_string(), "Team B".to_string()],
             },
@@ -256,7 +254,6 @@ mod tests {
         assert_eq!(loaded.metadata.map_height, 64);
         assert_eq!(loaded.metadata.duration_ticks, 1000);
         assert_eq!(loaded.metadata.winner, Some(0));
-        assert_eq!(loaded.metadata.final_vp, [500, 300]);
         assert_eq!(loaded.frames.len(), 2);
         assert_eq!(loaded.frames[0].tick, 0);
         assert_eq!(loaded.frames[1].tick, 1);

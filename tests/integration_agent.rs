@@ -31,6 +31,7 @@ async fn start_test_server(port: u16) -> tokio::task::JoinHandle<()> {
         match_assignments: Arc::new(Mutex::new(HashMap::new())),
         spectators: Arc::new(Mutex::new(Vec::new())),
         db_pool,
+        challenges: Arc::new(Mutex::new(HashMap::new())),
     });
 
     // Spawn orchestrator with no tick delay (fast mode for tests)
@@ -113,12 +114,11 @@ async fn test_full_match_with_dummy_agents() {
     .expect("Match timed out")
     .expect("Match failed");
 
-    // Verify match completed with a winner
-    assert!(result.winner < 2, "Winner should be team 0 or 1");
-
-    // Verify VP values are reasonable
-    assert!(result.final_vp[0] < 1000, "VP should be reasonable");
-    assert!(result.final_vp[1] < 1000, "VP should be reasonable");
+    // Verify match completed (winner is Some(0), Some(1), or None for draw)
+    match result.winner {
+        Some(w) => assert!(w < 2, "Winner should be team 0 or 1"),
+        None => {} // Draw is valid
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -168,7 +168,6 @@ mod tests {
                 map_height: 64,
                 duration_ticks: num_ticks,
                 winner: None,
-                final_vp: [0, 0],
                 timestamp: 0,
                 team_names: ["Team0".to_string(), "Team1".to_string()],
             },
