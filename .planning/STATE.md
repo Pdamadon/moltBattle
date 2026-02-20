@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 ## Current Position
 
 Phase: 27 - Server VP/CP Removal
-Plan: 03 of 3 completed
+Plan: 01 of 3 completed (03 also done; 02 remaining)
 Status: In progress
-Last activity: 2026-02-20 -- Completed 27-03-PLAN.md
+Last activity: 2026-02-20 -- Completed 27-01-PLAN.md
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [........] 0/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=.......] 1/8 phases
 
 ## Performance Metrics
 
@@ -42,6 +42,8 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [........] 0/8 phases
 - Fix health bar useState/useFrame anti-pattern before adding new overlay components
 - Two new npm deps for viewer: @react-three/postprocessing, wawa-vfx
 - Materials library before post-processing (centralized emissive values for Bloom targeting)
+- Time limit = Draw with no winner (no tiebreaker), 40 minutes default
+- MatchEnded.reason changed from u8 to String (clean break)
 
 ### Pending Todos
 
@@ -50,16 +52,16 @@ None.
 ### Blockers/Concerns
 
 - Pre-existing test failure: replay::snapshot::tests::test_unit_serialization (unrelated to v3.0/v4.0 work)
-- Legacy code cleanup: validate_action/parse_llm_response -- RESOLVED in 27-03
-- Uncommitted changes on disk: VP threshold removal in game_state.rs, buildings-only elimination in tick.rs
+- Downstream compile errors in orchestrator.rs, observation.rs, snapshot.rs, recorder.rs -- Plan 02 scope
+- Uncommitted changes on disk resolved: VP/CP removal committed in 27-01
 
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 27-03-PLAN.md
+Stopped at: Completed 27-01-PLAN.md
 Resume file: None
-Next up: Continue with 27-01 and 27-02 (wave 1 Rust plans)
+Next up: Execute 27-02 (downstream consumer fixes: protocol, observation, orchestrator, replay, cli)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 27-03-PLAN.md*
+*Last updated: 2026-02-20 -- Completed 27-01-PLAN.md*
