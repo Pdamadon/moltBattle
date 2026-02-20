@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 30 - Lighting, Terrain & Post-Processing (COMPLETE)
+Phase: 30 - Lighting, Terrain & Post-Processing (VERIFIED)
 Plan: 2/2 executed
-Status: Phase 30 complete -- both plans executed
-Last activity: 2026-02-20 -- Completed 30-02-PLAN.md (CSM terrain shader)
+Status: Phase 30 verified (12/14 must-haves, 2 deferred to Phase 31), ready for Phase 31
+Last activity: 2026-02-20 -- Phase 30 verified, lighting + terrain complete
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=====...] 5/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====....] 4/8 phases
 
 ## Performance Metrics
 
@@ -76,10 +76,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 30-02-PLAN.md (Phase 30 complete)
+Stopped at: Phase 30 verified
 Resume file: None
-Next up: Phase 31
+Next up: Phase 31 (distinct entity meshes)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 30-02 (CSM terrain shader with noise, fade, tints)*
+*Last updated: 2026-02-20 -- Phase 30 verified (lighting, terrain & post-processing)*
