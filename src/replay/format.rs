@@ -39,7 +39,7 @@ impl<'de> Deserialize<'de> for ActionBlob {
 pub const REPLAY_MAGIC: [u8; 4] = *b"MBRS";
 
 /// Current replay file format version
-pub const CURRENT_FORMAT_VERSION: u16 = 1;
+pub const CURRENT_FORMAT_VERSION: u16 = 2;
 
 /// Snapshot interval (every 100 ticks = 10 seconds at 10Hz)
 pub const SNAPSHOT_INTERVAL: u64 = 100;
@@ -177,7 +177,7 @@ impl ReplayFile {
 
         // Read format version
         let version = u16::from_le_bytes([data[4], data[5]]);
-        if version > CURRENT_FORMAT_VERSION {
+        if version != CURRENT_FORMAT_VERSION {
             return Err(ReplayError::UnsupportedVersion(version));
         }
 
@@ -282,7 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn test_format_version_check() {
+    fn test_format_version_check_future() {
         // Write a file with future version
         let temp_dir = std::env::temp_dir();
         let temp_path = temp_dir.join("test_future_version.mbrs");
@@ -295,6 +295,25 @@ mod tests {
         // Try to load - should fail with UnsupportedVersion
         let result = ReplayFile::load(&temp_path);
         assert!(matches!(result, Err(ReplayError::UnsupportedVersion(999))));
+
+        // Cleanup
+        std::fs::remove_file(temp_path).ok();
+    }
+
+    #[test]
+    fn test_format_version_check_old() {
+        // Write a file with old version 1 (no longer supported)
+        let temp_dir = std::env::temp_dir();
+        let temp_path = temp_dir.join("test_old_version.mbrs");
+
+        let mut file = std::fs::File::create(&temp_path).unwrap();
+        file.write_all(&REPLAY_MAGIC).unwrap();
+        file.write_all(&1u16.to_le_bytes()).unwrap(); // Version 1 (old)
+        file.write_all(&[1u8]).unwrap();
+
+        // Try to load - should fail with UnsupportedVersion (exact match required)
+        let result = ReplayFile::load(&temp_path);
+        assert!(matches!(result, Err(ReplayError::UnsupportedVersion(1))));
 
         // Cleanup
         std::fs::remove_file(temp_path).ok();
