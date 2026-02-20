@@ -12,7 +12,7 @@
 - [ ] **SRVR-03**: System ordering chain reconnected after capture/VP system removal (death_system -> channeling_system)
 - [ ] **SRVR-04**: Observe protocol replaces VP/control_points with building_counts per team
 - [ ] **SRVR-05**: MatchEnd protocol replaces final_vp with winning team building count
-- [ ] **SRVR-06**: VP-related event types deprecated (not deleted) to preserve enum variant positions
+- [ ] **SRVR-06**: VP-related event types deleted (clean break, no backward compat needed)
 
 ### Replay Export
 
