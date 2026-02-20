@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 31 - Distinct Entity Meshes (COMPLETE)
-Plan: 2/2 executed
-Status: Phase 31 verified ✓ -- 10/10 must-haves passed
-Last activity: 2026-02-20 -- Phase 31 verified (distinct entity meshes)
+Phase: 32 - Combat Visual Feedback
+Plan: 1/3 executed
+Status: In progress
+Last activity: 2026-02-20 -- Completed 32-01-PLAN.md (combat event pipeline)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=====...] 5/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [======..] 5/8 phases
 
 ## Performance Metrics
 
@@ -71,6 +71,9 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=====...] 5/8 phases
 - Dark accent parts (#444444) do NOT receive Bloom glow (static color)
 - Construction Bloom: emissiveIntensity=2.5, emissive=#fbbf24, toneMapped=false on team-colored parts
 - FallbackMesh for unknown building types (simple box)
+- VFX push/drain pattern: drainEvents() only calls set() when events exist (avoids empty-frame re-renders)
+- Death detection via alive-state diff (prev.alive && !unit.alive) as primary, server events as supplementary
+- VFX event positions: Y=0.25 for units, Y=0.5 for buildings (matching scene heights)
 
 ### Pending Todos
 
@@ -84,10 +87,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Phase 31 verified
+Stopped at: Completed 32-01-PLAN.md
 Resume file: None
-Next up: Phase 32 - Combat Visual Feedback
+Next up: 32-02-PLAN.md (death and destruction VFX particles)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Phase 31 verified (distinct entity meshes)*
+*Last updated: 2026-02-20 -- Completed 32-01 (combat event pipeline)*
