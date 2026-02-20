@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 ## Current Position
 
 Phase: 28 - Replay Export Pipeline (IN PROGRESS)
-Plan: 1/3 executed
-Status: Plan 28-01 complete, 28-02 next
-Last activity: 2026-02-20 -- Completed 28-01-PLAN.md (snapshot enrichment & export fix)
+Plan: 2/3 executed
+Status: Plan 28-02 complete, 28-03 next
+Last activity: 2026-02-20 -- Completed 28-02-PLAN.md (auto-export integration)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=.......] 1/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==......] 2/8 phases
 
 ## Performance Metrics
 
@@ -51,6 +51,8 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=.......] 1/8 phases
 - Binary snapshots now include team_resources, team_upgrades, buildings, events
 - JSON export uses canonical PascalCase type names (unit_type_name, building_type_name functions)
 - Income rates derived at export time by diffing consecutive snapshots
+- recorder.finish() returns (Option<PathBuf>, ReplayFile) tuple for in-memory export
+- Auto-export JSON to exports/ subdirectory alongside .mbreplay files (fire-and-forget)
 
 ### Pending Todos
 
@@ -64,10 +66,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 28-01-PLAN.md
+Stopped at: Completed 28-02-PLAN.md
 Resume file: None
-Next up: 28-02-PLAN.md (auto-export integration)
+Next up: 28-03-PLAN.md (viewer ingestion)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 28-01 (snapshot enrichment & export fix)*
+*Last updated: 2026-02-20 -- Completed 28-02 (auto-export integration)*
