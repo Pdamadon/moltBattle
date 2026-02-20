@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 ## Current Position
 
 Phase: 27 - Server VP/CP Removal
-Plan: 01 of 3 completed (03 also done; 02 remaining)
-Status: In progress
-Last activity: 2026-02-20 -- Completed 27-01-PLAN.md
+Plan: 03 of 3 completed (all plans done)
+Status: Phase complete
+Last activity: 2026-02-20 -- Completed 27-02-PLAN.md
 
 Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=.......] 1/8 phases
 
@@ -44,6 +44,9 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=.......] 1/8 phases
 - Materials library before post-processing (centralized emissive values for Bloom targeting)
 - Time limit = Draw with no winner (no tiebreaker), 40 minutes default
 - MatchEnded.reason changed from u8 to String (clean break)
+- winner field is Option<u8> in MatchEnd protocol (None = draw)
+- DB winner_team stores 255 for draws
+- Replay snapshot win_reason renumbered: Forfeit=0, Elimination=1, Surrender=2, Draw=3
 
 ### Pending Todos
 
@@ -52,16 +55,15 @@ None.
 ### Blockers/Concerns
 
 - Pre-existing test failure: replay::snapshot::tests::test_unit_serialization (unrelated to v3.0/v4.0 work)
-- Downstream compile errors in orchestrator.rs, observation.rs, snapshot.rs, recorder.rs -- Plan 02 scope
-- Uncommitted changes on disk resolved: VP/CP removal committed in 27-01
+- Pre-existing integration test failures: test_full_match_with_dummy_agents, test_two_agents_queue_and_match (lobby state handling)
 
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 27-01-PLAN.md
+Stopped at: Completed 27-02-PLAN.md (Phase 27 complete)
 Resume file: None
-Next up: Execute 27-02 (downstream consumer fixes: protocol, observation, orchestrator, replay, cli)
+Next up: Phase 28 (next v4.0 phase)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 27-01-PLAN.md*
+*Last updated: 2026-02-20 -- Completed 27-02-PLAN.md*
