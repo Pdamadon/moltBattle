@@ -51,7 +51,8 @@ export default function MineralPatches() {
           <meshStandardMaterial
             color="#60a5fa"
             emissive="#3b82f6"
-            emissiveIntensity={0.3}
+            emissiveIntensity={2.0}
+            toneMapped={false}
           />
         </mesh>
       ))}
@@ -65,7 +66,8 @@ export default function MineralPatches() {
             <meshStandardMaterial
               color="#34d399"
               emissive="#10b981"
-              emissiveIntensity={0.4}
+              emissiveIntensity={2.5}
+              toneMapped={false}
             />
           </mesh>
 
@@ -76,6 +78,7 @@ export default function MineralPatches() {
               color="#10b981"
               transparent
               opacity={0.6}
+              toneMapped={false}
             />
           </mesh>
         </group>

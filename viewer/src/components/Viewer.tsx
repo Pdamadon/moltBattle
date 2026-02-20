@@ -1,5 +1,7 @@
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, Grid } from '@react-three/drei'
+import { OrbitControls, SoftShadows } from '@react-three/drei'
+import { EffectComposer, Bloom, SSAO, ToneMapping } from '@react-three/postprocessing'
+import { ToneMappingMode, BlendFunction } from 'postprocessing'
 import Battlefield from './Battlefield'
 
 export default function Viewer() {
@@ -10,35 +12,31 @@ export default function Viewer() {
         fov: 50,
       }}
       shadows
-      flat
       style={{ width: '100vw', height: '100vh' }}
     >
-      {/* Lighting */}
-      <ambientLight intensity={0.6} />
+      {/* PCSS soft shadows */}
+      <SoftShadows size={15} samples={10} focus={0} />
+
+      {/* Three-point lighting */}
+      <ambientLight intensity={0.4} color="#fdf4e3" />
       <directionalLight
-        position={[60, 80, 60]}
-        intensity={0.8}
+        position={[50, 80, 40]}
+        intensity={1.2}
+        color="#fff5e6"
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
-        shadow-camera-left={-60}
-        shadow-camera-right={60}
-        shadow-camera-top={60}
-        shadow-camera-bottom={-60}
+        shadow-camera-left={-55}
+        shadow-camera-right={55}
+        shadow-camera-top={55}
+        shadow-camera-bottom={-55}
+        shadow-bias={-0.0001}
+        shadow-normalBias={0.02}
       />
-
-      {/* Grid overlay */}
-      <Grid
-        args={[96, 96]}
-        cellSize={1}
-        cellColor="#4a5568"
-        sectionSize={8}
-        sectionColor="#718096"
-        position={[48, 0.02, 48]}
-        rotation={[0, 0, 0]}
-        infiniteGrid={false}
-        fadeDistance={100}
-        fadeStrength={1}
+      <directionalLight
+        position={[-30, 40, -20]}
+        intensity={0.3}
+        color="#e0e8ff"
       />
 
       {/* Game entities */}
@@ -53,6 +51,13 @@ export default function Viewer() {
         enableDamping
         dampingFactor={0.05}
       />
+
+      {/* Post-processing pipeline */}
+      <EffectComposer>
+        <Bloom intensity={0.5} luminanceThreshold={1} luminanceSmoothing={0.025} mipmapBlur />
+        <SSAO blendFunction={BlendFunction.MULTIPLY} samples={16} radius={5} intensity={1.5} />
+        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      </EffectComposer>
     </Canvas>
   )
 }

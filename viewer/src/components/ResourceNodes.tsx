@@ -18,7 +18,7 @@ export default function ResourceNodes() {
       {Object.values(resourceNodes).map((node) => {
         const color = node.active ? ACTIVE_COLOR : DEPLETED_COLOR;
         const emissive = node.active ? ACTIVE_COLOR : '#000000';
-        const emissiveIntensity = node.active ? 0.3 : 0;
+        const emissiveIntensity = node.active ? 2.0 : 0;
 
         // Show channeling ring if a team is channeling
         const showChannelingRing = node.channeling_team !== null;
@@ -36,6 +36,7 @@ export default function ResourceNodes() {
                 color={color}
                 emissive={emissive}
                 emissiveIntensity={emissiveIntensity}
+                toneMapped={!node.active}
               />
             </mesh>
 
