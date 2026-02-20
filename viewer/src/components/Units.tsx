@@ -4,18 +4,7 @@ import * as THREE from 'three';
 import { useGameStore } from '../store/gameStore';
 import { interpolationBuffer } from '../systems/Interpolator';
 import { UnitSnapshot } from '../types/protocol';
-
-// Geometry definitions for each unit type (v2.0)
-const UNIT_GEOMETRIES = {
-  worker: new THREE.BoxGeometry(0.4, 0.4, 0.4), // Small cube
-  marine: new THREE.BoxGeometry(0.5, 0.6, 0.5), // Standard infantry
-  marauder: new THREE.BoxGeometry(0.65, 0.55, 0.65), // Chunky armored
-  tank: new THREE.BoxGeometry(0.7, 0.5, 0.9), // Long vehicle
-  firebat: new THREE.BoxGeometry(0.6, 0.5, 0.55), // Wide short
-  scout: new THREE.SphereGeometry(0.35, 16, 16), // Fast, rounded
-  disruptor: new THREE.OctahedronGeometry(0.45), // Energy/tech
-  sniper: new THREE.CylinderGeometry(0.2, 0.2, 0.8, 8), // Tall thin
-};
+import { UNIT_GEOMETRIES } from '../meshes/unitGeometries';
 
 // Team colors
 const TEAM_COLORS = {
@@ -48,7 +37,7 @@ function UnitTypeGroup({ unitType, units }: UnitTypeGroupProps) {
 
       if (pos) {
         // Set position - y is up in Three.js, match grid coordinates
-        tempMatrix.setPosition(pos.x, 0.5, pos.y);
+        tempMatrix.setPosition(pos.x, 0.25, pos.y);
         meshRef.current!.setMatrixAt(i, tempMatrix);
 
         // Set color based on alive status and team
@@ -76,7 +65,7 @@ function UnitTypeGroup({ unitType, units }: UnitTypeGroupProps) {
       castShadow
       receiveShadow
     >
-      <meshStandardMaterial />
+      <meshStandardMaterial vertexColors />
     </instancedMesh>
   );
 }

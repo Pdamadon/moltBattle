@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { useGameStore } from '../store/gameStore';
 import { interpolationBuffer } from '../systems/Interpolator';
 import { getBuildingCenter } from './Buildings';
+import { UNIT_HEIGHTS } from '../meshes/unitGeometries';
 
 interface UnitHealthBarProps {
   entityKey: string;
@@ -65,11 +66,12 @@ export default function HealthBars() {
   const buildings = useGameStore((s) => s.buildings);
 
   const unitEntities = useMemo(() => {
-    const result: { key: string; hp: number; max_hp: number }[] = [];
+    const result: { key: string; hp: number; max_hp: number; unitType: string }[] = [];
     Object.values(units).forEach((unit) => {
       if (!unit.alive) return;
       const key = `${unit.unit_id.team}_${unit.unit_id.index}`;
-      result.push({ key, hp: unit.hp, max_hp: unit.max_hp });
+      const unitType = unit.unit_type === 'skirmisher' ? 'marine' : unit.unit_type;
+      result.push({ key, hp: unit.hp, max_hp: unit.max_hp, unitType });
     });
     return result;
   }, [units]);
@@ -99,7 +101,7 @@ export default function HealthBars() {
           entityKey={e.key}
           hp={e.hp}
           max_hp={e.max_hp}
-          heightOffset={1.5}
+          heightOffset={UNIT_HEIGHTS[e.unitType] || 1.0}
         />
       ))}
       {buildingEntities.map((e) => {
