@@ -87,6 +87,10 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
   - [x] 31-01-PLAN.md -- Unit geometry factory (8 composed silhouettes) + Units.tsx/HealthBars integration
   - [x] 31-02-PLAN.md -- Building mesh components (8 composed shapes) + Buildings.tsx integration + construction Bloom
 - [ ] **Phase 32: Combat Visual Feedback** - Death effects, destruction animations, attack trails, screen shake
+  Plans: 3 plans
+  - [ ] 32-01-PLAN.md -- Event pipeline: vfxStore, gameStore death detection, ReplayPlayer event passthrough, wawa-vfx install
+  - [ ] 32-02-PLAN.md -- Death + destruction VFX: wawa-vfx particle bursts for unit death and building debris
+  - [ ] 32-03-PLAN.md -- Attack lines + screen shake: flash-lines for attacks, CameraShake on destruction
 - [ ] **Phase 33: HUD Overlays & Spectator Polish** - Army sidebar, kill feed, minimap, replay controls
 - [ ] **Phase 34: Game Balance, Map & Agent Prompt** - Slower simulation, randomized resources, complete game reference card
 
@@ -95,4 +99,4 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
 </details>
 
 ---
-*Last updated: 2026-02-20 -- Phase 31 complete (distinct entity meshes)*
+*Last updated: 2026-02-20 -- Phase 32 planned (combat visual feedback)*
