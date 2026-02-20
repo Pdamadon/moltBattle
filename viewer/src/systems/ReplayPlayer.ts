@@ -3,30 +3,56 @@ import { useViewerStore } from '../store/viewerStore';
 import { interpolationBuffer } from './Interpolator';
 import {
   UnitSnapshot,
-  ControlPointSnapshot,
   ResourceNodeSnapshot,
   BuildingSnapshot,
   ObserveMessage,
 } from '../types/protocol';
 
-// Replay JSON format from moltbots replay-export
+// Replay JSON format from moltbots replay-export (v2 enriched)
 interface ReplayMetadata {
   seed: number;
   map_width: number;
   map_height: number;
   duration_ticks: number;
   winner: number | null;
-  final_vp: [number, number];
+  win_reason?: string;
   team_names: [string, string];
+  timestamp: number;
+}
+
+interface ReplayTeamResources {
+  minerals: number;
+  gas: number;
+  supply_used: number;
+  supply_cap: number;
+}
+
+interface ReplayTeamUpgrades {
+  weapon_level: number;
+  armor_level: number;
+  abilities: string[];
+}
+
+interface ReplayBuilding {
+  building_id: number;
+  building_type: string;
+  team: number;
+  x: number;
+  y: number;
+  hp: number;
+  max_hp: number;
+  is_constructing: boolean;
+  construction_progress: number;
 }
 
 interface ReplaySnapshot {
   tick: number;
   units: UnitSnapshot[];
-  control_points: ControlPointSnapshot[];
   resource_nodes: ResourceNodeSnapshot[];
-  vp: [number, number];
-  buildings?: BuildingSnapshot[];
+  buildings: ReplayBuilding[];
+  team_resources: [ReplayTeamResources, ReplayTeamResources];
+  team_upgrades: [ReplayTeamUpgrades, ReplayTeamUpgrades];
+  events: unknown[];
 }
 
 interface ReplayData {
@@ -40,69 +66,87 @@ class ReplayPlayer {
   private accumulator = 0; // fractional tick accumulator
   private lastFrameTime = 0;
   private animationFrameId: number | null = null;
+  private _isLoading = false;
+
+  get isLoading(): boolean {
+    return this._isLoading;
+  }
 
   async loadFromFile(file: File): Promise<void> {
-    const text = await file.text();
-    this.data = JSON.parse(text) as ReplayData;
-    this.currentSnapshotIndex = 0;
-    this.accumulator = 0;
+    this._isLoading = true;
+    try {
+      const text = await file.text();
+      this.data = JSON.parse(text) as ReplayData;
+      this.currentSnapshotIndex = 0;
+      this.accumulator = 0;
 
-    // Set viewer store metadata
-    const viewerStore = useViewerStore.getState();
-    viewerStore.setReplayMaxTick(this.data.metadata.duration_ticks);
-    viewerStore.setReplayTick(0);
-    viewerStore.setMode('replay');
+      // Set viewer store metadata
+      const viewerStore = useViewerStore.getState();
+      viewerStore.setReplayMaxTick(this.data.metadata.duration_ticks);
+      viewerStore.setReplayTick(0);
+      viewerStore.setMode('replay');
 
-    // Set game store metadata
-    const gameStore = useGameStore.getState();
-    gameStore.handleMatchStart({
-      type: 'match_start',
-      match_id: 'replay',
-      team: 255, // spectator
-      map_width: this.data.metadata.map_width,
-      map_height: this.data.metadata.map_height,
-      units: [],
-    });
+      // Set game store metadata
+      const gameStore = useGameStore.getState();
+      gameStore.handleMatchStart({
+        type: 'match_start',
+        match_id: 'replay',
+        team: 255, // spectator
+        map_width: this.data.metadata.map_width,
+        map_height: this.data.metadata.map_height,
+        units: [],
+      });
 
-    // Feed first snapshot
-    this.feedSnapshot(0);
+      // Feed first snapshot
+      this.feedSnapshot(0);
 
-    console.info(
-      `[ReplayPlayer] Loaded replay: ${this.data.snapshots.length} snapshots, ${this.data.metadata.duration_ticks} ticks`
-    );
+      console.info(
+        `[ReplayPlayer] Loaded replay: ${this.data.snapshots.length} snapshots, ${this.data.metadata.duration_ticks} ticks`
+      );
+    } finally {
+      this._isLoading = false;
+    }
   }
 
   async loadFromUrl(url: string): Promise<void> {
-    const response = await fetch(url);
-    const data = (await response.json()) as ReplayData;
+    this._isLoading = true;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+      const data = (await response.json()) as ReplayData;
 
-    this.data = data;
-    this.currentSnapshotIndex = 0;
-    this.accumulator = 0;
+      this.data = data;
+      this.currentSnapshotIndex = 0;
+      this.accumulator = 0;
 
-    // Set viewer store metadata
-    const viewerStore = useViewerStore.getState();
-    viewerStore.setReplayMaxTick(this.data.metadata.duration_ticks);
-    viewerStore.setReplayTick(0);
-    viewerStore.setMode('replay');
+      // Set viewer store metadata
+      const viewerStore = useViewerStore.getState();
+      viewerStore.setReplayMaxTick(this.data.metadata.duration_ticks);
+      viewerStore.setReplayTick(0);
+      viewerStore.setMode('replay');
 
-    // Set game store metadata
-    const gameStore = useGameStore.getState();
-    gameStore.handleMatchStart({
-      type: 'match_start',
-      match_id: 'replay',
-      team: 255, // spectator
-      map_width: this.data.metadata.map_width,
-      map_height: this.data.metadata.map_height,
-      units: [],
-    });
+      // Set game store metadata
+      const gameStore = useGameStore.getState();
+      gameStore.handleMatchStart({
+        type: 'match_start',
+        match_id: 'replay',
+        team: 255, // spectator
+        map_width: this.data.metadata.map_width,
+        map_height: this.data.metadata.map_height,
+        units: [],
+      });
 
-    // Feed first snapshot
-    this.feedSnapshot(0);
+      // Feed first snapshot
+      this.feedSnapshot(0);
 
-    console.info(
-      `[ReplayPlayer] Loaded replay from URL: ${this.data.snapshots.length} snapshots, ${this.data.metadata.duration_ticks} ticks`
-    );
+      console.info(
+        `[ReplayPlayer] Loaded replay from URL: ${this.data.snapshots.length} snapshots, ${this.data.metadata.duration_ticks} ticks`
+      );
+    } finally {
+      this._isLoading = false;
+    }
   }
 
   start(): void {
@@ -178,23 +222,56 @@ class ReplayPlayer {
     const snapshot = this.data.snapshots[index];
     const gameStore = useGameStore.getState();
 
-    // Convert replay snapshot to ObserveMessage format
-    // v2.0 fields have defaults for backwards compatibility with v1.0 replays
+    // Map team resources (default to 0 for missing fields)
+    // Note: ObserveMessage only has one set of resource fields (spectator sees team 0 by default)
+    // Both teams' resources are available via team_resources array for future per-team overlays
+    const res0 = snapshot.team_resources?.[0] || { minerals: 0, gas: 0, supply_used: 0, supply_cap: 0 };
+    const _res1 = snapshot.team_resources?.[1] || { minerals: 0, gas: 0, supply_used: 0, supply_cap: 0 };
+    void _res1; // available for future per-team resource overlay
+
+    // Map upgrades to string arrays
+    const upg0 = snapshot.team_upgrades?.[0];
+    const upg1 = snapshot.team_upgrades?.[1];
+    const upgradeNames: string[] = [];
+    if (upg0) {
+      for (let i = 0; i < upg0.weapon_level; i++) upgradeNames.push(`WeaponLv${i + 1}`);
+      for (let i = 0; i < upg0.armor_level; i++) upgradeNames.push(`ArmorLv${i + 1}`);
+      upgradeNames.push(...upg0.abilities);
+    }
+    if (upg1) {
+      for (let i = 0; i < upg1.weapon_level; i++) upgradeNames.push(`T2_WeaponLv${i + 1}`);
+      for (let i = 0; i < upg1.armor_level; i++) upgradeNames.push(`T2_ArmorLv${i + 1}`);
+      upgradeNames.push(...upg1.abilities.map(a => `T2_${a}`));
+    }
+
+    // Map buildings to BuildingSnapshot format
+    const buildings: BuildingSnapshot[] = (snapshot.buildings || []).map(b => ({
+      building_id: b.building_id,
+      building_type: b.building_type,
+      x: b.x,
+      y: b.y,
+      hp: b.hp,
+      max_hp: b.max_hp,
+      team: b.team,
+      is_constructing: b.is_constructing,
+      construction_progress: b.construction_progress,
+    }));
+
     const observeMsg: ObserveMessage = {
       type: 'observe',
       tick: snapshot.tick,
       units: snapshot.units,
-      control_points: snapshot.control_points,
+      control_points: [],  // VP/CP removed -- empty for ObserveMessage compat
       resource_nodes: snapshot.resource_nodes || [],
-      vp: snapshot.vp,
-      energy: 0, // Replays don't track energy (spectator perspective)
+      vp: [0, 0],  // VP removed -- zero for ObserveMessage compat
+      energy: 0,
       events: [],
-      minerals: 0, // v2.0: replays don't track resources (spectator perspective)
-      gas: 0,
-      supply_used: 0,
-      supply_cap: 0,
-      buildings: snapshot.buildings || [], // v2.0: optional for backwards compatibility
-      upgrades: [],
+      minerals: res0.minerals,
+      gas: res0.gas,
+      supply_used: res0.supply_used,
+      supply_cap: res0.supply_cap,
+      buildings,
+      upgrades: upgradeNames,
       production_queues: [],
     };
 

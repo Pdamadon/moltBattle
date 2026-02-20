@@ -71,7 +71,7 @@ export default function ReplayControls() {
           <div style={styles.matchInfo}>
             <span style={styles.teamName}>{metadata.team_names[0]}</span>
             <span style={styles.score}>
-              {metadata.final_vp[0]} - {metadata.final_vp[1]}
+              {metadata.win_reason || 'vs'}
             </span>
             <span style={styles.teamName}>{metadata.team_names[1]}</span>
             {metadata.winner !== null && (
