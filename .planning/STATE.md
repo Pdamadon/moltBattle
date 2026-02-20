@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 30 - Lighting, Terrain & Post-Processing
-Plan: 1/2 executed
-Status: In progress -- Plan 30-01 complete, Plan 30-02 pending
-Last activity: 2026-02-20 -- Completed 30-01-PLAN.md (lighting & post-processing)
+Phase: 30 - Lighting, Terrain & Post-Processing (COMPLETE)
+Plan: 2/2 executed
+Status: Phase 30 complete -- both plans executed
+Last activity: 2026-02-20 -- Completed 30-02-PLAN.md (CSM terrain shader)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====....] 4/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=====...] 5/8 phases
 
 ## Performance Metrics
 
@@ -60,6 +60,9 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====....] 4/8 phases
 - Bloom luminanceThreshold=1: only meshes with toneMapped=false + emissiveIntensity>1 glow
 - Grid overlay removed; terrain texture variation replaces it (30-02)
 - EffectComposer order: Bloom -> SSAO -> ToneMapping (ToneMapping always last)
+- CSM terrain pattern: module-level GLSL strings + useMemo uniforms + CustomShaderMaterial component
+- Terrain palette muted neutral: low=#8b8578, high=#a09888, obstacle=#5c564e
+- Elevation stays in JS useEffect (not CSM vertex shader) to avoid geometry/collision mismatch
 
 ### Pending Todos
 
@@ -73,10 +76,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 30-01-PLAN.md
+Stopped at: Completed 30-02-PLAN.md (Phase 30 complete)
 Resume file: None
-Next up: Plan 30-02 (terrain shader & ground plane)
+Next up: Phase 31
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 30-01 (lighting & post-processing pipeline)*
+*Last updated: 2026-02-20 -- Completed 30-02 (CSM terrain shader with noise, fade, tints)*
