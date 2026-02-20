@@ -2,19 +2,19 @@
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-02-19)
+See: .planning/PROJECT.md (updated 2026-02-20)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** v4.0 — Viewer & Cleanup
+**Current focus:** v4.0 -- Viewer & Cleanup
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-02-20 -- Milestone v4.0 started
+Phase: 27 - Server VP/CP Removal
+Plan: --
+Status: Roadmap created, ready for phase planning
+Last activity: 2026-02-20 -- v4.0 roadmap created
 
-Progress: v1.0 ✓ | v2.0 ✓ | v3.0 ✓ | v4.0 ◆
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [........] 0/8 phases
 
 ## Performance Metrics
 
@@ -37,9 +37,11 @@ Progress: v1.0 ✓ | v2.0 ✓ | v3.0 ✓ | v4.0 ◆
 
 ### Decisions
 
-Decisions archived with each milestone. See:
-- `.planning/milestones/v3.0-ROADMAP.md` for v3.0 decisions
-- `.planning/PROJECT.md` Key Decisions table for cumulative record
+- Building elimination is the win condition (VP/control points vestigial since v2.0)
+- Postcard is positional: enum variants and struct fields must be DEPRECATED, not deleted
+- Fix health bar useState/useFrame anti-pattern before adding new overlay components
+- Two new npm deps for viewer: @react-three/postprocessing, wawa-vfx
+- Materials library before post-processing (centralized emissive values for Bloom targeting)
 
 ### Pending Todos
 
@@ -47,16 +49,17 @@ None.
 
 ### Blockers/Concerns
 
-- Pre-existing test failure: replay::snapshot::tests::test_unit_serialization (unrelated to v3.0 work)
+- Pre-existing test failure: replay::snapshot::tests::test_unit_serialization (unrelated to v3.0/v4.0 work)
 - Legacy code cleanup: validate_action/parse_llm_response methods in llm_agent.py (unused)
+- Uncommitted changes on disk: VP threshold removal in game_state.rs, buildings-only elimination in tick.rs
 
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Defining v4.0 requirements
+Stopped at: v4.0 roadmap created
 Resume file: None
-Next up: Define requirements, create roadmap
+Next up: `/gsd:plan-phase 27` -- Server VP/CP Removal
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- v4.0 milestone started*
+*Last updated: 2026-02-20 -- v4.0 roadmap created*

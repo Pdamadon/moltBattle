@@ -5,6 +5,7 @@
 - ✅ **v1.0 MVP** - Phases 1-7 (partial -- carried Portal, Competitive, DX to v2.0)
 - ✅ **v2.0 RTS Expansion** - Phases 8-18 (shipped 2026-02-16)
 - ✅ **v3.0 LLM Game Client** - Phases 19-26 (shipped 2026-02-19)
+- **v4.0 Viewer & Cleanup** - Phases 27-34 (in progress)
 
 ## Phases
 
@@ -60,5 +61,21 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
 
 </details>
 
+<details open>
+<summary>v4.0 Viewer & Cleanup (Phases 27-34) - IN PROGRESS</summary>
+
+- [ ] **Phase 27: Server VP/CP Removal** - Server drops vestigial VP/control point mechanics; old replays still load
+- [ ] **Phase 28: Replay Export Pipeline** - Every match auto-exports viewer-ready JSON with correct unit types
+- [ ] **Phase 29: Viewer Cleanup & Win Condition** - Dead VP code removed; scoreboard shows building counts
+- [ ] **Phase 30: Lighting, Terrain & Post-Processing** - Three-point lighting, shadows, Bloom, terrain readability
+- [ ] **Phase 31: Distinct Entity Meshes** - 8 unit types and 8 building types with recognizable silhouettes
+- [ ] **Phase 32: Combat Visual Feedback** - Death effects, destruction animations, attack trails, screen shake
+- [ ] **Phase 33: HUD Overlays & Spectator Polish** - Army sidebar, kill feed, minimap, replay controls
+- [ ] **Phase 34: Game Balance, Map & Agent Prompt** - Slower simulation, randomized resources, complete game reference card
+
+Full details: `.planning/milestones/v4.0-ROADMAP.md`
+
+</details>
+
 ---
-*Last updated: 2026-02-19 -- v3.0 archived, ready for next milestone*
+*Last updated: 2026-02-20 -- v4.0 roadmap created*

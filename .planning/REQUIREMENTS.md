@@ -8,8 +8,8 @@
 ### Server Cleanup
 
 - [ ] **SRVR-01**: VP fields, control point components, and objective systems removed from server codebase
-- [ ] **SRVR-02**: Old replays (v1.0–v3.0) still deserialize correctly after VP/CP removal (serde backward compat)
-- [ ] **SRVR-03**: System ordering chain reconnected after capture/VP system removal (death_system → channeling_system)
+- [ ] **SRVR-02**: Old replays (v1.0-v3.0) still deserialize correctly after VP/CP removal (serde backward compat)
+- [ ] **SRVR-03**: System ordering chain reconnected after capture/VP system removal (death_system -> channeling_system)
 - [ ] **SRVR-04**: Observe protocol replaces VP/control_points with building_counts per team
 - [ ] **SRVR-05**: MatchEnd protocol replaces final_vp with winning team building count
 - [ ] **SRVR-06**: VP-related event types deprecated (not deleted) to preserve enum variant positions
@@ -28,20 +28,20 @@
 - [ ] **VCLN-03**: HealthBars useState/useFrame anti-pattern fixed (no React re-renders per frame)
 - [ ] **VCLN-04**: Old replays (missing VP/CP fields) load gracefully in viewer
 
-### Visual — Lighting & Post-Processing
+### Visual -- Lighting & Post-Processing
 
 - [ ] **VLIT-01**: Three-point lighting system (ambient + directional + fill)
 - [ ] **VLIT-02**: Soft shadows from directional light on units and buildings
 - [ ] **VLIT-03**: Bloom post-processing with luminance threshold (selective glow on effects/resources)
 - [ ] **VLIT-04**: Tone mapping and ambient occlusion post-processing
 
-### Visual — Terrain
+### Visual -- Terrain
 
 - [ ] **VTRN-01**: Terrain has subtle grid lines or texture variation
 - [ ] **VTRN-02**: Map boundary markers visible
 - [ ] **VTRN-03**: High ground visually distinct from low ground (elevation, color, or shading)
 
-### Visual — Entity Meshes
+### Visual -- Entity Meshes
 
 - [ ] **VMSH-01**: 8 unit types have distinct composed meshes (not identical boxes)
 - [ ] **VMSH-02**: Units show team colors clearly
@@ -49,14 +49,14 @@
 - [ ] **VMSH-04**: Buildings show construction progress visualization
 - [ ] **VMSH-05**: Buildings show team colors clearly
 
-### Visual — Combat VFX
+### Visual -- Combat VFX
 
 - [ ] **VFXC-01**: Unit death has visual effect (explosion, fade, particle burst)
 - [ ] **VFXC-02**: Building destruction has visual effect (collapse, debris)
 - [ ] **VFXC-03**: Attack visualization (projectile trails or attack lines between attacker and target)
 - [ ] **VFXC-04**: Screen shake on large combat events (siege tank fire, building destruction)
 
-### Visual — HUD & Spectator
+### Visual -- HUD & Spectator
 
 - [ ] **VHUD-01**: Army composition sidebar showing unit counts per type for each team
 - [ ] **VHUD-02**: Kill feed / event log showing combat events during replay
@@ -103,52 +103,52 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SRVR-01 | — | Pending |
-| SRVR-02 | — | Pending |
-| SRVR-03 | — | Pending |
-| SRVR-04 | — | Pending |
-| SRVR-05 | — | Pending |
-| SRVR-06 | — | Pending |
-| RPLY-01 | — | Pending |
-| RPLY-02 | — | Pending |
-| RPLY-03 | — | Pending |
-| RPLY-04 | — | Pending |
-| VCLN-01 | — | Pending |
-| VCLN-02 | — | Pending |
-| VCLN-03 | — | Pending |
-| VCLN-04 | — | Pending |
-| VLIT-01 | — | Pending |
-| VLIT-02 | — | Pending |
-| VLIT-03 | — | Pending |
-| VLIT-04 | — | Pending |
-| VTRN-01 | — | Pending |
-| VTRN-02 | — | Pending |
-| VTRN-03 | — | Pending |
-| VMSH-01 | — | Pending |
-| VMSH-02 | — | Pending |
-| VMSH-03 | — | Pending |
-| VMSH-04 | — | Pending |
-| VMSH-05 | — | Pending |
-| VFXC-01 | — | Pending |
-| VFXC-02 | — | Pending |
-| VFXC-03 | — | Pending |
-| VFXC-04 | — | Pending |
-| VHUD-01 | — | Pending |
-| VHUD-02 | — | Pending |
-| VHUD-03 | — | Pending |
-| VHUD-04 | — | Pending |
-| BALN-01 | — | Pending |
-| BALN-02 | — | Pending |
-| MAP-01 | — | Pending |
-| MAP-02 | — | Pending |
-| AGNT-01 | — | Pending |
-| AGNT-02 | — | Pending |
+| SRVR-01 | Phase 27 | Pending |
+| SRVR-02 | Phase 27 | Pending |
+| SRVR-03 | Phase 27 | Pending |
+| SRVR-04 | Phase 27 | Pending |
+| SRVR-05 | Phase 27 | Pending |
+| SRVR-06 | Phase 27 | Pending |
+| RPLY-01 | Phase 28 | Pending |
+| RPLY-02 | Phase 28 | Pending |
+| RPLY-03 | Phase 28 | Pending |
+| RPLY-04 | Phase 28 | Pending |
+| VCLN-01 | Phase 29 | Pending |
+| VCLN-02 | Phase 29 | Pending |
+| VCLN-03 | Phase 29 | Pending |
+| VCLN-04 | Phase 29 | Pending |
+| VLIT-01 | Phase 30 | Pending |
+| VLIT-02 | Phase 30 | Pending |
+| VLIT-03 | Phase 30 | Pending |
+| VLIT-04 | Phase 30 | Pending |
+| VTRN-01 | Phase 30 | Pending |
+| VTRN-02 | Phase 30 | Pending |
+| VTRN-03 | Phase 30 | Pending |
+| VMSH-01 | Phase 31 | Pending |
+| VMSH-02 | Phase 31 | Pending |
+| VMSH-03 | Phase 31 | Pending |
+| VMSH-04 | Phase 31 | Pending |
+| VMSH-05 | Phase 31 | Pending |
+| VFXC-01 | Phase 32 | Pending |
+| VFXC-02 | Phase 32 | Pending |
+| VFXC-03 | Phase 32 | Pending |
+| VFXC-04 | Phase 32 | Pending |
+| VHUD-01 | Phase 33 | Pending |
+| VHUD-02 | Phase 33 | Pending |
+| VHUD-03 | Phase 33 | Pending |
+| VHUD-04 | Phase 33 | Pending |
+| BALN-01 | Phase 34 | Pending |
+| BALN-02 | Phase 33 | Pending |
+| MAP-01 | Phase 34 | Pending |
+| MAP-02 | Phase 34 | Pending |
+| AGNT-01 | Phase 34 | Pending |
+| AGNT-02 | Phase 34 | Pending |
 
 **Coverage:**
 - v4.0 requirements: 40 total
-- Mapped to phases: 0
-- Unmapped: 40 ⚠️
+- Mapped to phases: 40
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-02-20*
-*Last updated: 2026-02-20 after initial definition*
+*Last updated: 2026-02-20 after roadmap creation (all 40 requirements mapped)*
