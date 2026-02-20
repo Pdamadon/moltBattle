@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 ## Current Position
 
 Phase: 32 - Combat Visual Feedback
-Plan: 1/3 executed
+Plan: 2/3 executed
 Status: In progress
-Last activity: 2026-02-20 -- Completed 32-01-PLAN.md (combat event pipeline)
+Last activity: 2026-02-20 -- Completed 32-02-PLAN.md (death and destruction VFX particles)
 
 Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [======..] 5/8 phases
 
@@ -74,6 +74,9 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [======..] 5/8 phases
 - VFX push/drain pattern: drainEvents() only calls set() when events exist (avoids empty-frame re-renders)
 - Death detection via alive-state diff (prev.alive && !unit.alive) as primary, server events as supplementary
 - VFX event positions: Y=0.25 for units, Y=0.5 for buildings (matching scene heights)
+- CombatVFX is single drain consumer for vfxStore (prevents multi-consumer race on drainEvents)
+- wawa-vfx vfxStore.getState().emit() for imperative particle emission in useFrame (not React hook)
+- Particle counts per event: 8 for death burst, 15 for building destruction (GPU budget conservative)
 
 ### Pending Todos
 
@@ -87,10 +90,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 32-01-PLAN.md
+Stopped at: Completed 32-02-PLAN.md
 Resume file: None
-Next up: 32-02-PLAN.md (death and destruction VFX particles)
+Next up: 32-03-PLAN.md (attack lines and camera shake)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 32-01 (combat event pipeline)*
+*Last updated: 2026-02-20 -- Completed 32-02 (death and destruction VFX particles)*
