@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 30 - Lighting, Terrain & Post-Processing (VERIFIED)
-Plan: 2/2 executed
-Status: Phase 30 verified (12/14 must-haves, 2 deferred to Phase 31), ready for Phase 31
-Last activity: 2026-02-20 -- Phase 30 verified, lighting + terrain complete
+Phase: 31 - Distinct Entity Meshes
+Plan: 1/2 executed
+Status: In progress -- 31-01 complete (unit geometries), 31-02 pending (building meshes)
+Last activity: 2026-02-20 -- Completed 31-01-PLAN.md (unit geometry factory)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====....] 4/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=====...] 5/8 phases
 
 ## Performance Metrics
 
@@ -63,6 +63,9 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====....] 4/8 phases
 - CSM terrain pattern: module-level GLSL strings + useMemo uniforms + CustomShaderMaterial component
 - Terrain palette muted neutral: low=#8b8578, high=#a09888, obstacle=#5c564e
 - Elevation stays in JS useEffect (not CSM vertex shader) to avoid geometry/collision mismatch
+- Unit meshes: mergeGeometries + vertex colors (WHITE/DARK) for accent tinting via instanceColor multiplication
+- Unit geometries base at Y=0, positioned at Y=0.25 in scene to avoid terrain Z-fighting
+- UNIT_HEIGHTS export provides per-type health bar positioning
 
 ### Pending Todos
 
@@ -76,10 +79,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Phase 30 verified
+Stopped at: Completed 31-01-PLAN.md
 Resume file: None
-Next up: Phase 31 (distinct entity meshes)
+Next up: Phase 31-02 (building meshes)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Phase 30 verified (lighting, terrain & post-processing)*
+*Last updated: 2026-02-20 -- Completed 31-01 (unit geometry factory + integration)*
