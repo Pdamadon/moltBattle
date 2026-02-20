@@ -14,7 +14,6 @@ use crate::resources::upgrades::TeamUpgrades;
 use crate::resources::visibility::TeamVisibility;
 use crate::simulation::rng::SimRng;
 use crate::simulation::tick::{MatchConfig, TickCounter};
-use crate::systems::objectives::spawn_control_points;
 use crate::systems::production::NextUnitId;
 use crate::systems::resources::{spawn_resource_nodes, TeamEnergy};
 use crate::types::event::GameEvent;
@@ -129,8 +128,7 @@ pub fn setup_match(world: &mut World, seed: u64) {
     // Insert BalanceConfig as resource for systems to use
     world.insert_resource(balance.clone());
 
-    // Spawn control points and resource nodes
-    spawn_control_points(&mut world.commands());
+    // Spawn resource nodes
     spawn_resource_nodes(&mut world.commands());
     world.flush();
 
