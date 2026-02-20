@@ -11,8 +11,8 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 Phase: 31 - Distinct Entity Meshes (COMPLETE)
 Plan: 2/2 executed
-Status: Phase 31 complete -- both unit and building meshes delivered
-Last activity: 2026-02-20 -- Completed 31-02-PLAN.md (building meshes + construction Bloom)
+Status: Phase 31 verified ✓ -- 10/10 must-haves passed
+Last activity: 2026-02-20 -- Phase 31 verified (distinct entity meshes)
 
 Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=====...] 5/8 phases
 
@@ -84,10 +84,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 31-02-PLAN.md
+Stopped at: Phase 31 verified
 Resume file: None
-Next up: Phase 32 (next v4.0 phase)
+Next up: Phase 32 - Combat Visual Feedback
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 31-02 (building meshes + construction Bloom)*
+*Last updated: 2026-02-20 -- Phase 31 verified (distinct entity meshes)*

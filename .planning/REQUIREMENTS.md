@@ -124,11 +124,11 @@
 | VTRN-01 | Phase 30 | Complete |
 | VTRN-02 | Phase 30 | Complete |
 | VTRN-03 | Phase 30 | Complete |
-| VMSH-01 | Phase 31 | Pending |
-| VMSH-02 | Phase 31 | Pending |
-| VMSH-03 | Phase 31 | Pending |
-| VMSH-04 | Phase 31 | Pending |
-| VMSH-05 | Phase 31 | Pending |
+| VMSH-01 | Phase 31 | Complete |
+| VMSH-02 | Phase 31 | Complete |
+| VMSH-03 | Phase 31 | Complete |
+| VMSH-04 | Phase 31 | Complete |
+| VMSH-05 | Phase 31 | Complete |
 | VFXC-01 | Phase 32 | Pending |
 | VFXC-02 | Phase 32 | Pending |
 | VFXC-03 | Phase 32 | Pending |
