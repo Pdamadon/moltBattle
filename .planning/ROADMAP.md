@@ -79,6 +79,10 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
   - [x] 29-01-PLAN.md -- Protocol types, store cleanup, ControlPoints deletion, replay compat
   - [x] 29-02-PLAN.md -- Scoreboard building counts + HealthBars performance fix
 - [ ] **Phase 30: Lighting, Terrain & Post-Processing** - Three-point lighting, shadows, Bloom, terrain readability
+  **Plans:** 2 plans
+  Plans:
+  - [ ] 30-01-PLAN.md -- Lighting, post-processing pipeline (Bloom, SSAO, ToneMapping), resource glow
+  - [ ] 30-02-PLAN.md -- CSM terrain with noise variation, edge fade, resource ground tints
 - [ ] **Phase 31: Distinct Entity Meshes** - 8 unit types and 8 building types with recognizable silhouettes
 - [ ] **Phase 32: Combat Visual Feedback** - Death effects, destruction animations, attack trails, screen shake
 - [ ] **Phase 33: HUD Overlays & Spectator Polish** - Army sidebar, kill feed, minimap, replay controls
