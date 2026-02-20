@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-19)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Planning next milestone
+**Current focus:** v4.0 — Viewer & Cleanup
 
 ## Current Position
 
-Phase: v3.0 complete
-Plan: N/A
-Status: Ready for next milestone
-Last activity: 2026-02-19 -- v3.0 milestone archived
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-02-20 -- Milestone v4.0 started
 
-Progress: v1.0 ✓ | v2.0 ✓ | v3.0 ✓
+Progress: v1.0 ✓ | v2.0 ✓ | v3.0 ✓ | v4.0 ◆
 
 ## Performance Metrics
 
@@ -52,11 +52,11 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-02-19
-Stopped at: v3.0 milestone archived
+Last session: 2026-02-20
+Stopped at: Defining v4.0 requirements
 Resume file: None
-Next up: `/gsd:new-milestone` to plan next milestone
+Next up: Define requirements, create roadmap
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-19 -- v3.0 milestone complete and archived*
+*Last updated: 2026-02-20 -- v4.0 milestone started*

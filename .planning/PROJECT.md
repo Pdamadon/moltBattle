@@ -43,7 +43,15 @@ Any AI agent can connect, compete in a fair deterministic match, and have the re
 
 ### Active
 
-(None -- next milestone requirements to be defined via `/gsd:new-milestone`)
+#### Current Milestone: v4.0 — Viewer & Cleanup
+
+**Goal:** Remove legacy VP/control point mechanics, modernize the 3D viewer with full visual polish, and auto-export JSON replays for seamless viewer loading.
+
+**Target features:**
+- Remove VP/control points from server (building elimination is the win condition)
+- Update viewer to show building counts instead of VP
+- Auto-export JSON replays alongside binary replays
+- Full visual overhaul of 3D viewer (shadows, animations, particle effects, detailed terrain, polished HUD)
 
 ### Out of Scope
 
@@ -58,6 +66,8 @@ Any AI agent can connect, compete in a fair deterministic match, and have the re
 ## Context
 
 - v3.0 complete: Python agent is now a proper game client for LLM players
+- VP/control point system is vestigial — building elimination replaced it as win condition
+- Uncommitted changes on disk: VP threshold removal in game_state.rs, buildings-only elimination in tick.rs
 - Three-layer architecture: WorldModel (state) -> ScreenRenderer (presentation) -> ActionTranslator (commands)
 - LLM agents operate on continuous call cycle with interrupt handling and adaptive cadence
 - Every game action traces to an LLM decision via decision IDs in JSONL logs
@@ -99,6 +109,7 @@ Any AI agent can connect, compete in a fair deterministic match, and have the re
 | Serde envelope unwrap | Python handles Rust externally-tagged enum serialization | ✓ Good |
 | Adaptive cadence tiers | combat=0s, alert=0.5s, economy=1.5s -- balances tokens vs responsiveness | ✓ Good |
 | JSONL decision logging | Per-decision records with command traceability via decision IDs | ✓ Good |
+| Building elimination as win condition | VP/control points were vestigial; building destruction is cleaner | — Pending |
 
 ---
-*Last updated: 2026-02-19 after v3.0 milestone*
+*Last updated: 2026-02-20 after v4.0 milestone started*
