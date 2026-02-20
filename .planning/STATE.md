@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 28 - Replay Export Pipeline (COMPLETE)
-Plan: 3/3 executed
-Status: Phase 28 complete
-Last activity: 2026-02-20 -- Completed 28-03-PLAN.md (viewer replay ingestion)
+Phase: 29 - Viewer Cleanup & Win Condition (PLANNED)
+Plan: 0/2 executed
+Status: Plans verified, ready for execution
+Last activity: 2026-02-20 -- Phase 29 planned (2 plans in 2 waves)
 
 Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==......] 2/8 phases
 
@@ -68,10 +68,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 28-03-PLAN.md (phase 28 complete)
+Stopped at: Phase 29 planned and verified
 Resume file: None
-Next up: Phase 29
+Next up: Execute Phase 29
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 28-03 (viewer replay ingestion)*
+*Last updated: 2026-02-20 -- Phase 29 planned (viewer cleanup & win condition)*
