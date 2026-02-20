@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 28 - Replay Export Pipeline (PLANNED)
-Plan: 0/3 executed
-Status: Plans created and verified, ready for execution
-Last activity: 2026-02-20 -- Phase 28 planned (3 plans, 2 waves, verified)
+Phase: 28 - Replay Export Pipeline (IN PROGRESS)
+Plan: 1/3 executed
+Status: Plan 28-01 complete, 28-02 next
+Last activity: 2026-02-20 -- Completed 28-01-PLAN.md (snapshot enrichment & export fix)
 
 Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=.......] 1/8 phases
 
@@ -47,6 +47,10 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=.......] 1/8 phases
 - winner field is Option<u8> in MatchEnd protocol (None = draw)
 - DB winner_team stores 255 for draws
 - Replay snapshot win_reason renumbered: Forfeit=0, Elimination=1, Surrender=2, Draw=3
+- Replay format version bumped to 2 (exact match required, rejects v1 replays)
+- Binary snapshots now include team_resources, team_upgrades, buildings, events
+- JSON export uses canonical PascalCase type names (unit_type_name, building_type_name functions)
+- Income rates derived at export time by diffing consecutive snapshots
 
 ### Pending Todos
 
@@ -60,10 +64,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Phase 28 planned
+Stopped at: Completed 28-01-PLAN.md
 Resume file: None
-Next up: `/gsd:execute-phase 28` -- Replay Export Pipeline
+Next up: 28-02-PLAN.md (auto-export integration)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Phase 28 planned and verified*
+*Last updated: 2026-02-20 -- Completed 28-01 (snapshot enrichment & export fix)*
