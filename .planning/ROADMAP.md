@@ -64,12 +64,11 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
 <details open>
 <summary>v4.0 Viewer & Cleanup (Phases 27-34) - IN PROGRESS</summary>
 
-- [ ] **Phase 27: Server VP/CP Removal** - Strip VP, control points, and objective systems; building elimination + timeout draw
-  **Plans:** 3 plans
-  Plans:
-  - [ ] 27-01-PLAN.md -- Core VP/CP system removal (game_state, tick, setup, events)
-  - [ ] 27-02-PLAN.md -- Protocol, observation, orchestrator, replay/CLI cleanup
-  - [ ] 27-03-PLAN.md -- Python legacy method cleanup (validate_action, parse_llm_response)
+- [x] **Phase 27: Server VP/CP Removal** - Strip VP, control points, and objective systems; building elimination + timeout draw ✓
+  Plans: 3/3 complete
+  - [x] 27-01-PLAN.md -- Core VP/CP system removal (game_state, tick, setup, events)
+  - [x] 27-02-PLAN.md -- Protocol, observation, orchestrator, replay/CLI cleanup
+  - [x] 27-03-PLAN.md -- Python legacy method cleanup (validate_action, parse_llm_response)
 - [ ] **Phase 28: Replay Export Pipeline** - Every match auto-exports viewer-ready JSON with correct unit types
 - [ ] **Phase 29: Viewer Cleanup & Win Condition** - Dead VP code removed; scoreboard shows building counts
 - [ ] **Phase 30: Lighting, Terrain & Post-Processing** - Three-point lighting, shadows, Bloom, terrain readability
@@ -83,4 +82,4 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
 </details>
 
 ---
-*Last updated: 2026-02-20 -- Phase 27 planned (3 plans, 2 waves)*
+*Last updated: 2026-02-20 -- Phase 27 complete (3/3 plans, verified)*

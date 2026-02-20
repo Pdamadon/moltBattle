@@ -103,12 +103,12 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SRVR-01 | Phase 27 | Pending |
-| SRVR-02 | Phase 27 | Pending |
-| SRVR-03 | Phase 27 | Pending |
-| SRVR-04 | Phase 27 | Pending |
-| SRVR-05 | Phase 27 | Pending |
-| SRVR-06 | Phase 27 | Pending |
+| SRVR-01 | Phase 27 | Complete |
+| SRVR-02 | Phase 27 | Complete |
+| SRVR-03 | Phase 27 | Complete |
+| SRVR-04 | Phase 27 | Complete |
+| SRVR-05 | Phase 27 | Complete |
+| SRVR-06 | Phase 27 | Complete |
 | RPLY-01 | Phase 28 | Pending |
 | RPLY-02 | Phase 28 | Pending |
 | RPLY-03 | Phase 28 | Pending |
