@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 29 - Viewer Cleanup & Win Condition (IN PROGRESS)
-Plan: 1/2 executed
-Status: Plan 29-01 complete, Plan 29-02 ready (wave 2)
-Last activity: 2026-02-20 -- Completed 29-01-PLAN.md (viewer VP/CP cleanup + building_counts)
+Phase: 29 - Viewer Cleanup & Win Condition (COMPLETE)
+Plan: 2/2 executed
+Status: Phase 29 complete, ready for Phase 30
+Last activity: 2026-02-20 -- Completed 29-02-PLAN.md (scoreboard building counts + HealthBars perf fix)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [===.....] 3/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====....] 4/8 phases
 
 ## Performance Metrics
 
@@ -54,7 +54,8 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [===.....] 3/8 phases
 - recorder.finish() returns (Option<PathBuf>, ReplayFile) tuple for in-memory export
 - Auto-export JSON to exports/ subdirectory alongside .mbreplay files (fire-and-forget)
 - Viewer ObserveMessage now uses building_counts (control_points/vp removed from protocol type)
-- Scoreboard shows buildingCounts instead of VP (Plan 02 will fully rework scoreboard)
+- Scoreboard shows building counts per team with "Buildings" label, Draw handling for null winner
+- HealthBars uses per-entity child component pattern: useRef + useFrame for 60fps, zustand for ~10Hz re-renders
 - Team 1 upgrades prefixed with T2_ in merged upgrades array for replay
 
 ### Pending Todos
@@ -69,10 +70,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 29-01-PLAN.md
+Stopped at: Completed 29-02-PLAN.md (Phase 29 complete)
 Resume file: None
-Next up: Execute 29-02-PLAN.md (scoreboard rework)
+Next up: Phase 30 (viewer materials library)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 29-01 (viewer VP/CP cleanup + building_counts)*
+*Last updated: 2026-02-20 -- Completed 29-02 (scoreboard building counts + HealthBars perf fix)*
