@@ -8,7 +8,7 @@
 ### Server Cleanup
 
 - [ ] **SRVR-01**: VP fields, control point components, and objective systems removed from server codebase
-- [ ] **SRVR-02**: Old replays (v1.0-v3.0) still deserialize correctly after VP/CP removal (serde backward compat)
+- [ ] **SRVR-02**: Clean break on old replays -- delete all VP/CP fields and enum variants (no users, old replays are dev artifacts)
 - [ ] **SRVR-03**: System ordering chain reconnected after capture/VP system removal (death_system -> channeling_system)
 - [ ] **SRVR-04**: Observe protocol replaces VP/control_points with building_counts per team
 - [ ] **SRVR-05**: MatchEnd protocol replaces final_vp with winning team building count
