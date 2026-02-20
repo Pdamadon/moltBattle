@@ -1,8 +1,119 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import CustomShaderMaterial from 'three-custom-shader-material'
+
+// --- Resource positions (static, from MineralPatches.tsx / setup.rs) ---
+
+const MINERAL_POSITIONS: [number, number][] = [
+  [5,44],[5,46],[5,48],[5,50],[6,45],[6,49],
+  [90,44],[90,46],[90,48],[90,50],[89,45],[89,49],
+  [19,32],[19,34],[19,36],[19,38],[20,33],[20,37],
+  [76,32],[76,34],[76,36],[76,38],[75,33],[75,37],
+  [21,68],[21,70],[21,72],[21,74],[22,69],[22,73],
+  [74,68],[74,70],[74,72],[74,74],[73,69],[73,73],
+]
+
+const GAS_POSITIONS: [number, number][] = [
+  [11,46],[84,46],[25,35],[70,35],[27,71],[68,71],
+]
+
+// --- GLSL shaders (module-level, never re-created) ---
+
+const terrainVertexShader = /* glsl */ `
+  varying vec2 vWorldPos;
+
+  void main() {
+    // CSM provides csm_Position etc.
+    // Compute world position for noise and edge fade in fragment shader.
+    // The plane is rotated -PI/2 around X, so local XY maps to world XZ.
+    // We apply the model matrix to get true world coords.
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vWorldPos = worldPos.xz;
+  }
+`
+
+const terrainFragmentShader = /* glsl */ `
+  varying vec2 vWorldPos;
+
+  uniform vec2 uMineralPositions[36];
+  uniform vec2 uGasPositions[6];
+  uniform int uMineralCount;
+  uniform int uGasCount;
+
+  // Simple hash-based pseudo-noise
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f); // smoothstep interpolation
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  void main() {
+    // 1. Noise color variation -- subtle modulation of vertex color
+    float n = noise(vWorldPos * 0.5);
+    // Map noise from [0,1] to [-1,1] range, then scale to ~4% amplitude
+    float noiseOffset = (n - 0.5) * 0.08;
+    csm_DiffuseColor.rgb += noiseOffset;
+
+    // 2. Edge fade -- fade to transparent near map boundaries
+    // Map center is (48, 48), half-size is 48
+    // Start fading at 44 units from center (4-unit fade zone at each edge)
+    vec2 distFromCenter = abs(vWorldPos - vec2(48.0, 48.0));
+    float maxDist = max(distFromCenter.x, distFromCenter.y);
+    float edgeFade = 1.0 - smoothstep(44.0, 48.0, maxDist);
+    csm_DiffuseColor.a *= edgeFade;
+
+    // 3. Resource ground tints
+    // Mineral tint: faint blue (#3b82f6)
+    float mineralInfluence = 0.0;
+    for (int i = 0; i < 36; i++) {
+      if (i >= uMineralCount) break;
+      float d = distance(vWorldPos, uMineralPositions[i]);
+      mineralInfluence = max(mineralInfluence, 1.0 - smoothstep(0.0, 2.5, d));
+    }
+    csm_DiffuseColor.rgb = mix(
+      csm_DiffuseColor.rgb,
+      vec3(0.231, 0.510, 0.965), // #3b82f6
+      mineralInfluence * 0.10
+    );
+
+    // Gas tint: faint green (#10b981)
+    float gasInfluence = 0.0;
+    for (int i = 0; i < 6; i++) {
+      if (i >= uGasCount) break;
+      float d = distance(vWorldPos, uGasPositions[i]);
+      gasInfluence = max(gasInfluence, 1.0 - smoothstep(0.0, 2.5, d));
+    }
+    csm_DiffuseColor.rgb = mix(
+      csm_DiffuseColor.rgb,
+      vec3(0.063, 0.725, 0.506), // #10b981
+      gasInfluence * 0.10
+    );
+  }
+`
 
 export default function Terrain() {
   const meshRef = useRef<THREE.Mesh>(null)
+
+  // Uniforms for resource positions (static, never changes)
+  const terrainUniforms = useMemo(() => ({
+    uMineralPositions: {
+      value: MINERAL_POSITIONS.map(([x, y]) => new THREE.Vector2(x, y)),
+    },
+    uGasPositions: {
+      value: GAS_POSITIONS.map(([x, y]) => new THREE.Vector2(x, y)),
+    },
+    uMineralCount: { value: MINERAL_POSITIONS.length },
+    uGasCount: { value: GAS_POSITIONS.length },
+  }), [])
 
   useEffect(() => {
     if (!meshRef.current) return
@@ -86,30 +197,25 @@ export default function Terrain() {
       }
     }
 
+    // Set vertex Y positions based on elevation
     // PlaneGeometry with 95 segments = 96 vertices per axis
-    // Vertex at (vx, vy) corresponds to map position (vx, vy)
-    // position array has (96*96) vertices * 3 components (x,y,z)
-
+    // position.setY takes vertex index (not component offset)
     for (let vy = 0; vy < 96; vy++) {
       for (let vx = 0; vx < 96; vx++) {
         const vertexIndex = vy * 96 + vx
-        const positionIndex = vertexIndex * 3
-
-        // Set Y coordinate based on elevation (0.5 units per elevation level)
         const elev = elevation[vy * 96 + vx]
-        position.setY(positionIndex, elev * 0.5)
+        position.setY(vertexIndex, elev * 0.5)
       }
     }
 
     position.needsUpdate = true
 
-    // Vertex colors: low ground, high ground, obstacles
+    // Vertex colors: muted neutral palette
     const colors = new Float32Array(96 * 96 * 3)
 
-    // Color palette
-    const lowGroundColor = new THREE.Color('#2d3748')
-    const highGroundColor = new THREE.Color('#4a5568')
-    const obstacleColor = new THREE.Color('#1a1a2e')
+    const lowGroundColor = new THREE.Color('#8b8578')   // warm gray/tan
+    const highGroundColor = new THREE.Color('#a09888')   // lighter warm gray
+    const obstacleColor = new THREE.Color('#5c564e')     // darker brown-gray
 
     for (let vy = 0; vy < 96; vy++) {
       for (let vx = 0; vx < 96; vx++) {
@@ -132,12 +238,7 @@ export default function Terrain() {
     }
 
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-
-    // Enable vertex colors
-    const material = meshRef.current.material as THREE.MeshStandardMaterial
-    material.vertexColors = true
-    material.needsUpdate = true
-
+    geometry.computeVertexNormals()
   }, [])
 
   return (
@@ -148,7 +249,14 @@ export default function Terrain() {
       receiveShadow
     >
       <planeGeometry args={[96, 96, 95, 95]} />
-      <meshStandardMaterial />
+      <CustomShaderMaterial
+        baseMaterial={THREE.MeshStandardMaterial}
+        vertexShader={terrainVertexShader}
+        fragmentShader={terrainFragmentShader}
+        uniforms={terrainUniforms}
+        vertexColors
+        transparent
+      />
     </mesh>
   )
 }
