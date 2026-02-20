@@ -75,6 +75,9 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
   - [x] 28-02-PLAN.md -- Auto-export hook in orchestrator
   - [x] 28-03-PLAN.md -- Viewer JSON replay loading + URL parameter support
 - [ ] **Phase 29: Viewer Cleanup & Win Condition** - Dead VP code removed; scoreboard shows building counts
+  Plans: 2 plans
+  - [ ] 29-01-PLAN.md -- Protocol types, store cleanup, ControlPoints deletion, replay compat
+  - [ ] 29-02-PLAN.md -- Scoreboard building counts + HealthBars performance fix
 - [ ] **Phase 30: Lighting, Terrain & Post-Processing** - Three-point lighting, shadows, Bloom, terrain readability
 - [ ] **Phase 31: Distinct Entity Meshes** - 8 unit types and 8 building types with recognizable silhouettes
 - [ ] **Phase 32: Combat Visual Feedback** - Death effects, destruction animations, attack trails, screen shake
