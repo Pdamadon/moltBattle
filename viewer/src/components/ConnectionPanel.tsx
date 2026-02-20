@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { useViewerStore } from '../store/viewerStore';
 import { spectatorClient } from '../systems/WebSocketClient';
@@ -13,6 +13,32 @@ export default function ConnectionPanel() {
   const [matchId, setMatchId] = useState('');
   const [perspective, setPerspective] = useState<'full' | 'team_0' | 'team_1'>('full');
 
+  // Replay loading/error state
+  const [replayError, setReplayError] = useState<string | null>(null);
+  const [replayLoading, setReplayLoading] = useState(false);
+
+  // Auto-load replay from ?replay=<url> URL parameter
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const replayUrl = params.get('replay');
+    if (replayUrl) {
+      (async () => {
+        setReplayLoading(true);
+        setReplayError(null);
+        try {
+          await replayPlayer.loadFromUrl(replayUrl);
+          replayPlayer.start();
+        } catch (err) {
+          console.error('[ConnectionPanel] Failed to load replay from URL:', err);
+          const message = err instanceof Error ? err.message : 'Unknown error';
+          setReplayError(`Failed to load replay from URL: ${message}`);
+        } finally {
+          setReplayLoading(false);
+        }
+      })();
+    }
+  }, []);
+
   // Hide panel when connected to live match or replay is loaded
   if (connected || mode === 'replay') {
     return null;
@@ -20,9 +46,10 @@ export default function ConnectionPanel() {
 
   const handleConnect = () => {
     if (!matchId.trim()) {
-      alert('Please enter a Match ID');
+      setReplayError('Please enter a Match ID');
       return;
     }
+    setReplayError(null);
     spectatorClient.connect(serverUrl, matchId, perspective);
   };
 
@@ -30,12 +57,17 @@ export default function ConnectionPanel() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    setReplayLoading(true);
+    setReplayError(null);
     try {
       await replayPlayer.loadFromFile(file);
       replayPlayer.start();
     } catch (err) {
       console.error('[ConnectionPanel] Failed to load replay:', err);
-      alert('Failed to load replay file. Please check the file format.');
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      setReplayError(`Failed to load replay: ${message}. Check the file format and try again.`);
+    } finally {
+      setReplayLoading(false);
     }
   };
 
@@ -56,6 +88,38 @@ export default function ConnectionPanel() {
             {connected ? 'Connected' : 'Disconnected'}
           </span>
         </div>
+
+        {/* Inline Error Display */}
+        {replayError && (
+          <div style={styles.errorContainer}>
+            <span style={styles.errorText}>{replayError}</span>
+            <div style={styles.errorButtons}>
+              <button
+                onClick={() => setReplayError(null)}
+                style={styles.errorButton}
+              >
+                Dismiss
+              </button>
+              <button
+                onClick={() => {
+                  setReplayError(null);
+                  document.querySelector<HTMLInputElement>('input[type="file"]')?.click();
+                }}
+                style={styles.retryButton}
+              >
+                Try Again
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Loading Spinner */}
+        {replayLoading && (
+          <div style={styles.loadingContainer}>
+            <div style={styles.spinner} />
+            <span style={styles.loadingText}>Loading replay...</span>
+          </div>
+        )}
 
         {/* Live Spectate Section */}
         <div style={styles.section}>
@@ -160,6 +224,64 @@ const styles: Record<string, React.CSSProperties> = {
   statusText: {
     fontSize: '14px',
     color: '#cbd5e0',
+  },
+  errorContainer: {
+    marginBottom: '16px',
+    padding: '10px',
+    backgroundColor: 'rgba(245, 101, 101, 0.15)',
+    border: '1px solid #f56565',
+    borderRadius: '4px',
+  },
+  errorText: {
+    display: 'block',
+    fontSize: '13px',
+    color: '#fc8181',
+    marginBottom: '8px',
+    lineHeight: '1.4',
+  },
+  errorButtons: {
+    display: 'flex',
+    gap: '8px',
+  },
+  errorButton: {
+    padding: '4px 12px',
+    backgroundColor: '#4a5568',
+    color: 'white',
+    border: 'none',
+    borderRadius: '4px',
+    fontSize: '12px',
+    cursor: 'pointer',
+  },
+  retryButton: {
+    padding: '4px 12px',
+    backgroundColor: '#e53e3e',
+    color: 'white',
+    border: 'none',
+    borderRadius: '4px',
+    fontSize: '12px',
+    cursor: 'pointer',
+  },
+  loadingContainer: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    marginBottom: '16px',
+    padding: '10px',
+    backgroundColor: 'rgba(66, 153, 225, 0.15)',
+    border: '1px solid #4299e1',
+    borderRadius: '4px',
+  },
+  spinner: {
+    width: '16px',
+    height: '16px',
+    border: '2px solid rgba(255, 255, 255, 0.3)',
+    borderTopColor: '#4299e1',
+    borderRadius: '50%',
+    animation: 'spin 0.8s linear infinite',
+  },
+  loadingText: {
+    fontSize: '13px',
+    color: '#90cdf4',
   },
   section: {
     marginBottom: '20px',

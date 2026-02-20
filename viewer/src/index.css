@@ -397,3 +397,10 @@ body {
   color: #f56565;
   font-weight: 600;
 }
+
+/* Spinner animation for loading states */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
