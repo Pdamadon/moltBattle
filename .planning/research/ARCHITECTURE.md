@@ -1,1411 +1,821 @@
-# RTS Expansion Architecture Integration
+# Architecture Patterns: v4.0 Visual Overhaul, VP/CP Removal, Auto-Export
 
-**Project:** MoltBots RTS Expansion
-**Researched:** 2026-02-14
-**Domain:** bevy_ecs architecture for RTS economy, production, and building systems
-**Confidence:** HIGH
+**Domain:** Three.js viewer visual overhaul, Rust server dead code removal, replay auto-export
+**Researched:** 2026-02-20
+**Confidence:** HIGH (verified against existing codebase + official library docs)
 
 ## Executive Summary
 
-The RTS expansion adds economy (minerals/gas), buildings (8 types), production queues, upgrades, and 5 new unit types to the existing 64x64 tactical battleground. The expansion requires careful integration with the existing bevy_ecs architecture, expanding the map to 96x96, and adding 8+ new systems while preserving determinism.
+v4.0 touches three architectural domains that are largely independent but share data contract boundaries. The viewer visual overhaul restructures how Three.js materials, shaders, lighting, and post-processing are organized in the React Three Fiber app. The server VP/CP removal strips dead systems and components from the Bevy ECS while preserving backward compatibility for existing replay files and protocol consumers. Auto-export JSON replays hooks into the match lifecycle orchestrator to eliminate the manual CLI step.
 
-**Key architectural decisions:**
-- New components follow existing patterns (Building mirrors Unit, ProductionQueue as component not resource)
-- New systems integrate into existing explicit ordering chain (.after() relationships)
-- Map expansion requires GameMap refactor but pathfinding algorithm stays the same
-- Balance config should be data-driven (RON/JSON file) not hardcoded
-- Build order: Economy foundation → Buildings → Production → Combat updates → Upgrades
+**Key finding:** The viewer is architecturally well-structured for a visual overhaul. It already uses InstancedMesh for units (good), Zustand for state (good), and component separation for scene elements (good). The main gap is: all materials are inline `<meshStandardMaterial />` with no shared material system, no post-processing pipeline, and no custom shaders. The overhaul adds these layers without restructuring the component hierarchy.
 
-**Critical integration points:**
-1. GameMap must track dynamic obstacles (buildings block pathfinding)
-2. Resource system expands from single Energy resource to Minerals/Gas/Supply tracking
-3. Protocol gains 7 new ClientMessage variants, Observe gains buildings/resources/upgrades
-4. System ordering adds 8 new systems in dependency chain after existing 12
+**Key finding:** VP/CP removal is straightforward because VP is already vestigial -- `WinReason::VpThreshold` is marked as "Legacy -- no longer triggered (kept for replay compat)" in `game_state.rs`. The primary win condition is already Elimination. Removal requires careful serde handling in snapshot deserialization for old replays.
 
-## Existing Architecture Analysis
+## Recommended Architecture
 
-### Current Component Structure
+### Overall Architecture (After v4.0)
 
-```rust
-// Units (4 types: Tank, Skirmisher, Disruptor, Scout)
-Unit { unit_type, id, team }
-Health { current, max }
-AttackState { cooldown_remaining }
-MovementTarget { path, path_index }
-Alive | Dead { respawn_timer }
-FixedPos, FixedVel
+```
+Viewer (TypeScript/React)
+  Canvas (R3F)
+    Lighting (dedicated component)
+    Battlefield
+      Terrain (custom shader material)
+      MineralPatches (shared emissive material)
+      Buildings (instanced, team-colored material)
+      Units (instanced, custom shader material per type)
+      ResourceNodes (shared material)
+      HealthBars (Html overlay, unchanged)
+      ProductionIndicators (Html overlay, unchanged)
+    EffectComposer (post-processing)
+      Bloom
+      ToneMapping
+    OrbitControls
 
-// Objectives (control points and resource nodes)
-ControlPoint { id, position, owner, capture_progress }
-ResourceNode { id, position, available, respawn_timer, energy_grant }
-Channeling { node_entity, ticks_remaining }
-
-// Fog of War
-FogState { visibility_grid: Vec<bool> }
+Server (Rust/Bevy ECS)
+  Systems: 24 -> 22 (capture_system and vp_generation_system removed)
+  Components: ControlPoint removed, ResourceNode preserved
+  Resources: MatchState.vp/owned_objectives zeroed but kept in struct
+  Protocol: control_points/vp fields emit empty/zero (backward compat)
+  Replay: snapshot deserialization uses #[serde(default)] for removed fields
+  Auto-export: orchestrator.run() writes JSON alongside .mbreplay
 ```
 
-### Current Resource Structure
+### Component Boundaries
 
-```rust
-GameMap { width: 64, height: 64, walkable: Vec<bool> }
-MatchState { phase, vp: [u32; 2], winner, win_reason }
-TeamEnergy { energy: [Energy; 2] }
-TeamVisibility { visibility: [FogState; 2] }
-EventLog { events: VecDeque<GameEvent> }
-SimRng { rng: ChaCha8Rng }
-TickCounter { current: u64 }
-MatchConfig { max_ticks, ticks_per_second }
+| Component | Responsibility | Communicates With |
+|-----------|---------------|-------------------|
+| `Viewer.tsx` | Canvas, lighting, camera, post-processing | Battlefield, EffectComposer |
+| `Battlefield.tsx` | Scene graph root for game entities | All entity components |
+| `Units.tsx` | Instanced rendering of all unit types | gameStore (positions), materials lib |
+| `Buildings.tsx` | Per-building mesh rendering | gameStore (building state), materials lib |
+| `Terrain.tsx` | Ground plane with custom shader | None (static after init) |
+| `materials/` (NEW) | Shared material definitions | All renderable components |
+| `shaders/` (NEW) | GLSL shader source files | materials/ |
+| `MatchOrchestrator` (Rust) | Match lifecycle, auto-export trigger | ReplayRecorder, JSON exporter |
+| `observation.rs` (Rust) | Protocol message construction | Reads from ECS world |
+| `snapshot.rs` (Rust) | Replay snapshot serialization | WorldStateData (serde) |
+
+### Data Flow
+
+**Viewer rendering pipeline (current):**
+```
+gameStore.units -> Units.tsx -> InstancedMesh(meshStandardMaterial) -> WebGL
 ```
 
-### Current System Ordering (12 systems)
-
-```rust
-// Explicit .after() chain ensures deterministic execution
-fog_system
-movement_system.after(fog_system)
-combat_system.after(movement_system)
-death_system.after(combat_system)
-respawn_system.after(death_system)
-capture_system.after(respawn_system)
-vp_generation_system.after(capture_system)
-channeling_system.after(vp_generation_system)
-resource_respawn_system.after(channeling_system)
-buff_tick_system.after(resource_respawn_system)
-cooldown_tick_system.after(buff_tick_system)
-win_check_system.after(cooldown_tick_system)
+**Viewer rendering pipeline (v4.0):**
+```
+gameStore.units -> Units.tsx -> InstancedMesh(unitShaderMaterial) -> WebGL
+                                                                      |
+                                                              EffectComposer
+                                                                      |
+                                                            Bloom + ToneMapping
+                                                                      |
+                                                                   Screen
 ```
 
-**Key observation:** Every system has explicit ordering. No scheduling ambiguities. This MUST be preserved for determinism.
+**Auto-export data flow:**
+```
+MatchOrchestrator.run()
+  -> match ends
+  -> ReplayRecorder.finish() -> .mbreplay file (existing)
+  -> export_replay_to_json() -> .json file (NEW: automatic)
+```
 
-## New Component Architecture
+## Pattern 1: Material Library for Reusability
 
-### Building Components
+### What
+Centralize material definitions into a `viewer/src/materials/` directory with shared, memoized material instances. Replace inline `<meshStandardMaterial />` declarations with imported material references.
 
-```rust
-/// Building component - core identity
-#[derive(Component)]
-pub struct Building {
-    pub building_type: BuildingType,
-    pub id: BuildingId,           // New ID type: BuildingId(team, sequence)
-    pub team: TeamId,
-}
+### Why
+Currently every component creates its own materials inline. This causes:
+- Duplicate material objects on the GPU (8 unit types each create their own `meshStandardMaterial`)
+- No consistent visual language (team colors defined in 4 different files)
+- Impossible to add shader effects without touching every component
+- No material reuse across component boundaries
 
-/// Building type enumeration
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BuildingType {
-    TownHall,      // Worker production, mineral drop-off, +10 supply
-    Barracks,      // Marines, Marauders, Scouts
-    Armory,        // Tanks, Firebats, weapon/armor upgrades
-    TechLab,       // Disruptors, Snipers, tech upgrades
-    Refinery,      // Gas harvesting (placed on geysers)
-    Turret,        // Static defense
-    SupplyDepot,   // +10 supply capacity
-    Watchtower,    // Vision only
-}
+### Structure
 
-/// Building health - mirrors Unit Health
-#[derive(Component)]
-pub struct BuildingHealth {
-    pub current: Hp,
-    pub max: Hp,
-}
+```
+viewer/src/materials/
+  index.ts           -- Re-exports all materials
+  teamColors.ts      -- Canonical team color definitions
+  unitMaterials.ts   -- Per-unit-type materials (MeshStandardMaterial or custom)
+  buildingMaterials.ts  -- Building materials with construction state support
+  terrainMaterial.ts    -- Custom shader material for terrain
+  resourceMaterials.ts  -- Mineral, gas, resource node materials
+```
 
-/// Building placement footprint
-#[derive(Component)]
-pub struct Footprint {
-    pub top_left: (usize, usize),   // Grid coordinates
-    pub width: usize,                // e.g., 4 for Town Hall (4x4)
-    pub height: usize,
-}
+### Implementation
 
-/// Construction progress
-#[derive(Component)]
-pub struct UnderConstruction {
-    pub builder_entity: Entity,      // Worker building this
-    pub ticks_remaining: u32,
-    pub total_ticks: u32,           // For HP scaling (starts at 10%, scales to 100%)
-}
+```typescript
+// materials/teamColors.ts
+import * as THREE from 'three';
 
-/// Production queue (per building)
-#[derive(Component)]
-pub struct ProductionQueue {
-    pub queue: VecDeque<UnitType>,  // Up to 5 units queued
-    pub current: Option<ProductionInProgress>,
-    pub rally_point: Option<(usize, usize)>,
-}
+export const TEAM_COLORS = {
+  0: new THREE.Color(0x3b82f6),  // Blue
+  1: new THREE.Color(0xef4444),  // Red
+} as const;
 
-#[derive(Debug, Clone)]
-pub struct ProductionInProgress {
-    pub unit_type: UnitType,
-    pub ticks_remaining: u32,
-}
+export const DEAD_COLOR = new THREE.Color(0x666666);
 
-/// Research progress
-#[derive(Component)]
-pub struct ResearchInProgress {
-    pub upgrade: UpgradeType,
-    pub ticks_remaining: u32,
-}
+// materials/unitMaterials.ts
+import * as THREE from 'three';
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UpgradeType {
-    WeaponsLevel1, WeaponsLevel2, WeaponsLevel3,
-    ArmorLevel1, ArmorLevel2, ArmorLevel3,
-    StimPack, SiegeMode, Cloak, EnhancedOptics,
+// Shared across all unit InstancedMesh instances
+// One material per unit type allows per-type visual differentiation
+export const unitMaterial = new THREE.MeshStandardMaterial({
+  roughness: 0.4,
+  metalness: 0.6,
+  // Per-instance color set via instanceColor attribute
+});
+
+// For emissive glow on special units (Disruptor, energy units)
+export const emissiveUnitMaterial = new THREE.MeshStandardMaterial({
+  roughness: 0.3,
+  metalness: 0.7,
+  emissive: new THREE.Color(0x6366f1),
+  emissiveIntensity: 0.5,
+});
+```
+
+### Migration Path
+1. Create `materials/teamColors.ts` -- extract team color constants from Units.tsx, Buildings.tsx, ControlPoints.tsx, ResourceNodes.tsx
+2. Create `materials/unitMaterials.ts` -- replace inline `<meshStandardMaterial />` in Units.tsx
+3. Create `materials/buildingMaterials.ts` -- replace inline materials in Buildings.tsx
+4. Create `materials/resourceMaterials.ts` -- replace inline materials in MineralPatches.tsx, ResourceNodes.tsx
+5. Each component imports from materials/ instead of defining inline
+
+### Performance Consideration
+Shared material instances mean the GPU uploads one material object that multiple meshes reference. This is already partially happening with InstancedMesh (which shares material across instances), but currently each UnitTypeGroup creates a new `meshStandardMaterial` on render. Memoized materials fix this.
+
+## Pattern 2: Post-Processing Pipeline
+
+### What
+Add `@react-three/postprocessing` EffectComposer with Bloom and ToneMapping effects to the existing Canvas without disrupting the current render pipeline.
+
+### Why
+The viewer currently renders with flat lighting and no post-processing effects. Adding bloom creates visual feedback for:
+- Emissive mineral patches (already have emissiveIntensity but no bloom to amplify it)
+- Construction glow on buildings (yellow emissive during construction)
+- Combat effects (damage, abilities) in future iterations
+- Overall scene polish (tone mapping for better color)
+
+### Integration Point
+
+Post-processing wraps around existing scene content inside the Canvas. It does NOT require restructuring any existing components.
+
+```typescript
+// Viewer.tsx (modified)
+import { EffectComposer, Bloom, ToneMapping } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
+
+export default function Viewer() {
+  return (
+    <Canvas camera={{ position: [48, 70, 85], fov: 50 }} shadows>
+      {/* Lighting -- extracted to dedicated section */}
+      <SceneLighting />
+
+      {/* Grid overlay (unchanged) */}
+      <Grid ... />
+
+      {/* Game entities (unchanged) */}
+      <Battlefield />
+
+      {/* Post-processing (NEW) */}
+      <EffectComposer>
+        <Bloom
+          luminanceThreshold={1}    // Only bloom materials with color > 1.0
+          luminanceSmoothing={0.9}
+          intensity={0.5}
+          mipmapBlur
+        />
+        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      </EffectComposer>
+
+      {/* Camera controls (unchanged) */}
+      <OrbitControls ... />
+    </Canvas>
+  );
 }
 ```
 
-**Design rationale:**
-- Building mirrors Unit component structure (Building/BuildingHealth vs Unit/Health)
-- ProductionQueue is a COMPONENT not a Resource (per-building state, not global)
-- UnderConstruction component added during construction, removed on completion
-- Footprint component enables dynamic obstacle tracking for pathfinding
+### How Bloom Is Selective
 
-### Worker Unit Components
+Bloom with `luminanceThreshold={1}` is selective by default. Only materials with color values exceeding 1.0 (HDR range) will glow. This is controlled per-material by setting `emissiveIntensity > 1` on materials that should bloom:
 
-```rust
-/// Worker-specific state
-#[derive(Component)]
-pub struct Worker {
-    pub state: WorkerState,
-}
+```typescript
+// Mineral patches glow
+<meshStandardMaterial
+  color="#60a5fa"
+  emissive="#3b82f6"
+  emissiveIntensity={2.0}   // > 1.0 = will bloom
+/>
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WorkerState {
-    Idle,
-    MovingToResource,
-    Harvesting { ticks_remaining: u32 },
-    ReturningCargo,
-    MovingToBuildSite,
-    Constructing,
-}
+// Buildings during construction glow
+<meshStandardMaterial
+  emissive="#fbbf24"
+  emissiveIntensity={isConstructing ? 2.0 : 0}
+/>
 
-/// Resource cargo (only on workers)
-#[derive(Component)]
-pub struct Cargo {
-    pub resource_type: ResourceType,
-    pub amount: u32,
-}
+// Normal units do NOT glow
+<meshStandardMaterial
+  roughness={0.4}
+  metalness={0.6}
+  // No emissive or emissiveIntensity < 1 = no bloom
+/>
+```
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ResourceType {
-    Minerals,
-    Gas,
+### Package Requirements
+
+```bash
+npm install @react-three/postprocessing postprocessing
+```
+
+Current Three.js version is `^0.171.0`. `@react-three/postprocessing` v3.x is compatible with Three.js r150+. Version pinning recommended:
+
+```json
+"@react-three/postprocessing": "^3.0.0",
+"postprocessing": "^6.37.0"
+```
+
+### Performance Impact
+EffectComposer adds one additional render pass. With Bloom using `mipmapBlur`, the performance cost is approximately 1-2ms per frame at 1080p. For a scene with ~100 entities (most instanced), this is negligible. The `flat` prop on Canvas should be removed when adding tone mapping (they conflict).
+
+## Pattern 3: Lighting Architecture
+
+### What
+Extract lighting into a dedicated component and enhance from the current basic setup (ambient + single directional) to a more polished configuration.
+
+### Current State
+
+```typescript
+// Viewer.tsx (current)
+<ambientLight intensity={0.6} />
+<directionalLight
+  position={[60, 80, 60]}
+  intensity={0.8}
+  castShadow
+  shadow-mapSize-width={2048}
+  shadow-mapSize-height={2048}
+/>
+```
+
+### Recommended Architecture
+
+```typescript
+// components/SceneLighting.tsx (NEW)
+export default function SceneLighting() {
+  return (
+    <>
+      {/* Ambient fill -- slightly blue for depth */}
+      <ambientLight intensity={0.3} color="#b4c6e7" />
+
+      {/* Primary directional -- warm sun */}
+      <directionalLight
+        position={[60, 80, 40]}
+        intensity={1.2}
+        color="#fff5e6"
+        castShadow
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-camera-left={-60}
+        shadow-camera-right={60}
+        shadow-camera-top={60}
+        shadow-camera-bottom={-60}
+        shadow-bias={-0.001}
+      />
+
+      {/* Fill light from opposite side -- cool blue */}
+      <directionalLight
+        position={[-40, 40, -30]}
+        intensity={0.3}
+        color="#7aa2d6"
+      />
+
+      {/* Rim/back light for unit silhouettes */}
+      <directionalLight
+        position={[0, 20, -60]}
+        intensity={0.2}
+        color="#ffffff"
+      />
+    </>
+  );
 }
 ```
 
-**Design rationale:**
-- Worker is a UnitType variant (like Tank, Marine)
-- Worker-specific behavior gated by Worker component presence
-- Cargo component added/removed dynamically (not all workers carry cargo always)
+### Rationale
+- Three-point lighting (key, fill, rim) creates depth and visual separation between units and terrain
+- Warm key + cool fill creates natural color contrast
+- Shadow bias prevents shadow acne on terrain plane
+- Ambient reduced from 0.6 to 0.3 (post-processing tone mapping compensates)
+- `flat` prop removed from Canvas to enable proper tone mapping
 
-### Resource Patch Components
+## Pattern 4: Scene Graph for 100+ Entity Performance
+
+### What
+Maintain the existing instanced rendering pattern for units while ensuring new visual features do not create per-entity draw calls.
+
+### Current Performance Profile
+
+The viewer already uses good patterns:
+- **Units:** InstancedMesh per unit type (8 instances max, ~22 units total = 8 draw calls)
+- **Buildings:** Individual meshes per building (up to ~20 buildings = 20 draw calls)
+- **Terrain:** Single PlaneGeometry (1 draw call)
+- **Mineral patches:** Individual meshes (36 = 36 draw calls)
+- **Health bars:** Html overlay via drei (DOM, not WebGL)
+
+**Total draw calls estimate:** ~70 (well under the 200-300 performance budget for 60fps)
+
+### Optimization Opportunities for v4.0
+
+**Buildings -- switch to InstancedMesh:**
+Currently Buildings.tsx renders each building as an individual `<mesh>`. With 8 building types and up to 20+ buildings per team, this could reach 40+ draw calls. Switch to instanced rendering grouped by building type (same pattern as Units.tsx):
+
+```typescript
+// Buildings.tsx (v4.0 pattern)
+function BuildingTypeGroup({ buildingType, buildings }) {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const tempMatrix = useMemo(() => new THREE.Matrix4(), []);
+
+  useFrame(() => {
+    buildings.forEach((building, i) => {
+      tempMatrix.makeScale(1, building.construction_progress / 100, 1);
+      tempMatrix.setPosition(centerX, heightOffset, centerY);
+      meshRef.current.setMatrixAt(i, tempMatrix);
+      meshRef.current.setColorAt(i, teamColor);
+    });
+    meshRef.current.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={meshRef} args={[geometry, material, buildings.length]}>
+      {/* material from materials/ library */}
+    </instancedMesh>
+  );
+}
+```
+
+**Mineral patches -- switch to InstancedMesh:**
+36 identical cone meshes can be one instanced draw call. Static positions mean instance matrix only needs to be set once on mount, not per frame.
+
+### Draw Call Budget (v4.0)
+
+| Entity Type | Current | v4.0 | Draw Calls |
+|-------------|---------|------|-----------|
+| Terrain | Mesh | Mesh | 1 |
+| Grid | Mesh | Mesh | 1 |
+| Units (8 types) | Instanced | Instanced | 8 |
+| Buildings (8 types) | Individual | Instanced | 8 |
+| Mineral patches | Individual | Instanced | 1 |
+| Gas geysers | Individual | Instanced | 1 |
+| Resource nodes | Individual | Individual | ~4 |
+| Health bars | DOM overlay | DOM overlay | 0 |
+| Post-processing | n/a | EffectComposer | +1 pass |
+| **Total** | **~70** | **~25** | **Significant reduction** |
+
+## Pattern 5: Removing VP/ControlPoints from Bevy ECS
+
+### What
+Remove the capture_system, vp_generation_system, ControlPoint component, and related event types from the server while maintaining backward compatibility for:
+1. Existing `.mbreplay` files (binary, postcard-serialized)
+2. Existing JSON replay exports
+3. Protocol messages consumed by viewer and agents
+
+### Removal Scope
+
+**Files to delete entirely:**
+- `src/systems/objectives.rs` -- capture_system, vp_generation_system, spawn_control_points
+
+**Components to remove:**
+- `src/components/objective.rs` -- Remove `ControlPoint` struct (keep `ResourceNode`, `Channeling`)
+
+**Types to remove from active use (keep for serde compat):**
+- `src/types/event.rs` -- Keep `ObjectiveCaptured`, `ObjectiveNeutralized`, `CaptureProgressChanged` enum variants but they will never be emitted
+- `src/resources/game_state.rs` -- Keep `WinReason::VpThreshold` variant (already marked legacy)
+
+### Serde Backward Compatibility Strategy
+
+**The critical constraint:** `WorldStateData` in `snapshot.rs` includes `control_points: Vec<ControlPointData>`. Old replays have serialized control point data. If we remove `ControlPointData` from the struct, deserialization of old replays will fail.
+
+**Pattern: Keep struct, emit empty:**
 
 ```rust
-/// Mineral patch (finite resource)
-#[derive(Component)]
-pub struct MineralPatch {
-    pub id: ResourceId,
+// snapshot.rs -- KEEP the struct for deserialization
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ControlPointData {
+    pub id: u8,
     pub position: (usize, usize),
-    pub remaining: u32,          // Starts at 1500, depletes to 0
-    pub harvest_rate: u32,       // 8 minerals per trip
+    pub owner: Option<u8>,
+    pub capture_progress: i32,
+    pub vp_accumulator: u32,
 }
 
-/// Gas geyser (requires Refinery building)
-#[derive(Component)]
-pub struct GasGeyser {
-    pub id: ResourceId,
-    pub position: (usize, usize),
-    pub refinery: Option<Entity>,  // Building entity on this geyser
+// WorldStateData -- KEEP the field
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WorldStateData {
+    pub tick: u64,
+    pub match_state: MatchStateData,
+    pub units: Vec<UnitStateData>,
+    pub control_points: Vec<ControlPointData>,  // Always empty in v4.0+
+    pub resource_nodes: Vec<ResourceNodeData>,
 }
 
-/// Refinery assignment (component on Worker entities)
-#[derive(Component)]
-pub struct AssignedToRefinery {
-    pub refinery_entity: Entity,
-    pub geyser_entity: Entity,
-}
-```
-
-**Design rationale:**
-- MineralPatch is finite (removes entity when depleted, forces expansion)
-- GasGeyser references Refinery building entity (workers query both)
-- Workers assigned to refinery have special component tracking assignment
-
-## New Resource Architecture
-
-### Global Resources Expansion
-
-```rust
-/// Team resources (replaces TeamEnergy)
-#[derive(Resource)]
-pub struct TeamResources {
-    pub minerals: [u32; 2],
-    pub gas: [u32; 2],
-    pub supply_used: [u32; 2],
-    pub supply_cap: [u32; 2],
-}
-
-impl TeamResources {
-    pub fn can_afford(&self, team: u8, cost: &ResourceCost) -> bool {
-        let t = team as usize;
-        self.minerals[t] >= cost.minerals
-            && self.gas[t] >= cost.gas
-            && self.supply_used[t] + cost.supply <= self.supply_cap[t]
-    }
-
-    pub fn spend(&mut self, team: u8, cost: &ResourceCost) {
-        let t = team as usize;
-        self.minerals[t] -= cost.minerals;
-        self.gas[t] -= cost.gas;
-        self.supply_used[t] += cost.supply;
-    }
-
-    pub fn refund(&mut self, team: u8, cost: &ResourceCost, percentage: f32) {
-        let t = team as usize;
-        self.minerals[t] += (cost.minerals as f32 * percentage) as u32;
-        self.gas[t] += (cost.gas as f32 * percentage) as u32;
-        // Supply not refunded until unit dies
-    }
-}
-
-/// Upgrade state (global per team)
-#[derive(Resource)]
-pub struct TeamUpgrades {
-    pub weapons_level: [u32; 2],    // 0-3
-    pub armor_level: [u32; 2],      // 0-3
-    pub stim_pack: [bool; 2],
-    pub siege_mode: [bool; 2],
-    pub cloak: [bool; 2],
-    pub enhanced_optics: [bool; 2],
-}
-
-/// Balance configuration (loaded from file, not hardcoded)
-#[derive(Resource)]
-pub struct BalanceConfig {
-    pub units: HashMap<UnitType, UnitBalanceData>,
-    pub buildings: HashMap<BuildingType, BuildingBalanceData>,
-    pub upgrades: HashMap<UpgradeType, UpgradeBalanceData>,
-    pub damage_multipliers: DamageMultiplierTable,
-}
-
-pub struct UnitBalanceData {
-    pub max_hp: i32,
-    pub attack_damage: i32,
-    pub armor_base: i32,
-    pub armor_class: ArmorClass,
-    pub damage_type: DamageType,
-    pub move_speed: f64,
-    pub attack_range: f64,
-    pub attack_cooldown: u32,
-    pub vision_radius: u32,
-    pub cost: ResourceCost,
-    pub build_time: u32,
-}
-
-pub struct ResourceCost {
-    pub minerals: u32,
-    pub gas: u32,
-    pub supply: u32,
-}
-```
-
-**Design rationale:**
-- TeamResources centralizes all economy (minerals/gas/supply) instead of separate resources
-- TeamUpgrades tracks global unlocks (Stim researched = all Marines can Stim)
-- BalanceConfig loaded from file (RON/JSON) for rapid iteration without recompilation
-- Damage multipliers table-driven (Light vs Fire = 1.5x, Armored vs Concussive = 1.5x, etc.)
-
-### GameMap Expansion
-
-```rust
-/// Expanded map with dynamic obstacles
-#[derive(Resource)]
-pub struct GameMap {
-    width: usize,               // 96 (expanded from 64)
-    height: usize,              // 96
-    terrain: Vec<TerrainType>,  // Passable, Impassable, HighGround
-
-    // Dynamic obstacle tracking for pathfinding
-    buildings: Vec<Option<Entity>>,  // Entity at each cell (for building blocking)
-
-    // Elevation (for high ground advantage)
-    elevation: Vec<u8>,         // 0 = low, 1 = high
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TerrainType {
-    Passable,
-    Impassable,     // Rocky outcrops, cliffs
-    HighGround,     // +1 range, 30% miss from low ground
-}
-
-impl GameMap {
-    /// Check if cell is walkable (static terrain + dynamic buildings)
-    pub fn is_walkable(&self, x: usize, y: usize) -> bool {
-        if !self.in_bounds(x, y) {
-            return false;
-        }
-        let idx = y * self.width + x;
-
-        // Check static terrain
-        if self.terrain[idx] == TerrainType::Impassable {
-            return false;
-        }
-
-        // Check dynamic obstacles (buildings)
-        if self.buildings[idx].is_some() {
-            return false;
-        }
-
-        true
-    }
-
-    /// Reserve footprint for building (mark cells as occupied)
-    pub fn place_building(&mut self, footprint: &Footprint, entity: Entity) {
-        for y in 0..footprint.height {
-            for x in 0..footprint.width {
-                let grid_x = footprint.top_left.0 + x;
-                let grid_y = footprint.top_left.1 + y;
-                if self.in_bounds(grid_x, grid_y) {
-                    let idx = grid_y * self.width + grid_x;
-                    self.buildings[idx] = Some(entity);
-                }
-            }
-        }
-    }
-
-    /// Remove building footprint (mark cells as passable again)
-    pub fn remove_building(&mut self, footprint: &Footprint) {
-        for y in 0..footprint.height {
-            for x in 0..footprint.width {
-                let grid_x = footprint.top_left.0 + x;
-                let grid_y = footprint.top_left.1 + y;
-                if self.in_bounds(grid_x, grid_y) {
-                    let idx = grid_y * self.width + grid_x;
-                    self.buildings[idx] = None;
-                }
-            }
-        }
-    }
-
-    /// Validate building placement (no overlap, not blocking critical paths)
-    pub fn can_place_building(&self, footprint: &Footprint) -> bool {
-        // Check bounds
-        if footprint.top_left.0 + footprint.width > self.width {
-            return false;
-        }
-        if footprint.top_left.1 + footprint.height > self.height {
-            return false;
-        }
-
-        // Check all cells in footprint are passable
-        for y in 0..footprint.height {
-            for x in 0..footprint.width {
-                let grid_x = footprint.top_left.0 + x;
-                let grid_y = footprint.top_left.1 + y;
-                if !self.is_walkable(grid_x, grid_y) {
-                    return false;
-                }
-            }
-        }
-
-        // TODO: Pathfinding validation (ensure placement doesn't block all paths)
-        // This requires expensive A* validation, defer to command validation
-
-        true
-    }
-}
-```
-
-**Design rationale:**
-- buildings Vec tracks dynamic obstacles (updated when buildings placed/destroyed)
-- Pathfinding queries is_walkable() which checks both terrain AND buildings
-- Existing pathfinding algorithm (A*) unchanged, just neighbor generation considers buildings
-- Elevation for high ground advantage (PRD specifies +1 range, 30% miss chance)
-
-**Critical pitfall:** Building placement must invalidate cached paths. When a building is placed, any MovementTarget components with paths through that footprint must be recalculated. This is handled by a system that runs after build_system.
-
-## New System Architecture
-
-### System Dependencies and Ordering
-
-The existing 12-system chain must accommodate 8+ new systems. Key insight: new systems integrate at specific dependency points.
-
-```rust
-// EXISTING SYSTEMS (preserved)
-fog_system
-movement_system.after(fog_system)
-combat_system.after(movement_system)
-death_system.after(combat_system)
-// respawn_system REMOVED (no more free respawns in RTS expansion)
-capture_system.after(death_system)
-vp_generation_system.after(capture_system)
-// channeling_system REMOVED (replaced by harvest_system)
-// resource_respawn_system REMOVED (replaced by mineral_depletion_system)
-buff_tick_system.after(vp_generation_system)
-cooldown_tick_system.after(buff_tick_system)
-
-// NEW SYSTEMS (RTS expansion)
-harvest_system.after(fog_system)                    // Workers gather minerals/gas
-return_cargo_system.after(harvest_system)           // Workers deliver to Town Hall
-build_system.after(return_cargo_system)             // Construction progress
-produce_system.after(build_system)                  // Unit production progress
-research_system.after(produce_system)               // Upgrade research progress
-supply_system.after(research_system)                // Update supply caps from buildings
-path_invalidation_system.after(build_system)        // Recalc paths blocked by new buildings
-mineral_depletion_system.after(harvest_system)      // Remove depleted patches
-
-// MODIFIED SYSTEMS
-movement_system.after(path_invalidation_system)     // Needs fresh paths
-combat_system.after(movement_system)                // Now uses damage multipliers
-death_system.after(combat_system)                   // Now handles building destruction
-capture_system.after(death_system)
-vp_generation_system.after(capture_system)
-buff_tick_system.after(vp_generation_system)
-cooldown_tick_system.after(buff_tick_system)
-win_check_system.after(cooldown_tick_system)        // Now checks elimination condition
-```
-
-**Full ordering chain (17 systems):**
-
-1. fog_system
-2. harvest_system
-3. return_cargo_system
-4. mineral_depletion_system
-5. build_system
-6. produce_system
-7. research_system
-8. supply_system
-9. path_invalidation_system
-10. movement_system
-11. combat_system
-12. death_system
-13. capture_system
-14. vp_generation_system
-15. buff_tick_system
-16. cooldown_tick_system
-17. win_check_system
-
-**Design rationale:**
-- Economy systems (harvest, return_cargo) run early before movement
-- Build/produce/research run before movement (newly spawned units can move same tick)
-- Path invalidation runs after building placement but before movement
-- Combat/death unchanged in relative order
-- No parallel execution (explicit .after() chain maintains determinism)
-
-### harvest_system
-
-```rust
-pub fn harvest_system(
-    mut workers: Query<(Entity, &Unit, &Worker, &FixedPos, Option<&Cargo>)>,
-    mut mineral_patches: Query<(Entity, &mut MineralPatch)>,
-    gas_geysers: Query<&GasGeyser>,
-    refineries: Query<&Building, With<Refinery>>,
-    mut commands: Commands,
-    mut events: ResMut<EventLog>,
-) {
-    for (worker_entity, unit, worker, pos, cargo) in workers.iter_mut() {
-        match worker.state {
-            WorkerState::Harvesting { ticks_remaining } => {
-                if ticks_remaining == 0 {
-                    // Harvesting complete - add Cargo component
-                    // Find nearest resource and determine type
-                    // ...
-                    commands.entity(worker_entity).insert(Cargo {
-                        resource_type: ResourceType::Minerals,
-                        amount: 8,
-                    });
-
-                    // Transition to ReturningCargo state
-                    commands.entity(worker_entity).insert(Worker {
-                        state: WorkerState::ReturningCargo,
-                    });
-
-                    events.emit(GameEvent::HarvestCompleted { ... });
-                } else {
-                    // Decrement timer
-                    commands.entity(worker_entity).insert(Worker {
-                        state: WorkerState::Harvesting {
-                            ticks_remaining: ticks_remaining - 1,
-                        },
-                    });
-                }
-            }
-            _ => {}
-        }
-    }
-}
-```
-
-**Design rationale:**
-- Workers with Harvesting state decrement timer
-- On completion, Cargo component added (not part of Worker - dynamically added)
-- State transitions via component replacement (leverages ECS change detection)
-
-### return_cargo_system
-
-```rust
-pub fn return_cargo_system(
-    mut workers: Query<(Entity, &Unit, &Worker, &FixedPos, &Cargo)>,
-    town_halls: Query<(&Building, &Footprint)>,
-    mut team_resources: ResMut<TeamResources>,
-    mut commands: Commands,
-) {
-    for (worker_entity, unit, worker, pos, cargo) in workers.iter_mut() {
-        if worker.state == WorkerState::ReturningCargo {
-            // Check if adjacent to Town Hall
-            let nearest_th = find_nearest_town_hall(pos, unit.team, &town_halls);
-            if let Some((th_entity, footprint)) = nearest_th {
-                if is_adjacent_to_footprint(pos, footprint) {
-                    // Deposit cargo
-                    match cargo.resource_type {
-                        ResourceType::Minerals => {
-                            team_resources.minerals[unit.team.0 as usize] += cargo.amount;
-                        }
-                        ResourceType::Gas => {
-                            team_resources.gas[unit.team.0 as usize] += cargo.amount;
-                        }
-                    }
-
-                    // Remove Cargo component
-                    commands.entity(worker_entity).remove::<Cargo>();
-
-                    // Transition to Idle (command handler will send back to harvest)
-                    commands.entity(worker_entity).insert(Worker {
-                        state: WorkerState::Idle,
-                    });
-                }
-            }
-        }
-    }
-}
-```
-
-**Design rationale:**
-- Workers pathfind to Town Hall using existing movement_system
-- return_cargo_system only triggers deposit when adjacent
-- Cargo removed after deposit (worker is "empty" again)
-
-### build_system
-
-```rust
-pub fn build_system(
-    mut buildings: Query<(Entity, &Building, &mut BuildingHealth, &mut UnderConstruction)>,
-    mut commands: Commands,
-    mut map: ResMut<GameMap>,
-    balance: Res<BalanceConfig>,
-) {
-    for (entity, building, mut health, mut construction) in buildings.iter_mut() {
-        construction.ticks_remaining -= 1;
-
-        // Scale HP from 10% to 100% as construction progresses
-        let progress = 1.0 - (construction.ticks_remaining as f32 / construction.total_ticks as f32);
-        let target_hp_ratio = 0.1 + (progress * 0.9);  // 10% -> 100%
-        health.current = Hp::from_num(health.max.to_num::<f64>() * target_hp_ratio as f64);
-
-        if construction.ticks_remaining == 0 {
-            // Construction complete
-            commands.entity(entity).remove::<UnderConstruction>();
-
-            // Release worker
-            commands.entity(construction.builder_entity).insert(Worker {
-                state: WorkerState::Idle,
-            });
-
-            // If Refinery, link to geyser
-            if building.building_type == BuildingType::Refinery {
-                // Query geyser at this position and set refinery link
-                // ...
-            }
-
-            events.emit(GameEvent::BuildingCompleted { ... });
-        }
-    }
-}
-```
-
-**Design rationale:**
-- Buildings exist in World immediately when placed (with UnderConstruction component)
-- HP scales from 10% to 100% as construction progresses (can be attacked during construction)
-- Worker entity referenced in UnderConstruction (freed on completion/cancel)
-
-### produce_system
-
-```rust
-pub fn produce_system(
-    mut buildings: Query<(Entity, &Building, &Footprint, &mut ProductionQueue)>,
-    mut commands: Commands,
-    team_resources: Res<TeamResources>,
-    balance: Res<BalanceConfig>,
-    map: Res<GameMap>,
-) {
-    for (building_entity, building, footprint, mut queue) in buildings.iter_mut() {
-        if let Some(ref mut current) = queue.current {
-            current.ticks_remaining -= 1;
-
-            if current.ticks_remaining == 0 {
-                // Production complete - spawn unit
-                let spawn_pos = find_spawn_position(footprint, queue.rally_point, &map);
-
-                spawn_unit(
-                    &mut commands,
-                    current.unit_type,
-                    UnitId::new(building.team.0, next_unit_sequence()),
-                    building.team,
-                    FixedPos::new(spawn_pos.0, spawn_pos.1),
-                );
-
-                events.emit(GameEvent::UnitProduced { ... });
-
-                // Move to next in queue
-                queue.current = queue.queue.pop_front().map(|unit_type| {
-                    ProductionInProgress {
-                        unit_type,
-                        ticks_remaining: balance.units[&unit_type].build_time,
-                    }
-                });
-            }
-        } else if !queue.queue.is_empty() {
-            // Start next production
-            let unit_type = queue.queue.pop_front().unwrap();
-            queue.current = Some(ProductionInProgress {
-                unit_type,
-                ticks_remaining: balance.units[&unit_type].build_time,
-            });
-        }
-    }
-}
-```
-
-**Design rationale:**
-- ProductionQueue.current tracks in-progress unit (None = idle building)
-- Units spawn adjacent to building when complete (rally point if set)
-- Queue automatically advances (no explicit "start next" command needed)
-
-### research_system
-
-```rust
-pub fn research_system(
-    mut buildings: Query<(Entity, &Building, &mut ResearchInProgress)>,
-    mut team_upgrades: ResMut<TeamUpgrades>,
-    mut commands: Commands,
-) {
-    for (entity, building, mut research) in buildings.iter_mut() {
-        research.ticks_remaining -= 1;
-
-        if research.ticks_remaining == 0 {
-            // Research complete - apply upgrade globally
-            let team = building.team.0 as usize;
-            match research.upgrade {
-                UpgradeType::WeaponsLevel1 => team_upgrades.weapons_level[team] = 1,
-                UpgradeType::ArmorLevel1 => team_upgrades.armor_level[team] = 1,
-                UpgradeType::StimPack => team_upgrades.stim_pack[team] = true,
-                // ... etc
-            }
-
-            // Remove ResearchInProgress component
-            commands.entity(entity).remove::<ResearchInProgress>();
-
-            events.emit(GameEvent::UpgradeCompleted { ... });
-        }
-    }
-}
-```
-
-**Design rationale:**
-- ResearchInProgress component on building (like UnderConstruction)
-- Upgrades apply to TeamUpgrades resource (global effect)
-- Combat system queries TeamUpgrades to apply damage/armor bonuses
-
-## Protocol Integration
-
-### New ClientMessage Variants
-
-```rust
-pub enum ClientMessage {
-    // EXISTING (preserved)
-    Register { agent_name: String, version: String },
-    Queue {},
-    Action { tick: u64, actions: Vec<UnitAction> },
-    Disconnect { reason: String },
-}
-
-pub enum UnitAction {
-    // EXISTING (preserved)
-    Move { unit_id: UnitId, target_x: u16, target_y: u16 },
-    Attack { unit_id: UnitId, target_id: UnitId },
-    UseTactic { unit_id: UnitId, tactic: String, target_x: u16, target_y: u16 },
-    Hold { unit_id: UnitId },
-
-    // NEW: Building and economy
-    Build {
-        unit_id: UnitId,           // Worker ID
-        building_type: String,     // "TownHall", "Barracks", etc.
-        position: [u16; 2],        // Top-left corner of footprint
-    },
-    Produce {
-        building_id: BuildingId,
-        unit_type: String,         // "Marine", "Tank", etc.
-    },
-    CancelProduction {
-        building_id: BuildingId,
-    },
-    Research {
-        building_id: BuildingId,
-        upgrade: String,           // "WeaponsLevel1", "StimPack", etc.
-    },
-    Gather {
-        unit_id: UnitId,           // Worker ID
-        resource_id: ResourceId,   // Mineral patch or geyser
-    },
-    ReturnCargo {
-        unit_id: UnitId,           // Worker ID (explicit return command)
-    },
-    Rally {
-        building_id: BuildingId,
-        target: [u16; 2],          // Rally point for produced units
-    },
-    AttackBuilding {
-        unit_id: UnitId,
-        building_id: BuildingId,
-    },
-    CancelConstruction {
-        building_id: BuildingId,   // Cancel building under construction
-    },
-    Surrender {},
-}
-```
-
-### Updated Observe Format
-
-```rust
-pub struct ServerMessage {
-    // ...
-    Observe {
-        tick: u64,
-
-        // Resources (NEW)
-        resources: ResourceSnapshot,
-
-        // Units (EXISTING - structure unchanged)
-        units: Vec<UnitSnapshot>,
-
-        // Buildings (NEW)
-        buildings: Vec<BuildingSnapshot>,
-        enemy_buildings: Vec<EnemyBuildingSnapshot>,
-
-        // Resource patches (NEW)
-        mineral_patches: Vec<MineralPatchSnapshot>,
-        gas_geysers: Vec<GasGeyserSnapshot>,
-
-        // Control points (EXISTING - preserved)
-        control_points: Vec<ControlPointSnapshot>,
-
-        // VP (EXISTING - preserved)
-        vp: [u32; 2],
-
-        // Upgrades (NEW)
-        upgrades: UpgradeSnapshot,
-
-        // Events (EXISTING - expanded event types)
-        events: Vec<EventSnapshot>,
-    },
-}
-
-pub struct ResourceSnapshot {
-    pub minerals: u32,
-    pub gas: u32,
-    pub supply_used: u32,
-    pub supply_cap: u32,
-}
-
-pub struct BuildingSnapshot {
-    pub building_id: BuildingId,
-    pub building_type: String,
-    pub team: u8,
-    pub x: u16,
-    pub y: u16,
-    pub hp: i32,
-    pub max_hp: i32,
-    pub status: String,                   // "idle", "producing", "researching", "constructing"
-    pub production_queue: Vec<String>,    // ["Marine", "Marine", "Marauder"]
-    pub research: Option<String>,         // "WeaponsLevel1" or null
-    pub rally_point: Option<[u16; 2]>,
-    pub construction_progress: Option<f32>, // 0.0-1.0 if UnderConstruction
-}
-
-pub struct EnemyBuildingSnapshot {
-    pub building_id: BuildingId,
-    pub building_type: String,  // Visible if in fog
-    pub team: u8,
-    pub x: u16,
-    pub y: u16,
-    pub hp: i32,
-    pub max_hp: i32,
-    pub status: String,         // Limited info: "idle" or "busy"
-    // No queue/research details (fog of war)
-}
-
-pub struct MineralPatchSnapshot {
-    pub id: ResourceId,
-    pub x: u16,
-    pub y: u16,
-    pub remaining: u32,         // Visible to owning team only
-}
-
-pub struct GasGeyserSnapshot {
-    pub id: ResourceId,
-    pub x: u16,
-    pub y: u16,
-    pub has_refinery: bool,
-    pub refinery_team: Option<u8>,
-}
-
-pub struct UpgradeSnapshot {
-    pub weapons_level: u32,
-    pub armor_level: u32,
-    pub stim_pack: bool,
-    pub siege_mode: bool,
-    pub cloak: bool,
-    pub enhanced_optics: bool,
-}
-```
-
-**Design rationale:**
-- Observation structure preserves existing fields (units, control_points, vp, events)
-- New fields added as top-level keys (resources, buildings, upgrades)
-- Enemy buildings have limited info (no production queue visible - fog of war)
-- Mineral patches show remaining amount only if in vision (scouting intel)
-
-## Data Flow Changes
-
-### Command Processing Flow (Existing)
-
-```
-Client sends Action → Orchestrator collects → Validation → Apply to World
-```
-
-**Existing validation:**
-- Unit exists, is alive, belongs to team
-- Target in range, is enemy
-- Ability off cooldown, team has energy
-
-### Command Processing Flow (RTS Expansion)
-
-```
-Client sends Action → Orchestrator collects → Validation → Apply to World
-```
-
-**New validation requirements:**
-
-| Action | Validation |
-|--------|------------|
-| Build | Unit is Worker, team has resources, position is valid (can_place_building), not overlapping |
-| Produce | Building exists, team owns, has capacity (<5 queue), team has resources, building can produce this unit |
-| Research | Building exists, team owns, not already researching, prerequisite met (e.g., WeaponsLevel2 requires Level1) |
-| Gather | Unit is Worker, resource exists and not depleted |
-| AttackBuilding | Unit can attack, building in range, is enemy building |
-
-**Critical validation:** Building placement must not block all pathfinding routes. Simple check: verify at least one path exists from each team's main base to center of map after placement. This is expensive (A* validation) but necessary to prevent griefing.
-
-### Observation Generation Flow
-
-**Existing:** Query units, filter by fog, serialize to UnitSnapshot
-
-**New:** Query buildings, mineral patches, geysers, filter by fog, serialize
-
-```rust
-pub fn generate_observation(
-    world: &World,
-    team: u8,
-    tick: u64,
-) -> ServerMessage {
-    // EXISTING: Query units in vision
-    let units = query_visible_units(world, team);
-
-    // NEW: Query buildings (own + enemy in vision)
-    let buildings = query_own_buildings(world, team);
-    let enemy_buildings = query_visible_enemy_buildings(world, team);
-
-    // NEW: Query resources (mineral patches + geysers)
-    let mineral_patches = query_visible_mineral_patches(world, team);
-    let gas_geysers = query_visible_gas_geysers(world, team);
-
-    // NEW: Team resources
-    let team_resources = world.resource::<TeamResources>();
-    let resources = ResourceSnapshot {
-        minerals: team_resources.minerals[team as usize],
-        gas: team_resources.gas[team as usize],
-        supply_used: team_resources.supply_used[team as usize],
-        supply_cap: team_resources.supply_cap[team as usize],
-    };
-
-    // NEW: Upgrades
-    let team_upgrades = world.resource::<TeamUpgrades>();
-    let upgrades = UpgradeSnapshot {
-        weapons_level: team_upgrades.weapons_level[team as usize],
-        armor_level: team_upgrades.armor_level[team as usize],
-        stim_pack: team_upgrades.stim_pack[team as usize],
-        // ... etc
-    };
-
-    // EXISTING: Control points, VP, events
-    let control_points = query_control_points(world);
-    let match_state = world.resource::<MatchState>();
-    let events = filter_events_for_team(world.resource::<EventLog>(), team);
-
-    ServerMessage::Observe {
+// serialize_world_state -- CHANGE: skip the ControlPoint query
+pub fn serialize_world_state(world: &mut World) -> WorldStateData {
+    // ... units, match_state, resource_nodes as before ...
+
+    WorldStateData {
         tick,
-        resources,
+        match_state,
         units,
-        buildings,
-        enemy_buildings,
-        mineral_patches,
-        gas_geysers,
-        control_points,
-        vp: match_state.vp,
-        upgrades,
-        events,
+        control_points: vec![],  // Always empty now
+        resource_nodes,
     }
 }
 ```
 
-**Design rationale:**
-- Observation generation is sequential (no parallelism - determinism)
-- Fog filtering applies to buildings and resources (same as units)
-- Own buildings always visible (even outside fog)
-- Enemy buildings only visible in fog (limited info: type, HP, "busy" status)
+**Why this works:**
+- Old replays with `control_points: [...]` deserialize fine (struct still exists)
+- New replays with `control_points: []` serialize fine (empty vec is valid)
+- postcard handles Vec length naturally (0-length = no bytes for elements)
+- No version flag needed in the replay format
 
-## Map Expansion Strategy
-
-### Current Map: 64x64
-
-```
-Control Points: (32, 20), (32, 32), (32, 44)
-Resource Nodes: (12, 16), (52, 16), (12, 48), (52, 48)
-```
-
-### New Map: 96x96
-
-```
-Team 0 Base:     (8, 48)     - Town Hall, 6 minerals, 1 geyser
-Team 0 Natural:  (30, 48)    - 6 minerals, 1 geyser
-Center:          (48, 48)    - 3 control points (vertically stacked)
-Team 1 Natural:  (66, 48)    - 6 minerals, 1 geyser
-Team 1 Base:     (88, 48)    - Town Hall, 6 minerals, 1 geyser
-Third Expansion: (30, 20), (66, 76)  - Off-axis, harder to defend
-```
-
-**Migration strategy:**
-
-1. Change GameMap::new(64, 64) → GameMap::new(96, 96)
-2. Update spawn positions in setup_match()
-3. Add terrain types (passable, impassable, high ground)
-4. Add mineral patches and geysers as entities
-5. Pre-place Town Halls at (8, 48) and (88, 48)
-6. Update existing tests (paths, vision)
-
-**No pathfinding algorithm changes needed.** A* works identically on 96x96 vs 64x64. Neighbor generation is grid-size agnostic.
-
-## Balance Config Strategy
-
-### Hardcoded vs Data-Driven
-
-**Current approach:** Unit stats hardcoded in UnitType::stats()
+### MatchState Backward Compatibility
 
 ```rust
-UnitType::Tank => UnitStats {
-    max_health: Hp::from_num(200),
-    move_speed: Vel::from_num(0.3),
-    attack_damage: Dmg::from_num(25),
-    // ... etc
+// game_state.rs
+#[derive(Resource, Debug, Clone)]
+pub struct MatchState {
+    pub phase: MatchPhase,
+    pub vp: [u32; 2],                    // KEEP: zeroed, used for TimeLimit tiebreaker display
+    pub winner: Option<u8>,
+    pub win_reason: Option<WinReason>,
+    pub owned_objectives: [u8; 2],       // KEEP: always [0, 0], serde compat
 }
 ```
 
-**Problem:** Every balance change requires recompilation. Iteration is slow.
+**vp field**: Keep but always `[0, 0]`. The `check_time_limit_with_tiebreaker` function uses resource value tiebreaker, not VP. The VP field is still sent in protocol `MatchEnd.final_vp` and replay metadata. Changing it to `[0, 0]` is correct behavior since no VP is generated.
 
-**Recommended approach:** Load balance config from RON file at startup
+**owned_objectives field**: Keep but always `[0, 0]`. Same rationale.
+
+### Protocol Backward Compatibility
 
 ```rust
-// balance.ron
-(
-    units: {
-        Marine: (
-            max_hp: 60,
-            attack_damage: 8,
-            armor_base: 0,
-            armor_class: Light,
-            damage_type: Normal,
-            move_speed: 0.5,
-            attack_range: 5.0,
-            attack_cooldown: 6,
-            vision_radius: 6,
-            cost: (minerals: 50, gas: 0, supply: 1),
-            build_time: 120,  // 12 seconds at 10Hz
-        ),
-        Tank: (
-            max_hp: 200,
-            attack_damage: 25,
-            armor_base: 2,
-            armor_class: Armored,
-            damage_type: Explosive,
-            move_speed: 0.3,
-            attack_range: 4.0,
-            attack_cooldown: 15,
-            vision_radius: 5,
-            cost: (minerals: 150, gas: 50, supply: 3),
-            build_time: 250,
-        ),
-        // ... all 9 unit types
-    },
-    buildings: {
-        TownHall: (
-            max_hp: 1500,
-            footprint: (width: 4, height: 4),
-            cost: (minerals: 400, gas: 0),
-            build_time: 600,
-            supply_provided: 10,
-            vision_radius: 8,
-        ),
-        // ... all 8 building types
-    },
-    damage_multipliers: {
-        (Normal, Light): 1.0,
-        (Normal, Armored): 1.0,
-        (Normal, Structure): 1.0,
-        (Concussive, Light): 0.5,
-        (Concussive, Armored): 1.5,
-        (Concussive, Structure): 0.75,
-        (Explosive, Light): 1.25,
-        (Explosive, Armored): 0.75,
-        (Explosive, Structure): 1.5,
-        (Fire, Light): 1.5,
-        (Fire, Armored): 0.75,
-        (Fire, Structure): 1.0,
-        (Piercing, Light): 1.0,
-        (Piercing, Armored): 0.5,
-        (Piercing, Structure): 0.5,
-    },
-)
+// protocol.rs ServerMessage::Observe
+Observe {
+    // ...existing fields...
+    control_points: Vec<ControlPointSnapshot>,  // KEEP: always empty vec
+    vp: [u32; 2],                               // KEEP: always [0, 0]
+    // ...
+}
 ```
 
-**Load at startup:**
+**Viewer impact:**
+- `gameStore.ts` still has `controlPoints` and `vp` fields -- they receive empty/zero values
+- `ControlPoints.tsx` renders nothing when `controlPoints` is empty (already handles this)
+- `Scoreboard.tsx` shows `vp: [0, 0]` -- remove VP display in v4.0 viewer update
+
+**Agent impact:**
+- Agents receive `control_points: []` and `vp: [0, 0]` -- benign
+- No agent code change required (empty arrays are valid)
+
+### System Ordering After Removal
+
+**Current (24 systems, 2 add_systems blocks):**
+```rust
+schedule.add_systems((
+    fog_system,
+    chase_target_system.after(fog_system),
+    movement_system.after(chase_target_system),
+    combat_system.after(movement_system),
+    unit_vs_building_combat_system.after(combat_system),
+    death_system.after(unit_vs_building_combat_system),
+    capture_system.after(death_system),              // REMOVE
+    vp_generation_system.after(capture_system),      // REMOVE
+    channeling_system.after(vp_generation_system),   // FIX: .after(death_system)
+    resource_respawn_system.after(channeling_system),
+    buff_tick_system.after(resource_respawn_system),
+    cooldown_tick_system.after(buff_tick_system),
+));
+```
+
+**After removal (22 systems):**
+```rust
+schedule.add_systems((
+    fog_system,
+    chase_target_system.after(fog_system),
+    movement_system.after(chase_target_system),
+    combat_system.after(movement_system),
+    unit_vs_building_combat_system.after(combat_system),
+    death_system.after(unit_vs_building_combat_system),
+    channeling_system.after(death_system),           // Chain reconnected
+    resource_respawn_system.after(channeling_system),
+    buff_tick_system.after(resource_respawn_system),
+    cooldown_tick_system.after(buff_tick_system),
+));
+```
+
+**Critical:** The `.after()` chain must be reconnected. `channeling_system` currently depends on `vp_generation_system` which depends on `capture_system` which depends on `death_system`. After removal, `channeling_system.after(death_system)` closes the gap.
+
+### Event Type Cleanup
+
+In `src/types/event.rs`, the following variants reference objectives:
+- `CaptureProgressChanged` (LOD0)
+- `ObjectiveCaptured` (LOD1)
+- `ObjectiveNeutralized` (LOD1)
+- `VpMilestone` (LOD2)
+
+**Keep all variants in the enum.** They are `#[derive(Serialize, Deserialize)]` and removing them would break deserialization of old event logs. They simply will never be emitted by new code.
+
+In `observation.rs`, remove the match arms that handle `ObjectiveCaptured` and `ObjectiveNeutralized` in the event filtering, or leave them as unreachable dead code (compiler will warn but not error since match is non-exhaustive via `_ => false`).
+
+### Observation Builder Cleanup
+
+In `src/server/observation.rs`, the control point query block:
 
 ```rust
-use serde::Deserialize;
-use ron::de::from_reader;
+// Query control points -- SIMPLIFY
+let control_points: Vec<ControlPointSnapshot> = vec![];
+// Remove the entire cp_query block
+```
 
-pub fn load_balance_config(path: &str) -> BalanceConfig {
-    let file = std::fs::File::open(path).expect("Failed to open balance.ron");
-    from_reader(file).expect("Failed to parse balance.ron")
+Remove the `use crate::components::objective::ControlPoint` import (keep ResourceNode, Channeling).
+
+### CLI Export Cleanup
+
+In `src/cli/export.rs`, the `ExportControlPoint` struct and conversion logic should produce empty arrays for new replays but still handle old replay data that contains control point snapshots. The existing code already handles this correctly since it reads from `world_data.control_points` which will be empty for new replays.
+
+## Pattern 6: Auto-Export JSON Replays
+
+### What
+After a match completes and the `.mbreplay` binary is saved, automatically run the JSON export and save the `.json` file alongside it.
+
+### Integration Point
+
+The match lifecycle in `orchestrator.rs` already has the exact hook point:
+
+```rust
+// orchestrator.rs, MatchOrchestrator::run(), lines 164-178
+// Finish recording and save replay file
+if let Some(recorder) = self.recorder.take() {
+    match recorder.finish(self.sim.world_mut()) {
+        Ok(Some(path)) => {
+            tracing::info!("Replay saved to {:?}", path);
+            // NEW: Auto-export JSON
+            let json_path = path.with_extension("json");
+            match crate::cli::export::export_replay_to_json_file(&path, &json_path) {
+                Ok(()) => tracing::info!("JSON replay exported to {:?}", json_path),
+                Err(e) => tracing::error!("Failed to export JSON replay: {}", e),
+            }
+        }
+        Ok(None) => { /* no path, no auto-export */ }
+        Err(e) => tracing::error!("Failed to save replay: {}", e);
+    }
+}
+```
+
+### Required Change to export.rs
+
+Currently `export_replay_to_json` writes to stdout. Add a file-output variant:
+
+```rust
+// cli/export.rs
+/// Export replay file to JSON file on disk
+pub fn export_replay_to_json_file(
+    replay_path: &Path,
+    output_path: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let replay = ReplayFile::load(replay_path)?;
+    let export = build_export(&replay)?;
+    let file = std::fs::File::create(output_path)?;
+    serde_json::to_writer(file, &export)?;
+    Ok(())
 }
 
-// In setup
-world.insert_resource(load_balance_config("config/balance.ron"));
+/// Export replay file to JSON on stdout (existing behavior)
+pub fn export_replay_to_json(path: &Path) -> Result<(), Box<dyn Error>> {
+    let replay = ReplayFile::load(path)?;
+    let export = build_export(&replay)?;
+    serde_json::to_writer_pretty(std::io::stdout(), &export)?;
+    println!();
+    Ok(())
+}
+
+/// Build export structure from replay (shared logic)
+fn build_export(replay: &ReplayFile) -> Result<ReplayExport, Box<dyn Error>> {
+    // ... existing conversion logic extracted here ...
+}
 ```
 
-**Benefits:**
-- Balance iteration without recompilation
-- Version control tracks balance changes
-- Easy A/B testing (swap config files)
-- Tournaments can freeze config versions
+### Export Format Update
 
-**Recommendation:** Use RON (Rusty Object Notation) not JSON. RON supports comments, trailing commas, and Rust types natively.
+The current export in `export.rs` has a bug in unit type mapping (maps to old v1.0 types):
+
+```rust
+// CURRENT (wrong for v2.0+)
+let unit_type = match u.unit_type {
+    0 => "tank",
+    1 => "skirmisher",  // Wrong: should be "marine"
+    2 => "disruptor",   // Wrong: should be "marauder"
+    3 => "scout",       // Wrong: should be "tank"
+    _ => "unknown",
+};
+```
+
+The correct mapping matches `UnitStateData.unit_type` to the v2.0 unit type enum:
+
+```rust
+// CORRECT (v2.0+)
+let unit_type = match u.unit_type {
+    0 => "worker",
+    1 => "marine",
+    2 => "marauder",
+    3 => "tank",
+    4 => "firebat",
+    5 => "scout",
+    6 => "disruptor",
+    7 => "sniper",
+    _ => "unknown",
+};
+```
+
+This must be fixed as part of auto-export, otherwise the viewer receives wrong unit types from exported JSON.
+
+### Export Snapshot Enhancement for Buildings
+
+The current `ExportSnapshot` struct does not include buildings. The viewer's `ReplayPlayer.ts` already handles `snapshot.buildings` as optional (`snapshot.buildings || []`). Add building export:
+
+```rust
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ExportSnapshot {
+    tick: u64,
+    units: Vec<ExportUnit>,
+    control_points: Vec<ExportControlPoint>,  // Empty for v4.0+
+    resource_nodes: Vec<ExportResourceNode>,
+    vp: [u32; 2],                             // [0, 0] for v4.0+
+    buildings: Vec<ExportBuilding>,           // NEW
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ExportBuilding {
+    building_id: u16,
+    building_type: String,
+    x: usize,
+    y: usize,
+    hp: i32,
+    max_hp: i32,
+    team: u8,
+    is_constructing: bool,
+    construction_progress: u8,
+}
+```
+
+**Note:** The snapshot `WorldStateData` does not currently include building data. This is a known limitation -- the snapshot system was designed pre-RTS expansion. For v4.0, building data could be added to `WorldStateData` (requires replay format version bump) OR building state could be reconstructed by replaying actions from the initial snapshot (complex). Recommend: add building data to `WorldStateData` and bump `CURRENT_FORMAT_VERSION` to 2, with loader supporting both v1 and v2.
+
+## Anti-Patterns to Avoid
+
+### Anti-Pattern 1: Shader Per Entity
+**What:** Creating a custom ShaderMaterial instance for each unit/building
+**Why bad:** Defeats instancing, causes hundreds of material compilations, kills performance
+**Instead:** Use one shared material per entity type. Set per-instance variation via instanceColor or instanced buffer attributes. For custom shaders, use `drei`'s `shaderMaterial` helper which creates a single material class.
+
+### Anti-Pattern 2: React State for Frame-Rate Updates
+**What:** Using `useState` or Zustand state updates inside `useFrame` callbacks
+**Why bad:** React re-renders are expensive (~16ms) and should not happen every frame. The current `HealthBars.tsx` already has this problem (calls `setInterpolatedUnits` inside `useFrame`).
+**Instead:** Use `useRef` for per-frame mutable data. Only trigger React re-renders when game state changes (new Observe message), not every frame. Interpolation data should live in refs, not state.
+
+### Anti-Pattern 3: Removing Serde Fields from Serialized Structs
+**What:** Deleting fields from `ControlPointData`, `ControlPointSnapshot`, or `WorldStateData` to "clean up"
+**Why bad:** Breaks deserialization of all existing replays. postcard is not self-describing -- it relies on field order and count matching exactly.
+**Instead:** Keep fields in structs, emit empty/default values. Mark with comments as deprecated. Only remove after a replay format version bump with explicit migration.
+
+### Anti-Pattern 4: Removing Enum Variants from Serde Enums
+**What:** Removing `WinReason::VpThreshold`, `GameEvent::ObjectiveCaptured` etc. from enums
+**Why bad:** serde(rename_all) and serde(tag) encode variant names/indices. Removing variants changes the deserialization mapping for all variants after the removed one (in tag-based enums, variant order matters for some formats).
+**Instead:** Keep variants, add `#[allow(dead_code)]` if needed. They are never constructed but must remain for deserialization of old data.
+
+### Anti-Pattern 5: Post-Processing Without Tone Mapping
+**What:** Adding Bloom without ToneMapping
+**Why bad:** HDR values above 1.0 (used to control bloom) will clip to white without tone mapping. Scene looks washed out.
+**Instead:** Always pair Bloom with ToneMapping (ACES_FILMIC recommended). Remove `flat` prop from Canvas which forces linear color space and conflicts with tone mapping.
+
+## Scalability Considerations
+
+| Concern | Current (100 entities) | Future (200+ entities) |
+|---------|----------------------|----------------------|
+| Draw calls | ~70 (adequate) | ~25 with instancing (excellent) |
+| GPU materials | ~20 duplicates | ~10 shared (material library) |
+| DOM health bars | ~50 Html overlays | Performance risk at 200+; consider WebGL billboards |
+| Shadow map | 2048x2048 (adequate) | May need 4096x4096 or CSM for larger maps |
+| Post-processing | ~2ms (negligible) | ~3ms with more effects (still acceptable) |
+| State updates | Every tick (10Hz) | Every tick (10Hz) -- Zustand batch updates help |
+
+**Performance threshold to watch:** Html-based health bars (via drei `<Html>`) create DOM elements per entity. At 100 entities this is fine. At 200+ entities, consider switching to WebGL billboards rendered as textured quads in a single instanced draw call. This is a v5.0+ concern, not v4.0.
+
+## Viewer Component Removal: ControlPoints.tsx
+
+### What
+Remove `ControlPoints.tsx` from the scene and clean up related state.
+
+### Changes Required
+
+1. **Delete** `viewer/src/components/ControlPoints.tsx`
+2. **Modify** `viewer/src/components/Battlefield.tsx` -- Remove ControlPoints import and `<ControlPoints />`
+3. **Modify** `viewer/src/store/gameStore.ts` -- Keep `controlPoints` field in state (protocol still sends it as empty), but it can be removed from the interface if we want to be aggressive. Safer: keep field, remove from UI.
+4. **Modify** `viewer/src/types/protocol.ts` -- Keep `ControlPointSnapshot` interface (protocol backward compat), but mark deprecated
+5. **Modify** `viewer/src/components/Scoreboard.tsx` -- Remove VP display. Show tick and winner only. The VP numbers will always be 0.
+6. **Modify** `viewer/src/systems/ReplayPlayer.ts` -- Keep `control_points` handling for old replay compat (already handles `|| []`)
+
+### Scoreboard Redesign
+
+Replace VP-centric scoreboard with army/economy summary:
+
+```typescript
+// Current: "Team A: 150 VP | Tick 5432 | 230 VP: Team B"
+// v4.0:   "Team A | Tick 5432 | Team B"
+//         (VP display removed since it's always 0)
+```
 
 ## Suggested Build Order
 
-### Phase Dependencies
+Based on dependency analysis:
 
 ```
-1. Economy Foundation
-   ├─ MineralPatch component
-   ├─ GasGeyser component
-   ├─ Worker unit type
-   ├─ Cargo component
-   ├─ TeamResources resource
-   ├─ harvest_system
-   └─ return_cargo_system
+Phase 1: Server VP/CP Removal (Rust)
+  - Remove capture_system, vp_generation_system from tick.rs schedule
+  - Delete systems/objectives.rs
+  - Remove ControlPoint from components/objective.rs (keep ResourceNode)
+  - Remove spawn_control_points call from setup
+  - Fix system ordering chain (channeling_system.after(death_system))
+  - Zero out vp/owned_objectives in MatchState
+  - Empty control_points in observation builder
+  - Keep all serde structs for backward compat
+  - Run existing tests (fix expectations for empty CP data)
+  Dependencies: None (standalone server change)
+  Risk: LOW (VP already vestigial)
 
-2. Buildings (Core)
-   ├─ Building component
-   ├─ BuildingHealth component
-   ├─ Footprint component
-   ├─ UnderConstruction component
-   ├─ GameMap.place_building() / remove_building()
-   ├─ build_system
-   └─ TownHall, Refinery, SupplyDepot types
+Phase 2: Auto-Export JSON Replays (Rust)
+  - Refactor export.rs: extract build_export(), add export_replay_to_json_file()
+  - Fix unit type mapping bug in export.rs
+  - Hook auto-export into orchestrator.run() after replay save
+  - Add building data to exports (from WorldStateData if available)
+  Dependencies: Phase 1 (exports should reflect removed CP data)
+  Risk: LOW (additive change to existing flow)
 
-3. Production System
-   ├─ ProductionQueue component
-   ├─ produce_system
-   ├─ supply_system
-   └─ Barracks building type
+Phase 3: Viewer Dead Code Removal (TypeScript)
+  - Delete ControlPoints.tsx
+  - Remove from Battlefield.tsx
+  - Update Scoreboard.tsx (remove VP display)
+  - Clean up gameStore types (mark deprecated)
+  Dependencies: Phase 1 (server sends empty CP data)
+  Risk: LOW (removing unused UI)
 
-4. New Unit Types
-   ├─ Marine, Marauder, Scout (Barracks units)
-   ├─ Update combat_system for new unit stats
-   └─ Remove respawn_system (no free respawns)
+Phase 4: Material Library (TypeScript)
+  - Create materials/ directory with shared materials
+  - Extract team colors, unit materials, building materials
+  - Refactor Units.tsx to use shared materials
+  - Refactor Buildings.tsx to use shared materials
+  - Refactor MineralPatches.tsx, ResourceNodes.tsx
+  Dependencies: None (refactor, no behavior change)
+  Risk: LOW (pure refactor)
 
-5. Advanced Buildings
-   ├─ Armory building type (Tank, Firebat)
-   ├─ TechLab building type (Disruptor, Sniper)
-   ├─ Turret, Watchtower building types
-   └─ All 9 unit types implemented
+Phase 5: Lighting and Post-Processing (TypeScript)
+  - Install @react-three/postprocessing
+  - Extract SceneLighting component
+  - Add EffectComposer with Bloom + ToneMapping
+  - Remove `flat` prop from Canvas
+  - Tune emissive values on materials for bloom
+  Dependencies: Phase 4 (materials exist to tune emissive on)
+  Risk: MEDIUM (visual changes, needs manual QA)
 
-6. Combat Overhaul
-   ├─ ArmorClass and DamageType enums
-   ├─ DamageMultiplierTable
-   ├─ Update combat_system to apply multipliers
-   ├─ Armor reduction formula
-   └─ Splash damage (Tank siege, Firebat cone)
-
-7. Upgrade System
-   ├─ ResearchInProgress component
-   ├─ TeamUpgrades resource
-   ├─ research_system
-   ├─ UpgradeType enum (10 upgrades)
-   └─ Combat system queries TeamUpgrades
-
-8. Map Expansion
-   ├─ GameMap 96x96
-   ├─ Terrain types (Passable, Impassable, HighGround)
-   ├─ Elevation grid
-   ├─ Spawn mineral patches and geysers
-   └─ Update control point positions
-
-9. Protocol Update
-   ├─ New ClientMessage variants (Build, Produce, etc.)
-   ├─ Updated Observe format
-   ├─ Validation for new actions
-   └─ Updated Python agent SDK
-
-10. Balance Config
-    ├─ BalanceConfig resource
-    ├─ balance.ron file
-    ├─ Load at startup
-    └─ Update all systems to query BalanceConfig
+Phase 6: Instanced Buildings and Resources (TypeScript)
+  - Refactor Buildings.tsx to use InstancedMesh pattern
+  - Refactor MineralPatches.tsx to use InstancedMesh
+  - Performance testing with full match replay
+  Dependencies: Phase 4 (shared materials), Phase 5 (post-processing doesn't break instancing)
+  Risk: MEDIUM (InstancedMesh + construction progress animation requires per-instance matrix updates)
 ```
 
-**Critical ordering rationale:**
-
-- **Economy before production:** Can't produce units without resources to pay costs
-- **Production before new units:** Production system must exist to spawn Marines/Tanks
-- **Buildings before production:** Can't have production without buildings
-- **Combat overhaul after unit types:** Needs all units implemented to test multipliers
-- **Upgrades after combat:** Upgrades modify damage/armor in combat system
-- **Map expansion late:** Works with 64x64 until ready to test expansions
-- **Protocol update throughout:** Each phase adds new messages incrementally
-
-**Recommended milestone breaks:**
-
-- **Milestone 1:** Economy + Buildings (Phases 1-3) — Workers can harvest, build Town Halls
-- **Milestone 2:** Production + Units (Phases 4-5) — Barracks produces Marines
-- **Milestone 3:** Combat + Upgrades (Phases 6-7) — Full unit roster, damage types, research
-- **Milestone 4:** Polish (Phases 8-10) — Larger map, final protocol, balance config
-
-## Critical Integration Pitfalls
-
-### 1. Path Invalidation on Building Placement
-
-**Problem:** When a building is placed, existing MovementTarget components may have paths that cross the new obstacle. Units will pathfind into the building and get stuck.
-
-**Solution:** path_invalidation_system runs after build_system
-
-```rust
-pub fn path_invalidation_system(
-    mut units: Query<(Entity, &FixedPos, Option<&mut MovementTarget>)>,
-    buildings: Query<&Footprint, Changed<Building>>,  // Only new buildings this tick
-    map: Res<GameMap>,
-    mut commands: Commands,
-) {
-    for footprint in buildings.iter() {
-        // Check all units with active paths
-        for (entity, pos, target) in units.iter_mut() {
-            if let Some(mut target) = target {
-                // Does path intersect footprint?
-                let intersects = target.path.iter().any(|&(x, y)| {
-                    x >= footprint.top_left.0 && x < footprint.top_left.0 + footprint.width &&
-                    y >= footprint.top_left.1 && y < footprint.top_left.1 + footprint.height
-                });
-
-                if intersects {
-                    // Recalculate path
-                    let goal = target.path.last().copied().unwrap();
-                    if let Some((new_path, _)) = map.find_path((pos.x as usize, pos.y as usize), goal) {
-                        target.path = new_path;
-                        target.path_index = 0;
-                    } else {
-                        // No path possible - clear target
-                        commands.entity(entity).remove::<MovementTarget>();
-                    }
-                }
-            }
-        }
-    }
-}
-```
-
-**Why this matters:** Without invalidation, units become stuck. With invalidation, units reroute around new obstacles automatically.
-
-### 2. Supply Blocking Production
-
-**Problem:** If supply cap is full, production should pause but not cancel. When supply frees up (unit dies), production should resume.
-
-**Solution:** produce_system checks supply BEFORE starting production
-
-```rust
-// In produce_system
-if queue.current.is_none() && !queue.queue.is_empty() {
-    let unit_type = queue.queue.front().unwrap();
-    let cost = balance.units[unit_type].cost;
-
-    // Check supply before starting production
-    if team_resources.supply_used[team] + cost.supply <= team_resources.supply_cap[team] {
-        // Start production
-        queue.current = Some(ProductionInProgress {
-            unit_type: queue.queue.pop_front().unwrap(),
-            ticks_remaining: balance.units[unit_type].build_time,
-        });
-
-        // Reserve supply immediately (so concurrent production doesn't double-count)
-        team_resources.supply_used[team] += cost.supply;
-    } else {
-        // Supply blocked - building idles, unit stays in queue
-    }
-}
-```
-
-**Why this matters:** Prevents "supply blocked forever" bug where production starts, consumes resources, then gets stuck when unit can't spawn.
-
-### 3. Building Destruction During Construction
-
-**Problem:** If a building under construction is destroyed, the worker is freed but the building footprint remains blocked.
-
-**Solution:** death_system handles building destruction
-
-```rust
-pub fn death_system(
-    mut buildings: Query<(Entity, &Building, &BuildingHealth, &Footprint, Option<&UnderConstruction>)>,
-    mut commands: Commands,
-    mut map: ResMut<GameMap>,
-) {
-    for (entity, building, health, footprint, construction) in buildings.iter() {
-        if health.current <= Hp::from_num(0) {
-            // Free worker if under construction
-            if let Some(construction) = construction {
-                commands.entity(construction.builder_entity).insert(Worker {
-                    state: WorkerState::Idle,
-                });
-            }
-
-            // Remove footprint from map
-            map.remove_building(footprint);
-
-            // Despawn building
-            commands.entity(entity).despawn();
-
-            events.emit(GameEvent::BuildingDestroyed { ... });
-        }
-    }
-}
-```
-
-**Why this matters:** Without footprint removal, the grid cells remain blocked forever (invisible obstacle).
-
-### 4. Refinery-Geyser Linking
-
-**Problem:** Refineries are built ON TOP of geysers. Workers must know which geyser to harvest from (not all geysers have refineries).
-
-**Solution:** GasGeyser component tracks refinery entity
-
-```rust
-// When refinery construction completes
-if building.building_type == BuildingType::Refinery {
-    // Find geyser at this footprint
-    for (geyser_entity, mut geyser) in gas_geysers.iter_mut() {
-        if footprint_contains(footprint, geyser.position) {
-            geyser.refinery = Some(building_entity);
-            break;
-        }
-    }
-}
-```
-
-**Workers harvest gas:**
-
-```rust
-// In harvest_system for gas
-for (geyser_entity, geyser) in gas_geysers.iter() {
-    if let Some(refinery_entity) = geyser.refinery {
-        // Check if refinery belongs to worker's team
-        if let Ok(refinery) = buildings.get(refinery_entity) {
-            if refinery.team == worker.team {
-                // This is a valid gas source
-            }
-        }
-    }
-}
-```
-
-**Why this matters:** Without linking, workers try to harvest from geysers with no refinery (or enemy refineries).
-
-### 5. Fog of War for Buildings
-
-**Problem:** Buildings are stationary. Should they always be visible once spotted, or hidden by fog?
-
-**Solution:** Buildings use same fog logic as units (re-hidden when not in vision)
-
-```rust
-pub fn query_visible_enemy_buildings(world: &World, team: u8) -> Vec<EnemyBuildingSnapshot> {
-    let fog = world.resource::<TeamVisibility>();
-    let mut visible = Vec::new();
-
-    for (building, footprint) in world.query::<(&Building, &Footprint)>().iter() {
-        if building.team.0 != team {
-            // Check if any cell of footprint is in fog
-            let is_visible = (0..footprint.height).any(|dy| {
-                (0..footprint.width).any(|dx| {
-                    let x = footprint.top_left.0 + dx;
-                    let y = footprint.top_left.1 + dy;
-                    fog.visibility[team as usize].is_visible(x, y)
-                })
-            });
-
-            if is_visible {
-                visible.push(serialize_enemy_building(building, footprint));
-            }
-        }
-    }
-
-    visible
-}
-```
-
-**Why this matters:** Prevents "permanent vision" exploit where scouting once reveals enemy base forever.
+**Phase ordering rationale:**
+- Server changes (1-2) first because they are independent and unblock viewer cleanup
+- Viewer dead code removal (3) before visual work to reduce surface area
+- Material library (4) before post-processing (5) because bloom tuning requires materials to exist
+- Instanced refactors (6) last because they are optimization, not visual change
 
 ## Research Sources
 
-### Bevy ECS Pathfinding
-- [bevy_pathfinding](https://crates.io/crates/bevy_pathfinding) - Flowfield pathfinding for RTS (HIGH confidence - official crate)
-- [bevy_northstar](https://github.com/JtotheThree/bevy_northstar) - Hierarchical pathfinding for large maps (MEDIUM confidence - community project)
-
-### RTS Design Patterns
-- [Resource Entity Action Pattern](https://liacs.leidenuniv.nl/~plaata1/papers/abbadi-resources_entities_actions_a_generalized_design_pattern-118.pdf) - Academic paper on RTS economy patterns (HIGH confidence - peer-reviewed)
-- [RTS Design Thought – Control of Economic Processes](https://waywardstrategy.com/2015/11/23/rts-design-thought-control-of-economic-processes/) - Worker automation vs manual control (MEDIUM confidence - blog post)
-
-### Bevy ECS Documentation
-- [Bevy ECS Official Docs](https://docs.rs/bevy_ecs/latest/bevy_ecs/) - Component, Resource, System patterns (HIGH confidence - official docs)
-- [Unofficial Bevy Cheat Book](https://bevy-cheatbook.github.io/programming/ecs-intro.html) - ECS intro patterns (HIGH confidence - community maintained)
-
-**Confidence assessment:**
-- **Component patterns:** HIGH (verified against existing codebase)
-- **System ordering:** HIGH (explicit .after() chains are standard Bevy pattern)
-- **Pathfinding integration:** MEDIUM (bevy_pathfinding exists but not tested with dynamic obstacles)
-- **Balance config approach:** HIGH (RON is standard in Rust game dev)
+- [React Postprocessing Docs](https://docs.pmnd.rs/react-postprocessing) -- EffectComposer, Bloom, ToneMapping setup (HIGH confidence)
+- [React Postprocessing Bloom](https://react-postprocessing.docs.pmnd.rs/effects/bloom) -- Selective bloom via material emissive (HIGH confidence)
+- [React Three Fiber Performance](https://docs.pmnd.rs/react-three-fiber/advanced/scaling-performance) -- Instancing, useFrame patterns (HIGH confidence)
+- [THREE-CustomShaderMaterial](https://github.com/FarazzShaikh/THREE-CustomShaderMaterial) -- Extending standard materials with custom shaders (MEDIUM confidence)
+- [drei ShaderMaterial](https://drei.docs.pmnd.rs/shaders/shader-material) -- shaderMaterial helper for R3F (HIGH confidence)
+- [Serde Field Attributes](https://serde.rs/field-attrs.html) -- #[serde(default)] for backward compat (HIGH confidence)
+- [pmndrs/react-postprocessing GitHub](https://github.com/pmndrs/react-postprocessing) -- Package compatibility info (HIGH confidence)
 
 ---
 
-*Architecture research completed: 2026-02-14*
-*Integration patterns verified against existing codebase*
-*Ready for roadmap phase planning*
+*Architecture research completed: 2026-02-20*
+*Verified against existing codebase at commit 5589af7*
+*All file paths and code references verified against actual source*

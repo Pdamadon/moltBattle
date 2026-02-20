@@ -1,244 +1,227 @@
-# Feature Landscape: RTS Economy & Production for AI Agents
+# Feature Landscape: RTS Viewer Visual Overhaul & Spectator Experience
 
-**Domain:** AI-first RTS game expansion (economy, building, production)
-**Researched:** 2026-02-14
-**Context:** Adding RTS mechanics to existing tactical AI-vs-AI battleground
+**Domain:** 3D WebGL replay viewer for AI-vs-AI RTS game
+**Researched:** 2026-02-20
+**Context:** v4.0 visual polish, legacy mechanic removal, and replay workflow improvement
+**Audience:** Developers watching their AI agents compete in replay playback
 
 ---
 
 ## Table Stakes
 
-Features users expect from RTS economy/production systems. Missing these = incomplete RTS experience.
+Features users expect from a polished RTS replay viewer. Missing these = the viewer feels like a debug tool, not a spectator experience.
 
-| Feature | Why Expected | Complexity | Notes | Dependencies |
-|---------|--------------|------------|-------|--------------|
-| **Worker auto-harvest** | AI agents need "set and forget" resource gathering without constant micro | Low | Workers pathfind to mineral/gas, harvest when adjacent, auto-return when full. SC2 model. | Existing pathfinding, worker units |
-| **Mineral saturation model** | Predictable income scaling. Industry standard: 2-3 workers per patch for optimal efficiency | Medium | SC2: 2 workers/patch optimal, 3 workers/patch saturated. Diminishing returns beyond that. Clear economic targets for AI. | Worker assignment system |
-| **Gas geyser + Refinery** | Two-resource economy standard (minerals = common, gas = advanced). Requires building on geyser. | Medium | AoE/SC model: build structure on top of geyser, then assign workers. Infinite but slow. Gas bottlenecks tech. | Building placement, worker routing |
-| **Production queue (depth 5)** | Queue multiple units so buildings stay productive without constant babysitting | Low | SC2 model: queue up to 5 units, auto-produce sequentially. Deep enough for AI planning cycles, not infinite spam. | Building production state machine |
-| **Supply cap system** | Strategic limit on army size. Forces choice between economy and army. | Medium | SC2 supply model: max 100, buildings provide +10. Production blocked when capped. Creates strategic tension. | Supply tracking, build blocking |
-| **Building placement validation** | Server validates footprint, terrain passability, no-overlap | Medium | SC2/AoE model: validate placement server-side. Reject invalid commands (don't silently fail). Return error to agent. | Collision detection, pathability validation |
-| **Construction channeling** | Worker builds over time, vulnerable during construction. Building starts at low HP. | Medium | SC2 model: worker channels at site, building scales HP from 10% to 100% during build time. Attackable mid-construction. | Worker state machine, building HP scaling |
-| **Tech prerequisites** | Linear tech tree (Barracks → Armory → Tech Lab). Clear progression. | Low | Standard RTS model. Can't build Armory without Barracks. Enforced server-side. Simple dependency graph. | Building unlock system |
-| **Flat armor reduction** | Armor subtracts from damage (after type multipliers). Min damage = 1. | Low | SC1/WC3 model: `damage = max(1, base * multiplier - armor)`. Simple math, clear impact. AI can reason about it. | Combat calculation update |
-| **3-level upgrades** | Weapon +1/+2/+3, Armor +1/+2/+3. Industry standard depth. | Medium | SC2 model: must research in order, global effect, cumulative bonuses. Not overwhelming (unlike AoE2's 10+ upgrades per unit type). | Upgrade research system, global modifiers |
-| **Building destruction = loss** | Destroying Town Hall cripples economy. Destroying production stops reinforcements. | Low | Standard RTS. Buildings have HP, attackable. 0 HP = destroyed permanently. No rebuild refund. Stakes for base defense. | Building HP system (exists for units) |
-| **Cancel with partial refund** | Cancel production/construction = 75% resource refund. Allows pivoting strategy. | Low | SC2 model: 75% minerals/gas refunded, worker freed (if constructing), building/unit destroyed. | Transaction rollback system |
-| **Rally points** | Set spawn location for produced units. Prevents manual move after every unit. | Low | SC2/WC3 model: click building, set rally point. All units spawn and auto-move there. Essential for AI. | Unit spawn routing |
-| **Fog of war on buildings** | Can't see enemy production unless scouted. Scouting reveals tech choices. | Low | Existing fog system, extend to buildings. Buildings provide vision radius. Unscouted buildings hidden from observations. | Existing fog-of-war system |
+| Feature | Why Expected | Complexity | Dependencies | Notes |
+|---------|--------------|------------|--------------|-------|
+| **Shadows on all entities** | Without shadows, units and buildings look like they float. Shadows ground entities in the scene and provide spatial reference. | Low | Canvas already has `shadows` enabled, directional light has `castShadow`. Units already have `castShadow/receiveShadow`. Need to verify buildings and terrain fully participate. | Viewer.tsx already configures shadow map (2048x2048). May need shadow bias tuning to avoid peter-panning on flat terrain. |
+| **Distinct unit meshes per type** | Currently all units are boxes/spheres of different sizes. Viewers cannot tell Marines from Marauders at a glance. Unit silhouette is the #1 way RTS players identify units. | Medium | Units.tsx `UNIT_GEOMETRIES` -- replace primitive geometries with recognizable shapes (not full 3D models, but distinct multi-geometry compositions). | 8 unit types need distinct shapes. Workers (small, round), Marines (upright rectangle + "gun" bar), Tanks (long hull + turret), Scouts (sleek wedge), etc. Low-poly composed geometry, not imported GLTF. |
+| **Distinct building meshes per type** | All buildings are currently boxes/cylinders. TownHall looks like Barracks. Need visual distinction per building type. | Medium | Buildings.tsx `BUILDING_CONFIGS` -- replace single-primitive geometries with multi-geometry compositions. | 8 building types. TownHall (large, prominent), Barracks (wide), Turret (cone already exists, add barrel), Refinery (cylinder already exists, add pipes). Keep procedural geometry, no external model loading. |
+| **Unit death/destruction visual feedback** | Currently dead units just turn gray. No explosion, no fade, no corpse. Unit death is a critical game event -- the viewer must communicate it. | Medium | Need to consume `UnitDied` events from observation `events[]` array. Currently events are passed as `[]` in replay (ReplayPlayer.ts line 191). Server emits LOD1 `UnitDied` events. | Options: (1) fade-out + brief flash, (2) simple particle burst, (3) model shrink + fade. Recommend option 1 (flash + fade) for low complexity with high impact. |
+| **Building destruction visual feedback** | Buildings disappearing silently is confusing. Building destruction is a major strategic event (win condition in v4.0). | Medium | `BuildingDestroyed` events (LOD1). Same events pipeline as unit death. Building elimination is now the win condition -- viewers MUST see this clearly. | Recommend: building model collapse animation (scale Y to 0 over 0.5s) + brief fire particle effect + sound cue placeholder (CSS flash or screen shake). |
+| **Combat attack lines or projectile indicators** | Viewers cannot tell who is attacking whom. Combat is the core action but currently invisible -- units just lose HP. | Medium | `ProjectileFired` and `DamageDealt` are LOD0 events. For replay, events may not be in the JSON export yet. Could also infer from unit position proximity + HP changes between ticks. | Simplest: draw brief colored lines between attacker and target positions on damage ticks. More advanced: small particle projectile. Start with lines. |
+| **Minimap** | Standard RTS spectator feature. SC2, AoE, every RTS has a minimap. On a 96x96 map, the camera only sees a portion. Viewers need spatial awareness. | Medium | Need second orthographic camera rendering to a corner overlay. Drei `View` component supports multiple viewports. Unit positions already available in gameStore. | Render as HTML Canvas overlay (simpler) or R3F secondary viewport. Show: terrain colors, unit dots (team-colored), building squares, camera frustum indicator. |
+| **Camera keyboard shortcuts** | Currently camera is mouse-only (OrbitControls). RTS viewers expect: spacebar = follow action, home keys = jump to bases, WASD = pan. | Low | OrbitControls already exists. Add keyboard event listeners for camera target manipulation. | Minimum: Home = team 0 base, End = team 1 base, Space = jump to last combat event, F = toggle follow largest army group. |
+| **Win condition display (building counts)** | VP scoreboard being removed. Need replacement showing building counts per team and/or elimination progress. | Low | Scoreboard.tsx currently shows VP. Replace with building count per team from `gameStore.buildings`. | Show: "Team A: 5 buildings | Team B: 3 buildings" with icons per building type. Highlight when buildings are destroyed. |
+| **Terrain texture/visual improvement** | Current terrain is flat vertex-colored planes (dark gray/medium gray). Feels like a debug grid, not a battlefield. | Medium | Terrain.tsx uses PlaneGeometry with vertex colors. Upgrade to: gradient between colors, subtle noise variation, better cliff rendering, distinct ramp visualization. | Options: (1) better vertex color palette with variation, (2) simple procedural texture (noise), (3) imported texture atlas. Recommend option 1 for simplicity. |
+| **Team-colored accents on units/buildings** | Units are solid team color (blue/red). Buildings are solid team color. No accent, no highlighting, no differentiation within a team's units. | Low | Currently `TEAM_COLORS` applied as flat meshStandardMaterial color. Add secondary geometry (base ring, flag, or outline) to make team ownership clearer at a distance. | Selection circles (colored rings at unit feet) are the SC2 standard. Can be done with a flat ring mesh per unit instance. |
+| **Smooth replay scrubbing** | Current scrubber jumps between periodic snapshots (every 100 ticks). Feels janky when scrubbing. | Low | ReplayPlayer.ts `seekToTick` finds nearest snapshot. Interpolator already handles in-between frames for forward playback. Issue is that seeking jumps to discrete snapshots. | May not be fully solvable without per-tick snapshots in replay JSON. But can add eased transition (short interpolation on seek) to reduce visual pop. |
 
 ---
 
 ## Differentiators
 
-Features that set MoltBots apart or add depth beyond basic RTS. Not expected, but valuable for AI agents.
+Features that would make MoltBots' viewer stand out from typical AI competition viewers. Not expected, but add significant spectator value.
 
-| Feature | Value Proposition | Complexity | Notes | Dependency |
-|---------|-------------------|------------|-------|------------|
-| **No micro-harvesting** | Workers auto-gather when adjacent (no "right-click spam"). AI agents avoid APM micro-tax. | Low | Simplification vs SC2 (which requires repeated gather commands). Worker AI: if adjacent to mineral, start harvesting. If full, return to Town Hall. Loop. | Worker state machine |
-| **Finite minerals** | Mineral patches deplete (1500 per patch). Forces expansion, creates map control tension. | Medium | SC2 model. Depletion timer starts map control race. AI must track remaining minerals, plan expansions. Clear economic pressure. | Resource depletion tracking |
-| **Building HP scales during construction** | Attacking enemy expansions mid-build is viable harassment. Rewards scouting. | Low | Buildings start at 10% HP, scale linearly to 100% over build time. Punishes greedy unscouted expansions. | Building HP interpolation |
-| **One upgrade per building at a time** | Can't spam all upgrades simultaneously. Forces prioritization. | Low | SC2 model: Armory can research Weapons 1 OR Armor 1, not both. Queue depth = 1 for upgrades. Strategic choices. | Upgrade queue constraint |
-| **Qualitative abilities via tech upgrades** | Stim Pack, Siege Mode, Cloak unlock new unit behaviors (not just stat boosts). | High | Grey Goo / C&C model: upgrades change unit function. Stim = +attack speed, Siege = new attack mode. Visible impact vs invisible +1 damage. | Ability unlock system, ability implementations |
-| **Hard counters via damage types** | Fire vs Light = 150%, Concussive vs Armored = 150%. Composition matters more than numbers. | Medium | C&C model: hard counters reward scouting and counter-production. Firebats delete marine balls. Marauders delete tanks. AI must scout and adapt. | Damage type multiplier table |
-| **High ground advantage** | +1 range, 30% miss chance attacking uphill. Positional strategy layer. | Medium | SC2 model. Ramps create defensible chokes. High ground units see further. Adds tactical depth without pixel-perfect micro. | Elevation system, vision/combat modifiers |
-| **Watchtowers** | Cheap vision structures (50m, radius 10). AI-friendly scouting alternative to Scout micro. | Low | Static vision, no micro needed. Plant watchtower at expansion, gain permanent vision. AI can afford to spend 50m for vision. | Building vision system (table stakes) |
-| **Supply from buildings destroyed** | Losing Supply Depots reduces supply cap, forces unit death if over-cap. | Medium | WC3 model: supply cap decreases immediately. Units over cap take damage until supply normalizes. Punishes supply-sniping. High risk/reward. | Supply cap enforcement, over-cap damage |
-| **Gas is infinite but slow** | Gas never depletes but harvests slow (4 gas/trip). Late-game gas economy is patience, not expansion count. | Low | Different from SC2 (finite gas). Simplifies AI planning (don't track gas depletion), but gas still bottlenecks advanced units. | Resource harvesting rate config |
-| **Splash damage with friendly fire** | Tank siege mode, Firebat cone hit allies too. Positioning matters. | High | SC1 Siege Tank model. Adds positional complexity. AI must space units or avoid splashing own army. Increases skill ceiling. | AOE damage system, friendly fire calculation |
+| Feature | Value Proposition | Complexity | Dependencies | Notes |
+|---------|-------------------|------------|--------------|-------|
+| **Army composition sidebar** | Show real-time breakdown of each team's army: unit counts by type, total supply, army resource value. SC2 observer's "Active Forces" tab equivalent. Lets developers see their AI's strategy unfolding. | Medium | Data already in gameStore -- count units by type per team from `units` record. Display as HTML overlay. | Format: Two columns (Team A / Team B), rows per unit type with count and icon. Show supply: "45/100". This is the #1 feature AI developers want -- "what did my bot build?" |
+| **Resource/economy overlay** | Show minerals, gas, supply for both teams. In replay mode, the data exists in observations but is currently hardcoded to 0 in ReplayPlayer.ts. | Medium | Replay JSON export needs to include per-team resource data. Currently `ExportSnapshot` does not include minerals/gas/supply. Server observation has this data but export strips it (spectator perspective limitation). | Requires: (1) update replay export to include per-team economy data, (2) add HUD panel. High value for AI developers analyzing economic play. |
+| **Production tab overlay** | Show what each team is currently producing. SC2 observer's "Production" tab. Developers want to see "my bot queued 3 Marines at tick 450". | Low | `productionQueues` already in gameStore. ProductionIndicators.tsx renders in-world indicators. Add HTML overlay panel that lists all production per team. | Already have the data and in-world indicators. Just need a clean 2D panel. |
+| **Particle effects for abilities** | Stim Pack activation (red flash), Siege Mode deploy (dust cloud), Cloak (shimmer), Disruption Nova (AoE blast). Visual feedback for special abilities. | High | Need to track ability events. `AbilityActivated`, `SiegeModeToggled` are LOD0 events. Need events in replay JSON and viewer event consumption pipeline. | Start with the most visible: Siege Mode (dust cloud on deploy) and Disruption Nova (expanding ring). Stim = red tint on unit. Cloak = transparency. |
+| **Match timeline with event markers** | Enhanced scrubber showing key events (first attack, building destroyed, major battles) as markers on the timeline. Click to jump. | Medium | Need event data in replay. Currently `events: []` in replay playback. Would parse events from replay JSON and render markers on the scrubber bar. | SC2 replay scrubber shows army value graph. Simpler version: colored dots on the timeline (red = unit death cluster, yellow = building destroyed). |
+| **Camera auto-follow combat** | Automatic camera that tracks to where combat is happening. When units engage, camera smoothly pans to the action. "Director mode" for lazy spectating. | Medium | Detect combat: units with decreasing HP, or combat events. Move camera target to centroid of active combat. | Useful for AI competitions where you want to watch without manual camera control. Toggle on/off. Smooth LERP camera movement to avoid jarring cuts. |
+| **Post-match statistics screen** | End-of-match summary: units produced, units lost, buildings destroyed, resources gathered, army value over time. | High | Need comprehensive event log data. Current replay export has frames (per-tick actions) but not aggregated stats. Would need to compute stats from event stream or add stats to replay metadata. | SC2 shows army graph, income graph, spending chart at end of replay. Even a simple table of totals would be valuable for AI developers analyzing performance. |
+| **Fog of war visualization** | Visual darkening/graying of areas not visible to a selected team. Currently FogOfWar toggle exists but only filters data for live mode, not replay. | High | Replay always shows full view. Per-team fog would require either: (1) per-team replay exports, or (2) client-side vision calculation from unit positions + vision radii. | Option 2 is feasible since unit positions and vision radii are known. Render as semi-transparent dark overlay on terrain. Marked as differentiator because it requires significant new rendering code. |
+| **Smooth unit rotation/facing** | Units currently face no particular direction (static meshes). Adding facing direction based on movement or attack target makes units feel alive. | Medium | Track previous position, compute facing angle, apply rotation to instanced mesh matrices. | `tempMatrix` in Units.tsx already sets position. Add rotation based on delta between current and previous position. For attacking units, face the target. |
+| **Screen shake on large events** | Brief camera shake when buildings explode or large battles occur. Adds weight to important moments. | Low | Apply small random offset to camera target for a few frames. Trigger on BuildingDestroyed events or when many units die in short timespan. | Very cheap to implement, high impact on "feel". Keep subtle -- 0.1-0.3 unit displacement for 200ms. |
+| **Kill feed / event log overlay** | Scrolling text log of key events: "Team A Marine killed by Team B Firebat", "Team A Barracks destroyed". SC2 has this in observer mode. | Low | Consume LOD1 events: `UnitDied`, `BuildingDestroyed`, `BuildingComplete`, `UpgradeComplete`. Display as scrolling text in corner of screen. | Low complexity, high information density. Developers love seeing exactly what happened. 5-8 recent events, auto-scroll, color-coded by team. |
+| **Upgrade indicators on HUD** | Show which upgrades each team has researched. Weapons 1/2/3, Armor 1/2/3, tech unlocks. | Low | `upgrades` array in gameStore (currently `[]` in replay). Need upgrades in replay data. Display as icons/badges on team panel. | SC2 observer shows upgrade icons per player. Simple icon grid. |
 
 ---
 
 ## Anti-Features
 
-Features to explicitly NOT build. Common RTS mistakes or AI-hostile mechanics.
+Features to explicitly NOT build. Common mistakes when building game viewers, or features that don't serve this product's audience.
 
 | Anti-Feature | Why Avoid | What to Do Instead |
 |--------------|-----------|-------------------|
-| **Auto-reseed mechanics (AoE2 farms)** | Farms auto-replant but cost wood. Creates hidden resource drain AI agents struggle to predict. Adds invisible economic complexity. | Use infinite gas geysors (slow harvest) instead of depletable farms. Mineral patches deplete but workers auto-switch to other patches. No hidden costs. |
-| **Complex worker transfer logic** | AoE2: farms exhaust, workers idle until reassigned. SC2: mineral patches deplete, workers need manual reassignment. Micro-intensive. | When mineral patch depletes, worker auto-switches to nearest available patch OR idles if none (clear signal to agent: "expand now"). |
-| **Percentage-based upgrades** | "+10% damage" is hard for AI to reason about. Unclear ROI vs flat "+1 damage". | Flat bonuses only: Weapons +1/+2/+3 damage (not +5%/+10%/+15%). Clear linear scaling. |
-| **Tech tree branches** | "Research A OR B, mutually exclusive" forces complex decision trees. Hard to reverse if wrong. | Linear prerequisites (Barracks → Armory → Tech Lab). All upgrades can eventually be researched (order matters, not exclusion). |
-| **Manual worker micro** | SC2 requires "select worker, right-click mineral" per worker. High APM tax for AI agents issuing JSON commands. | Auto-harvest when adjacent. Workers pathfind to assigned resource, loop harvest automatically. Agent command: "assign worker to mineral patch 3" = set-and-forget. |
-| **Percentage miss chance** | "30% miss" creates RNG variance. AI agents struggle with probabilistic outcomes in decision-making. | Use deterministic mechanics where possible. Exception: high ground 30% miss is acceptable (clear positional advantage, not unit RNG). |
-| **Over-complex counter systems** | WarCraft 3: 7 armor types, 6 attack types, 42-cell multiplier table. Overwhelming for AI planning. | 3 armor types (Light, Armored, Structure), 5 damage types (Normal, Concussive, Explosive, Fire, Piercing). 15-cell table. Learnable. |
-| **Micro-dependent abilities** | StarCraft Blink (teleport) requires pixel-perfect timing and positioning. Marines kiting Zerglings requires frame-perfect stutter-step. | Abilities that are effective when triggered, not when perfectly timed. Stim = activate before fight. Siege Mode = deploy at position. Smoke = area denial. |
-| **Production queue depth > 5** | Infinite queues (SC2 allows 999+) let agents dump all minerals into one building, reducing strategic choice. | Max queue depth = 5. Forces building multiple production structures for scaling. More strategic (spread production) vs "queue 50 marines, AFK". |
-| **Upkeep tax** | WC3 reduces income when army exceeds thresholds. Hidden penalty, confusing for AI. | Supply cap = hard limit (100). Clear, predictable. No hidden income penalties. |
-| **Unit veterancy / leveling** | Units gain XP, level up, become stronger. Adds state complexity (each unit has unique stats). Snowball mechanic. | All units of same type have identical stats (modulo global upgrades). Predictable. Fresh unit = veteran unit. |
-| **Building on creep / power fields** | SC2 Zerg can only build on creep. Protoss buildings need pylon power radius. Adds placement complexity. | Buildings can be placed anywhere on passable terrain (with footprint validation). Simpler for AI pathfinding and planning. |
-| **Resource trading / markets** | AoE2 markets let you trade wood for gold. AI must predict exchange rates, optimize trade routes. | Two resources (minerals, gas). No conversion. Gather what you need. Clear resource costs. |
-| **Separate building/unit upgrade tracks** | AoE2: infantry upgrades at Blacksmith, buildings at University, siege at Siege Workshop. Fragmented. | All unit upgrades at Armory. Tech upgrades at Tech Lab. Clear centralization. |
-| **Air units** | Adds third dimension (ground, air, anti-air). Doubles complexity for AI threat assessment. | Ground-only. Simplifies targeting, pathfinding, threat evaluation. |
+| **Map editor / terrain editor** | The map is server-defined (96x96 with fixed terrain from setup.rs). A map editor adds massive complexity for zero value -- the viewer is read-only. | Terrain is rendered from hardcoded positions matching the server. If maps change, update Terrain.tsx. |
+| **Live streaming / broadcast mode** | The product is local-only, developer-facing. Building OBS integration, stream overlays, or multi-viewer sync is premature. | Focus on single-user replay viewing. If broadcasting is needed later, use screen capture. |
+| **3D model importing / GLTF loading** | External 3D models add asset pipeline complexity (modeling, texturing, format conversion, loading). The viewer's aesthetic is procedural geometry -- keep it. | Use composed Three.js primitives (boxes, cylinders, spheres, cones). Distinct silhouettes from geometry composition, not imported meshes. |
+| **Sound effects / music** | Audio adds significant complexity (asset creation, loading, mixing, user preferences, browser autoplay policies). The viewer is primarily a visual analysis tool. | Skip audio entirely for v4.0. If desired later, add as a separate enhancement. Screen shake and visual effects communicate impact without sound. |
+| **Unit selection / click-to-inspect** | This is a replay viewer, not an interactive game client. Click-to-select implies interactivity that doesn't exist. Raycasting against instanced meshes is also complex. | Use hover tooltips or a persistent info panel showing data for the unit under cursor. Or skip entirely -- the army composition sidebar provides unit-level data. |
+| **Real-time performance profiler overlay** | FPS counters, draw call stats, memory usage. Developer tools, not spectator features. | Use browser DevTools or Three.js built-in stats (already available via drei Stats component if needed for debugging, but don't ship it in the UI). |
+| **Chat / commentary system** | No multiplayer spectator mode exists. Chat implies real-time multi-user viewing. | Skip entirely. This is a single-user replay tool. |
+| **Slow-motion below 0.5x** | Current speeds are [0.5, 1, 2, 4]. Going below 0.5x (e.g., 0.25x, 0.1x) creates the illusion of frame-by-frame analysis but the replay data is snapshot-based (one snapshot per ~100 ticks), so sub-0.5x just freezes between snapshots. | Keep 0.5x as minimum. If frame-by-frame is needed, implement tick-stepping (advance one snapshot at a time via arrow keys) instead of slower speed. |
+| **Picture-in-picture second camera** | Multiple 3D viewports split GPU resources and complicate the UI. The minimap (2D orthographic) serves the spatial awareness need. | Use a 2D minimap overlay instead of a second 3D viewport. |
+| **Fog of war per-team replay export** | Generating separate replay files per team doubles storage and export complexity. | Calculate fog client-side from unit positions + vision radii if fog visualization is desired. |
 
 ---
 
-## Feature Dependencies Graph
+## Feature Dependencies
 
 ```
-Core Systems (must exist first):
-├─ Worker unit (harvest, build, move, attack)
-├─ Pathfinding (existing)
-├─ Fog of war (existing)
-└─ Combat system (existing, needs damage type extension)
+REMOVAL (must happen first):
+  Remove ControlPoints.tsx (component + store data)
+  Remove ResourceNodes.tsx (component + store data)
+  Remove VP display from Scoreboard.tsx
+  Remove VP from ReplayControls.tsx match info
+  └── Enables: Clean slate for new win condition display
 
-Economy Layer:
-├─ Mineral patches (map objects, finite resources)
-├─ Gas geysers (map objects, infinite resources)
-├─ Worker auto-harvest (state: move → harvest → return → repeat)
-├─ Worker saturation tracking (per mineral patch)
-├─ Resource depletion (mineral patches decrease over time)
-└─ Refinery building (built on gas geyser, enables gas harvesting)
+DATA PIPELINE (enables visual features):
+  Update replay export (export.rs) to include:
+  ├── Per-team buildings in snapshots
+  ├── Per-team resources (minerals, gas, supply)
+  ├── Per-team upgrades
+  ├── LOD1 events (UnitDied, BuildingDestroyed, etc.)
+  └── Production queues
+  └── Enables: Economy overlay, army sidebar, event log, death effects
 
-Building Layer:
-├─ Building placement validation (footprint, passability)
-├─ Construction channeling (worker state, building HP scaling)
-├─ Building HP system (extend existing unit HP)
-├─ Building vision radius (extend fog-of-war)
-├─ Building destruction (HP = 0 → destroyed, no refund)
-└─ Tech prerequisites (dependency graph: Barracks → Armory → Tech Lab)
+VISUAL FOUNDATION (ground-up improvements):
+  Terrain visual upgrade
+  ├── Better vertex colors / texture
+  ├── Cliff rendering improvements
+  └── Ramp visualization
+  └── Enables: Everything else looks better on improved terrain
 
-Production Layer:
-├─ Production queue (per building, max depth 5)
-├─ Supply cap system (used/cap tracking, block production when full)
-├─ Unit spawn + rally points (spawn adjacent, auto-move to rally)
-├─ Cancel production (refund 75%, remove from queue)
-└─ Worker production (Town Hall produces workers)
+  Distinct unit meshes (per type)
+  ├── Depends on: nothing (replace UNIT_GEOMETRIES)
+  └── Enables: Unit identification, rotation/facing
 
-Upgrade Layer:
-├─ Upgrade research (per building, queue depth 1)
-├─ Global upgrade tracking (Weapons 1/2/3, Armor 1/2/3)
-├─ Tech unlock upgrades (Stim, Siege, Cloak enable abilities)
-└─ Upgrade prerequisites (Weapons 1 → 2 → 3 linear)
+  Distinct building meshes (per type)
+  ├── Depends on: nothing (replace BUILDING_CONFIGS)
+  └── Enables: Building identification
 
-Combat Extension Layer:
-├─ Armor types (Light, Armored, Structure per unit/building)
-├─ Damage types (Normal, Concussive, Explosive, Fire, Piercing per attack)
-├─ Damage multiplier table (15 cells: 5 damage × 3 armor)
-├─ Flat armor reduction (subtract armor after multiplier)
-├─ Splash damage (Tank siege, Firebat cone, Disruptor nova)
-└─ Friendly fire (splash damage hits allies)
+  Shadow tuning
+  ├── Depends on: terrain + mesh upgrades
+  └── Enables: Final visual polish
 
-Ability Layer (depends on upgrades):
-├─ Stim Pack (Marine: +attack speed, -10 HP)
-├─ Siege Mode (Tank: toggle mobile/siege, change range/damage)
-├─ Cloak (Scout: invisibility, breaks on attack)
-└─ Detector Ping (Scout: reveal cloaked in radius)
+COMBAT FEEDBACK (requires events pipeline):
+  Unit death effects
+  ├── Depends on: events in replay data
+  └── Enables: Kill feed, timeline markers
+
+  Attack visualization (lines/projectiles)
+  ├── Depends on: events in replay data OR proximity inference
+  └── Enables: Combat readability
+
+  Building destruction effects
+  ├── Depends on: events in replay data
+  └── Enables: Win condition clarity
+
+HUD & OVERLAY (independent of 3D scene):
+  Win condition display (building counts)
+  ├── Depends on: buildings in gameStore (already exists)
+  └── Replaces: VP scoreboard
+
+  Army composition sidebar
+  ├── Depends on: units in gameStore (already exists)
+  └── New component
+
+  Minimap
+  ├── Depends on: units + buildings in gameStore
+  └── New component (HTML Canvas or R3F View)
+
+  Kill feed / event log
+  ├── Depends on: events in replay data
+  └── New component
+
+  Camera keyboard shortcuts
+  ├── Depends on: nothing
+  └── Enhance existing OrbitControls
 ```
 
 ---
 
 ## MVP Recommendation
 
-For MVP (minimum viable RTS expansion), prioritize this sequence:
+For the v4.0 visual overhaul, prioritize in this order:
 
-### Phase 1: Core Economy (Week 1-2)
-1. Worker auto-harvest (move to mineral, harvest when adjacent, return when full)
-2. Mineral patches (finite: 1500 per patch, 6 patches per base)
-3. Gas geysers + Refinery building (infinite gas, 3 workers optimal)
-4. Supply system (cap = 100, Town Hall +10, Supply Depot +10, block production when full)
-5. Town Hall (resource drop-off, worker production, supply provider)
+### Tier 1: Removal + Data Foundation (do first)
+1. **Remove VP/ControlPoints/ResourceNodes** -- clean slate
+2. **Update replay JSON export** -- include buildings, events, per-team resources
+3. **Win condition display** -- building counts replacing VP
 
-**Why first:** Economy is the foundation. Without resources, nothing else functions. AI agents need working economy before they can build armies.
+**Why first:** Removing legacy mechanics and fixing the data pipeline unblocks everything else. Without events in replay data, combat feedback features cannot work.
 
-### Phase 2: Production Buildings (Week 3)
-6. Barracks (produces Marine, Marauder)
-7. Building placement validation (footprint check, passability check, no overlap)
-8. Construction channeling (worker channels, building HP scales 10% → 100%)
-9. Production queue (depth 5, sequential auto-production)
-10. Rally points (produced units auto-move to rally position)
+### Tier 2: Core Visual Polish (do second)
+4. **Distinct unit meshes** -- unit identification is fundamental
+5. **Distinct building meshes** -- building identification is fundamental
+6. **Terrain visual upgrade** -- the ground plane is 90% of screen area
+7. **Shadow tuning** -- makes everything look grounded
+8. **Team-colored base rings** -- unit ownership clarity
 
-**Why second:** Production buildings convert economy into army. This completes the core RTS loop: gather → build → produce → attack.
+**Why second:** These are the highest-impact visual changes. After this tier, the viewer looks like a finished product rather than a prototype.
 
-### Phase 3: Combat Depth (Week 4)
-11. Armor types (Light, Armored, Structure)
-12. Damage types + multiplier table (5 damage × 3 armor = 15 cells)
-13. Flat armor reduction formula
-14. Marine, Marauder, Tank units (existing units adapted to new armor/damage system)
+### Tier 3: Combat Readability (do third)
+9. **Unit death effects** -- flash + fade on death
+10. **Building destruction effects** -- collapse animation
+11. **Attack visualization** -- lines between combatants
+12. **Screen shake on destruction** -- weight and impact
 
-**Why third:** Counter-system creates strategic composition choices. AI must scout, identify opponent composition, counter-produce.
+**Why third:** Combat is the core action. Making it visible transforms the viewer from "watch HP bars change" to "watch a battle".
 
-### Defer to Post-MVP:
-- **Armory + Tech Lab**: Advanced buildings can wait. Barracks-only reduces complexity for MVP.
-- **Upgrades**: Skip Weapons/Armor/Tech upgrades initially. Flat unit stats are sufficient for core loop validation.
-- **Advanced units**: Firebat, Disruptor, Sniper, Scout add variety but aren't core to economy → production → composition loop.
-- **Abilities**: Stim, Siege Mode, Cloak are differentiators but not table stakes. Core units work without them.
-- **High ground**: Positional advantage adds depth but isn't core to economy testing.
-- **Splash damage**: Tank siege mode, Firebat cone can wait. Single-target combat validates counter system.
+### Tier 4: Information Overlays (do fourth)
+13. **Army composition sidebar** -- what did my AI build?
+14. **Kill feed / event log** -- what just happened?
+15. **Camera keyboard shortcuts** -- navigation quality of life
+16. **Minimap** -- spatial awareness
 
-**MVP Success Criteria:**
-- AI agent can gather minerals and gas
-- AI agent can build Barracks, produce Marines and Marauders
-- AI agent can expand to natural (build Town Hall at expansion)
-- AI agent can scout and counter-produce (see Marines → make Marauders with Concussive damage)
-- Games are decided by economy management + army composition (not just unit micro)
+**Why fourth:** These are spectator quality-of-life features. They make the viewer informative, not just pretty.
 
----
+### Defer to post-v4.0:
+- **Particle effects for abilities** -- High complexity, diminishing returns
+- **Post-match statistics screen** -- Requires significant data aggregation work
+- **Fog of war visualization** -- Useful but computationally expensive
+- **Resource/economy overlay** -- Requires replay export changes that may be scoped out
+- **Camera auto-follow combat** -- Nice-to-have, not critical
+- **Smooth unit rotation/facing** -- Polish, not readability
+- **Match timeline with event markers** -- Requires solid event pipeline first
+- **Upgrade indicators** -- Low priority if army sidebar covers it
 
-## AI-Specific Design Patterns
-
-Based on microRTS, SC2LE, and RTS AI research:
-
-### Pattern 1: Discrete Decision Points Over Continuous Micro
-**What works:** Buildings have fixed build times. Workers auto-harvest. Rally points auto-move units.
-**Why:** AI agents issue commands at fixed intervals (1-2 seconds for LLMs). Continuous micro (kiting, stutter-step) is APM-gated and favors coded bots over LLMs.
-
-### Pattern 2: Saturation Targets as Economic Benchmarks
-**What works:** 2 workers/mineral patch = optimal. 3 workers/gas geyser = optimal. Clear saturation targets.
-**Why:** AI agents can set economic goals: "saturate main base (16 workers), then build army". No guesswork, no diminishing returns calculus.
-
-### Pattern 3: Hard Counters Over Soft Stat Advantages
-**What works:** Fire vs Light = 150% (Firebats delete Marines). Concussive vs Armored = 150% (Marauders delete Tanks).
-**Why:** Clear scouting payoff. "Enemy has Firebats → build Marauders" is a simple decision tree. Soft counters (+5% damage) are invisible to AI reasoning.
-
-### Pattern 4: Queue Depth = Planning Horizon
-**What works:** Production queue depth 5 = ~1 minute of production (5 Marines × 12s = 60s).
-**Why:** AI planning cycles are ~30-60 seconds (for LLMs). Queue depth matches planning horizon. Agent thinks: "queue 5 Marines, revisit in 1 minute."
-
-### Pattern 5: Qualitative Upgrades Over Quantitative
-**What works:** Stim Pack unlocks new ability (not +5% attack speed). Siege Mode changes unit function (not +10% range).
-**Why:** Qualitative changes are detectable in observations: "Stim available: true". Quantitative changes (+1 damage) are invisible until combat logs reveal them. AI struggles to value invisible bonuses.
-
-### Pattern 6: Expansion Forcing via Depletion
-**What works:** Mineral patches deplete at ~10-12 minutes. Forces expansion or economic collapse.
-**Why:** Creates urgency. AI agents must track mineral depletion ("main base: 40% remaining → start natural expansion"). Clear timing window for map control.
-
-### Pattern 7: Supply as Anti-Snowball Limiter
-**What works:** Supply cap = 100. Max army size is bounded.
-**Why:** Prevents runaway economic advantage from translating to infinite army. Losing player can still contest with 100 supply. Cap is attackable (snipe Supply Depots).
+### v4.0 Success Criteria:
+- Viewer looks polished (not like a debug tool)
+- Units and buildings are visually distinguishable by type
+- Combat is visible (you can see who is fighting whom)
+- Building destruction is dramatic (it's the win condition)
+- VP/control points are fully removed
+- Replays load seamlessly from JSON
+- Developer can understand their AI's strategy by watching the replay
 
 ---
 
-## Complexity Assessment
+## Current State Audit
 
-| Category | Low | Medium | High |
-|----------|-----|--------|------|
-| **Table Stakes** | Worker auto-harvest, rally points, cancel refund, tech prerequisites, flat armor | Saturation tracking, gas + refinery, production queue, supply cap, building placement, 3-level upgrades | — |
-| **Differentiators** | No micro-harvesting, building HP scaling, upgrade queue constraint, watchtowers, infinite gas | Finite minerals, hard counters, high ground advantage, supply destruction | Qualitative abilities, splash + friendly fire |
-| **Anti-Features** | All anti-features are avoided because they add complexity without strategic value | — | — |
+What exists today and its quality:
 
-**Total MVP Complexity Budget:** 60% Low, 35% Medium, 5% High (splash damage deferred to post-MVP reduces High bucket).
-
----
-
-## Sources
-
-### Primary (HIGH confidence)
-- [GitHub - Farama-Foundation/MicroRTS](https://github.com/Farama-Foundation/MicroRTS) - AI-focused simplified RTS, design principles for agent-playable mechanics
-- [GitHub - google-deepmind/pysc2](https://github.com/google-deepmind/pysc2) - StarCraft II Learning Environment, economy/production patterns for AI agents
-- [Mining Minerals - Liquipedia](https://liquipedia.net/starcraft2/Mining_Minerals) - SC2 worker saturation model (2-3 workers/patch optimal, diminishing returns)
-- [Game Developer: Research and Upgrades in RTS](https://www.gamedeveloper.com/design/some-thoughts-about-research-and-upgrades-in-rts-games) - Upgrade depth vs complexity tradeoffs
-- [Wayward Strategy: Upgrades and Research](https://waywardstrategy.com/2020/06/08/the-tapestry-of-rts-design-upgrades-and-research/) - Qualitative vs quantitative upgrade design
-
-### Secondary (MEDIUM confidence)
-- [Game Developer: Hard Counters in RTS](https://www.gamedeveloper.com/design/in-defense-of-hard-counters-in-real-time-strategy-games) - Counter system design philosophy
-- [ZetaGlest: Armor Types](https://zetaglest.github.io/attack_and_armor_types.html) - Example damage multiplier table
-- [Maguro: Supply & Limits](https://www.maguro.one/2021/01/supply-limits.html) - Supply cap strategic functions
-- [AoE2 Farm Auto-Reseed Discussion](https://github.com/SiegeEngineers/aoc-farm-auto-reseed) - Auto-reseed complexity issues (anti-pattern)
-- [StarCraft II ArXiv Paper](https://arxiv.org/abs/1708.04782) - SC2LE environment for RL agents
-
-### Tertiary (LOW confidence - WebSearch only)
-- Various GameDev.net and Unity forums on RTS production queues, armor types - Community discussions, not authoritative but cross-validated with official sources
+| Component | Current State | v4.0 Target |
+|-----------|---------------|-------------|
+| Units.tsx | Box/sphere primitives, instanced rendering, interpolation works | Distinct per-type meshes, death effects, team rings |
+| Buildings.tsx | Box/cylinder/cone primitives, construction animation (scale+glow) | Distinct per-type meshes, destruction effects |
+| Terrain.tsx | PlaneGeometry with vertex colors (3 colors: low, high, obstacle) | Richer palette, subtle variation, better cliff visualization |
+| HealthBars.tsx | HTML overlay per entity, color-coded by HP% | Keep as-is (functional) |
+| Scoreboard.tsx | VP display (legacy) | Replace with building counts |
+| HUD.tsx | Scoreboard + fog toggle wrapper | Add army sidebar, kill feed |
+| ReplayControls.tsx | Play/pause, speed, scrub, match info with VP | Remove VP references, add event markers (stretch) |
+| ControlPoints.tsx | Rendered cylinders + rings | DELETE entirely |
+| ResourceNodes.tsx | Rendered cones + rings | DELETE entirely |
+| ProductionIndicators.tsx | HTML overlay with progress bar | Keep as-is (functional) |
+| MineralPatches.tsx | Static mineral cones + gas cylinders | Keep as-is (good visual quality) |
+| Viewer.tsx | Canvas with lighting, grid, orbit controls | Add keyboard controls, shadow tuning |
+| Battlefield.tsx | Groups all 3D components | Remove ControlPoints, ResourceNodes |
+| ReplayPlayer.ts | Loads JSON, feeds snapshots, events=[] | Feed events to viewer, include in replays |
+| Interpolator.ts | Smooth position interpolation | Keep as-is (works well) |
+| gameStore.ts | Full game state with units/buildings/etc | Remove VP/controlPoints, add event handling |
 
 ---
 
@@ -246,28 +229,31 @@ Based on microRTS, SC2LE, and RTS AI research:
 
 | Area | Confidence | Reason |
 |------|------------|--------|
-| Worker harvesting patterns | HIGH | SC2 saturation model documented in Liquipedia (official wiki), validated by microRTS simplification choices |
-| Building placement | MEDIUM | Standard RTS pattern (SC2, AoE), no single authoritative source but consistent across games |
-| Production queues | HIGH | SC2 queue depth = 5 documented, microRTS uses similar simplified queuing |
-| Upgrade systems | HIGH | Multiple authoritative sources (Game Developer articles by RTS designers) on flat vs percentage, depth vs complexity |
-| Counter systems | MEDIUM | Hard counter philosophy from Game Developer article, damage tables from ZetaGlest (open-source RTS), cross-validated with C&C/SC patterns |
-| Supply mechanics | HIGH | SC2 supply cap (200) and strategic functions documented in Liquipedia + Maguro analysis |
-| AI-specific patterns | MEDIUM | Inferred from microRTS design (simplified for AI), SC2LE environment (discrete actions), no single "best practices for AI RTS" doc |
+| Table stakes features | HIGH | Based on SC2 observer mode (industry gold standard), cross-validated with AoE, LoL, CS2 spectator features. Every competitive game has these. |
+| Differentiators | MEDIUM | Based on SC2 observer tabs + inference about AI developer needs. No direct comparable product (AI RTS viewer) to validate against. |
+| Anti-features | HIGH | Based on understanding of product scope (local-only, developer audience, replay-focused) and codebase constraints (no model pipeline, no audio system). |
+| Complexity estimates | MEDIUM | Based on codebase analysis (existing Three.js/R3F patterns, existing component structure). Actual complexity depends on edge cases in instanced rendering and event pipeline changes. |
+| MVP ordering | HIGH | Based on dependency analysis (removals unblock, data pipeline enables, visual first then informational). |
 
 ---
 
-## Open Questions for Implementation
+## Sources
 
-1. **Worker reassignment on depletion**: When mineral patch depletes, auto-switch to nearest patch OR idle worker (signal to agent)? Recommend: idle + event log ("mineral_depleted", patch_id) so agent gets explicit signal.
+### Primary (HIGH confidence)
+- [Replay Features - Liquipedia SC2](https://liquipedia.net/starcraft2/Replay_Features) -- SC2 replay/observer feature list (production tab, army value, upgrades, units lost)
+- [StarCraft 2 Viewer Guide - Esportsvikings](https://www.esportsvikings.com/starcraft2/guides/sc2-viewer-guide) -- Observer UI tabs and hotkeys
+- [Custom Observer & Replay UI - TeamLiquid](https://tl.net/forum/starcraft-2/407771-custom-observer-and-replay-ui) -- Community observer mod features
+- [League of Legends Spectator Mode - Wiki](https://wiki.leagueoflegends.com/en-us/Spectator_Mode) -- Minimap, camera controls, team switching
+- [CS2 Replay Controls - Swap.gg](https://swap.gg/blog/cs2-replay-controls) -- Keyboard shortcuts, speed controls, free camera
 
-2. **Supply over-cap damage**: If Supply Depot destroyed, supply cap drops. If army is 45/40, do units take damage until 5 die? Or just block production? Recommend: block production only (less punishing, clearer for AI).
+### Secondary (MEDIUM confidence)
+- [How to Create a Minimap in Three.js with R3F - Wawa Sensei](https://wawasensei.dev/tuto/how-to-build-a-minimap-with-threejs) -- Drei View component for multiple viewports
+- [Particles with React Three Fiber - Maxime Heckel](https://blog.maximeheckel.com/posts/the-magical-world-of-particles-with-react-three-fiber-and-shaders/) -- Particle system implementation in R3F
+- [Shadows in React Three Fiber - sbcode.net](https://sbcode.net/react-three-fiber/shadows/) -- Shadow implementation patterns
+- [UI Strategy Game Design - Game Developer](https://www.gamedeveloper.com/design/ui-strategy-game-design-dos-and-don-ts) -- RTS UI layout best practices
 
-3. **Building footprint overlap with units**: Can units path through buildings under construction? Recommend: yes (passable until complete), prevents worker trapping.
-
-4. **Refinery on depleted gas**: Gas is infinite, but what if Refinery is destroyed and rebuilt? Recommend: geyser persists, rebuild on same tile works.
-
-5. **Rally point on impassable terrain**: What if agent sets rally point on cliff? Recommend: server validates rally point passability, reject invalid commands with error.
-
-6. **Cancel during construction HP scaling**: If building is 50% built (750 HP / 1500 HP max), agent cancels. Do they get 75% refund of full cost or partial cost? Recommend: 75% of full cost (simpler), worker freed immediately.
-
-These questions should be resolved during implementation with bias toward "clearer for AI agents" (explicit signals, validated commands, predictable behavior).
+### Codebase analysis (HIGH confidence)
+- Direct analysis of all viewer/src/components/*.tsx, viewer/src/store/*.ts, viewer/src/systems/*.ts
+- Direct analysis of src/types/event.rs (event system with LOD levels)
+- Direct analysis of src/cli/export.rs (replay JSON export format)
+- Direct analysis of src/server/observation.rs (observation data available to viewer)

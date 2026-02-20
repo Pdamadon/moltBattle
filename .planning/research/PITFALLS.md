@@ -1,1189 +1,612 @@
-# Domain Pitfalls: RTS Economy/Building/Production Expansion
+# Domain Pitfalls: v4.0 Viewer Visual Overhaul, VP/Control Point Removal, Auto-Export
 
-**Domain:** Adding RTS mechanics (economy, buildings, production) to existing deterministic simulation
-**Project:** MoltBots Battleground v2.0
-**Context:** SUBSEQUENT MILESTONE — Expanding from 5v5 tactical skirmish to full RTS with resource harvesting, base building, unit production
-**Researched:** 2026-02-14
-**Confidence:** HIGH (based on StarCraft/Age of Empires/Warcraft research + existing v1.0 deterministic foundation)
+**Domain:** Removing game mechanics from deterministic simulation, adding visual polish to Three.js RTS viewer, auto-exporting JSON replays
+**Project:** MoltBots Battleground v4.0
+**Context:** SUBSEQUENT MILESTONE -- Visual polish of existing Three.js viewer, removing VP/control points from Rust server, and auto-exporting JSON replays after every match
+**Researched:** 2026-02-20
+**Confidence:** HIGH (based on codebase analysis + Three.js/postcard documentation research)
 
 ## Executive Summary
 
-Adding RTS economy/building/production to an **existing working deterministic system** introduces unique pitfalls that differ from building from scratch. The core danger is **breaking determinism that already works** while adding complex interdependent systems (pathfinding with dynamic obstacles, production queues, building placement validation).
+This milestone combines three distinct risk domains: **removing established mechanics** from a deterministic engine with backward-compatible replays, **visual polish** to a Three.js/R3F viewer rendering 100+ entities at 60fps, and **auto-export** of replay files. Each domain has unique failure modes, but they intersect dangerously:
 
-The three critical failure modes specific to RTS expansion:
+1. **Postcard deserialization breaks on field removal** -- Postcard is not self-describing. Removing `ControlPointData` from `WorldStateData` or `final_vp` from `ReplayMetadata` will make ALL existing v1.0-v3.0 replays unloadable unless the deserialization format is version-gated. This is the single highest-risk pitfall.
 
-1. **Pathfinding Performance Cliff**: A* with 50 units works fine on 64x64, but 96x96 with buildings as dynamic obstacles causes 10Hz tick budget blowout
-2. **Production Queue Desync**: Non-deterministic ordering when multiple buildings produce simultaneously, especially with supply cap edge cases
-3. **Balance Dead-on-Arrival**: Rush timing so fast that games end before economy matters, invalidating the entire expansion
+2. **HTML overlay health bars kill 60fps** -- The current `HealthBars.tsx` renders one `<Html>` component per alive entity using drei's `Html` overlay. With 100+ entities this creates 100+ DOM elements updated every frame via `useState` inside `useFrame`, which is a documented anti-pattern that will destroy frame rate during visual polish work.
 
-These pitfalls are **preventable** but require testing with realistic unit counts and map sizes from day 1. **Don't optimize prematurely, but DO budget-test early.**
+3. **Shadow map misconfiguration tanks performance silently** -- The current shadow frustum covers 120x120 units (`-60` to `+60`) with a 2048x2048 shadow map. Adding more shadow-casting objects (particles, new visual effects) without tightening the frustum will cause shadow acne and peter-panning that look like bugs rather than configuration issues.
 
----
-
-## Critical Pitfalls (RTS-Specific)
-
-Mistakes that invalidate the RTS expansion or break existing determinism.
-
-### Pitfall 1: Pathfinding Performance Cliff with Dynamic Building Obstacles
-
-**What goes wrong:**
-A* pathfinding works fine with 10 units on empty 64x64 grid. Expansion to 96x96 with ~50 units + 20 buildings as obstacles causes pathfinding to consume >100ms per tick (budget is 100ms for entire 10Hz tick). Game becomes unplayable, stutters visible in viewer.
-
-```rust
-// BROKEN: naive per-unit A* with no caching, no spatial partitioning
-for unit in units.iter_mut() {
-    if unit.has_move_target() {
-        // Rebuilds obstacle map from ALL buildings every time
-        let obstacles = build_obstacle_map(&buildings); // O(n)
-        let path = astar(unit.pos, unit.target, &obstacles); // O(map_size^2)
-        // 50 units * 100ms = 5000ms per tick = DEATH
-    }
-}
-```
-
-**Why it happens:**
-- v1.0 tested with 5v5 (10 units total), no buildings. Performance seemed fine.
-- v2.0 scales to 50 units/team (100 total) + 20-30 buildings per team as obstacles
-- A* cost grows with map size (64x64 = 4096 cells, 96x96 = 9216 cells = 2.25x cost)
-- Buildings change obstacle map dynamically (construction, destruction), invalidating caches
-- No performance budgeting before implementing features
-
-**Consequences:**
-- Game runs at <1 FPS instead of 10Hz
-- Determinism tests pass but game is unplayable
-- Entire pathfinding system needs rewrite (hierarchical A*, flow fields, spatial partitioning)
-- 2-3 week delay to fix performance
-
-**Prevention:**
-1. **Budget pathfinding cost BEFORE implementing RTS features**
-   - Assume 50 units/team will need paths simultaneously
-   - Measure A* on 96x96 with 30 obstacle buildings
-   - Budget: max 50ms for all pathfinding per tick (half the tick budget)
-2. **Spatial partitioning for obstacle queries**
-   - Grid-based spatial hash: 16x16 sectors, query only local obstacles
-   - Buildings register with sector on placement, unregister on destruction
-3. **Pathfinding cache with smart invalidation**
-   - Cache paths for static terrain (never invalidates)
-   - Invalidate cached paths only when buildings added/removed in path's sectors
-   - Reference: [Smart caching for 20x speedups](https://www.sciencedirect.com/science/article/abs/pii/S0921889020304358)
-4. **Hierarchical A* or Flow Fields for groups**
-   - If >5 units moving to same target, use flow field (amortizes cost)
-   - Reference: [RTS Pathfinding 1 – Flowfields](https://www.jdxdev.com/blog/2020/05/03/flowfields/)
-5. **Cap pathfinding work per tick**
-   - Process max 20 path requests per tick, defer rest to next tick
-   - Stale paths still work (unit moves toward old target), fresh paths come later
-6. **Test with realistic scale early**
-   - Create test scenario: 100 units, 30 buildings, all units pathfinding
-   - Run at 10Hz, measure tick time
-   - If >80ms, optimize BEFORE building more features
-
-**Detection:**
-- Profiling shows pathfinding consuming >50% of tick time
-- Frame time spikes when many units move simultaneously
-- Game stutters after buildings are constructed (obstacle map changes)
-- 96x96 map is noticeably slower than 64x64
-
-**Phase mapping:** Phase 1 (Pathfinding + Buildings) — Architecture decision, measure early
-**Recovery cost:** HIGH - Requires algorithmic change (hierarchical A*, flow fields, spatial partitioning)
-
-**Sources:**
-- [RTS Pathfinding 1 – Flowfields](https://www.jdxdev.com/blog/2020/05/03/flowfields/)
-- [Group Pathfinding & Movement in RTS Style Games](https://www.gamedeveloper.com/programming/group-pathfinding-movement-in-rts-style-games)
-- [An efficient RRT cache method in dynamic environments](https://www.sciencedirect.com/science/article/abs/pii/S0921889020304358)
+These pitfalls are all **preventable with specific techniques** documented below. The key theme: **test backward compatibility before removing anything, measure frame time before adding anything visual.**
 
 ---
 
-### Pitfall 2: Production Queue Non-Deterministic Ordering
+## Critical Pitfalls
+
+Mistakes that cause data loss, broken replays, or require rewrites.
+
+### Pitfall 1: Postcard Deserialization Failure on Struct Field Removal
 
 **What goes wrong:**
-Multiple buildings produce units simultaneously. Supply cap is 49/50. Building A and Building B both complete production on same tick. Which unit spawns first determines who hits supply cap. Order is non-deterministic (depends on HashMap iteration or ECS query order). Replays desync.
+Postcard is a positional (non-self-describing) binary format. It deserializes fields by position, not by name. If you remove `control_points: Vec<ControlPointData>` from `WorldStateData` in `src/replay/snapshot.rs`, the byte stream from old replays will be parsed with the wrong field offsets. Every field after the removed one will deserialize from wrong bytes, producing corrupted data or a hard crash.
 
 ```rust
-// BROKEN: non-deterministic production completion order
-for building in buildings.iter_mut() {
-    if building.production_complete(tick) {
-        if supply.current < supply.cap {
-            spawn_unit(building.rally_point);
-            supply.current += unit.supply_cost;
-        } else {
-            // Building A or B? Depends on iteration order!
-            building.production_blocked = true;
-        }
-    }
+// CURRENT (v3.0) -- replay bytes are serialized in this field order
+pub struct WorldStateData {
+    pub tick: u64,
+    pub match_state: MatchStateData,
+    pub units: Vec<UnitStateData>,
+    pub control_points: Vec<ControlPointData>,  // <-- removing this
+    pub resource_nodes: Vec<ResourceNodeData>,
 }
+
+// BROKEN: If you simply delete control_points field
+// Old replay bytes: [tick][match_state][units][control_points_bytes][resource_nodes]
+// New struct expects: [tick][match_state][units][resource_nodes]
+// Result: resource_nodes parses control_points bytes --> CRASH or corrupt data
 ```
 
 **Why it happens:**
-- ECS query order is non-deterministic unless explicitly sorted
-- Multiple buildings complete production on same tick (common in RTS)
-- Supply cap edge case: only one unit can spawn, which one?
-- Production system processes buildings in query order, not deterministic order
+- Developer removes the field from the struct thinking serde handles it
+- Tests pass because tests use current-version data, not old replay files
+- The crash only surfaces when someone loads a v1.0-v3.0 replay after deployment
+- Postcard does not support `#[serde(default)]` for missing fields the way JSON does
 
 **Consequences:**
-- Replays desync when production completes
-- Desync is inconsistent (depends on which building completes first)
-- Hard to debug: "replay works sometimes, fails other times"
-- Community loses trust: "replays are broken"
+- ALL existing replays become unloadable (v1.0 through v3.0)
+- If replays are shared/stored, this is permanent data loss
+- Cannot be fixed retroactively without the old code to re-export
+- Recovery requires maintaining two struct versions or migrating all stored replays
 
 **Prevention:**
-1. **Sort all production processing by deterministic key**
+1. **Version-gated deserialization** -- Keep `CURRENT_FORMAT_VERSION` and increment it. In `ReplayFile::load()`, branch on version:
    ```rust
-   let mut buildings: Vec<_> = building_query.iter().collect();
-   buildings.sort_by_key(|b| b.building_id); // Deterministic order
-
-   for building in buildings {
-       if building.production_complete(tick) {
-           attempt_spawn(building);
+   match version {
+       1 => {
+           // Deserialize with V1WorldStateData (includes control_points)
+           // Then convert to current WorldStateData, dropping control_points
+       }
+       2 => {
+           // Deserialize with current WorldStateData (no control_points)
        }
    }
    ```
-2. **Explicit tie-breaking for supply cap edge cases**
-   - If multiple buildings complete on same tick with insufficient supply:
-     - Sort by building_id (lowest ID gets priority)
-     - Or: both units enter "waiting for supply" state, spawn in ID order when supply frees
-3. **Use BTreeMap for buildings (not HashMap)**
-   - BTreeMap iteration is deterministic (sorted by key)
-   - Matches existing v1.0 pattern (all collections are BTreeMap/IndexMap)
-4. **Test supply cap edge cases explicitly**
-   ```rust
-   #[test]
-   fn test_production_supply_cap_determinism() {
-       // Barracks ID=0, Armory ID=1 both complete Marine on tick 100
-       // Supply: 49/50
-       // Expected: Barracks (lower ID) spawns Marine, Armory blocks
-       let seed = 12345;
-       let result1 = run_sim_until_tick(seed, 101);
-       let result2 = run_sim_until_tick(seed, 101);
-       assert_eq!(result1.units.len(), result2.units.len());
-       assert_eq!(result1.units[0].spawned_from_building, 0); // Deterministic
-   }
-   ```
-5. **Separate "production complete" from "unit spawn"**
-   - Tick 100: buildings add completed units to "spawn queue"
-   - Spawn queue sorts by (building_id, unit_type) — deterministic
-   - Tick 100 (late phase): drain spawn queue in order, check supply
-   - Prevents query iteration order from mattering
+2. **Keep old struct definitions** -- Create `WorldStateDataV1` in a `legacy.rs` module. Never delete it.
+3. **Golden replay test files** -- Store binary `.mbreplay` files from v1.0, v2.0, v3.0 in `tests/fixtures/`. Add integration test that loads each one successfully.
+4. **Bump `CURRENT_FORMAT_VERSION` to 2** when writing new replays. Old replays stay at version 1, new replays use version 2.
 
 **Detection:**
-- Replay desync when production completes
-- Desync only occurs when multiple buildings finish on same tick
-- Desync point correlates with supply cap reaching limit
-- Different buildings spawn units in different order across runs
+- Add CI test: `cargo test --test replay_compat` that loads every golden replay file
+- If any load fails, the test catches it before merge
+- Test both `ReplayFile::load()` AND `deserialize_world_state()` paths
 
-**Phase mapping:** Phase 2 (Production System) — Core system design
-**Recovery cost:** MEDIUM - Refactor production processing to use sorted order
+**Recovery cost if missed:** HIGH -- 2-3 days to implement version-gated deserialization after the fact, plus potential data loss for any replays that users tried to load with the broken version.
 
-**Sources:**
-- Existing v1.0 PITFALLS.md (Pitfall 1: HashMap iteration non-determinism)
-- Production queue best practices: sort before processing
+**Which phase should address it:** FIRST phase of VP removal -- before any struct fields are deleted, create the legacy structs, version-gating logic, and golden test files.
 
 ---
 
-### Pitfall 3: Building Placement Validation Order Breaks Determinism
+### Pitfall 2: Removing VP Fields Breaks ReplayMetadata and MatchState Serialization
 
 **What goes wrong:**
-Agent sends build commands for two buildings on same tick. Both placements are valid in isolation, but overlap if processed in wrong order. Validation order depends on command arrival order (network timing), not deterministic game state.
+`ReplayMetadata` contains `final_vp: [u32; 2]` and `MatchStateData` contains `vp: [u32; 2]` and `owned_objectives: [u8; 2]`. These are serialized inside the replay binary. Simply removing them has the same positional-deserialization problem as Pitfall 1, but across multiple structs simultaneously.
 
+Additionally, `WinReason::VpThreshold` (variant 0) is already annotated as "Legacy -- no longer triggered (kept for replay compat)" in `game_state.rs`. If you remove this enum variant, the numeric encoding of all subsequent variants shifts:
 ```rust
-// BROKEN: validate commands as they arrive (network order)
-fn handle_build_command(cmd: BuildCommand) {
-    if is_placement_valid(cmd.position, cmd.building_type) {
-        start_construction(cmd); // First command wins
-    } else {
-        reject_command("placement blocked");
-    }
-}
-// Agent A's command arrives 2ms before Agent B's → non-deterministic
+// CURRENT: VpThreshold=0, TimeLimit=1, Forfeit=2, Elimination=3, Surrender=4
+// If you remove VpThreshold: TimeLimit becomes 0, Forfeit=1, Elimination=2, Surrender=3
+// Old replays with reason=3 (Elimination) now deserialize as Surrender --> WRONG DATA
 ```
 
 **Why it happens:**
-- Commands arrive via WebSocket at different wall-clock times
-- Validation checks current game state (which buildings exist)
-- Command processing order affects which placements succeed
-- Network jitter causes different arrival orders across runs
+- Enum variant ordering matters in postcard (and most binary formats)
+- Developer sees "Legacy" comment and removes the variant
+- Old replays now have wrong win reasons, wrong VP values, or crash
 
 **Consequences:**
-- Live game: Agent A's Barracks built, Agent B's rejected
-- Replay: Agent B's command processed first, Agent A's rejected
-- Replay desyncs immediately on building placement
-- Can't reproduce competitive matches
+- Replays show wrong win conditions (Elimination showing as Surrender)
+- Match history becomes unreliable
+- Subtler than a crash -- may go unnoticed for weeks
 
 **Prevention:**
-1. **Buffer all commands for tick, process in deterministic order**
+1. **Never remove enum variants from serialized enums** -- Keep `VpThreshold` forever with `#[deprecated]` annotation
+2. **For struct fields being removed from new replays, use `Option<T>` wrapping:**
    ```rust
-   // Phase 1: Collect commands (non-deterministic timing)
-   let mut tick_commands = Vec::new();
-   for agent in agents.iter() {
-       if let Some(cmd) = agent.get_command_before_deadline() {
-           tick_commands.push((agent.team_id, agent.agent_id, cmd));
-       }
-   }
-
-   // Phase 2: Sort by deterministic key
-   tick_commands.sort_by_key(|(team_id, agent_id, _)| (*team_id, *agent_id));
-
-   // Phase 3: Process in deterministic order
-   for (team_id, agent_id, cmd) in tick_commands {
-       process_command(team_id, cmd); // Deterministic order
-   }
+   // In new format: make VP optional so new replays can omit it
+   pub final_vp: Option<[u32; 2]>,  // None in v4.0+ replays
    ```
-2. **Validate placements in same deterministic order**
-   - Validation happens during command processing (after sort)
-   - First command (by team_id, agent_id) occupies grid cells
-   - Second command sees first command's building as obstacle
-3. **Reject overlapping placements explicitly**
-   - If two buildings from same team overlap: reject second (by ID order)
-   - If buildings from different teams overlap: reject both? Or first-come-first-serve?
-   - Document tie-breaking rules clearly
-4. **Test concurrent build commands**
-   ```rust
-   #[test]
-   fn test_overlapping_build_determinism() {
-       // Both agents build Barracks at (10, 10) on tick 50
-       // Expected: Team 0's command processed first (lower team_id)
-       let seed = 12345;
-       let game1 = run_with_concurrent_builds(seed);
-       let game2 = run_with_concurrent_builds(seed);
-       assert_eq!(game1.buildings.len(), game2.buildings.len());
-       assert_eq!(game1.buildings[0].team_id, 0); // Team 0 wins tie
-   }
-   ```
-5. **Separate command collection from simulation**
-   - Agent manager collects commands (non-deterministic, external)
-   - Simulation receives sorted command list (deterministic, internal)
-   - Matches existing v1.0 architecture (timeout handling outside sim)
+   But this STILL breaks postcard positional encoding for old replays. The version-gated approach from Pitfall 1 is the only safe path.
+3. **For the live server protocol** (WebSocket JSON messages): JSON is self-describing, so removing fields from `ObserveMessage` is safe as long as the viewer uses optional access with defaults. The viewer already does this pattern in `ReplayPlayer.ts` line 196: `buildings: snapshot.buildings || []`
 
 **Detection:**
-- Replay desyncs on building placement
-- Desync occurs when multiple agents build on same tick
-- Desync point correlates with overlapping build locations
-- Different agents' buildings succeed/fail across runs
+- Unit test that serializes `WinReason::Elimination` and deserializes it, checking the value matches
+- Golden replay test that verifies `winner` and `win_reason` fields of old replays
 
-**Phase mapping:** Phase 2 (Building System) — Command processing architecture
-**Recovery cost:** MEDIUM - Refactor command processing to sort before validation
+**Recovery cost if missed:** MEDIUM -- win reasons silently wrong is hard to detect; replays might look "mostly right" but have wrong metadata.
 
-**Sources:**
-- Existing v1.0 PITFALLS.md (Pitfall 3: timeout handling, separate agent manager from sim)
-- Lockstep networking in RTS: [OpenSAGE Networking Issue](https://github.com/OpenSAGE/OpenSAGE/issues/34)
+**Which phase should address it:** Same phase as Pitfall 1 -- these must be addressed together as a single backward-compat migration.
 
 ---
 
-### Pitfall 4: Balance Dead-on-Arrival — Rush Timing Kills Economy Gameplay
+### Pitfall 3: useState Inside useFrame Causes React Re-renders at 60fps
 
 **What goes wrong:**
-Marine rush hits opponent's base at 90 seconds. Defender has 4 workers, no Barracks, no army. Attacker has 6 Marines. Defender loses 100% of games. Economy/tech/upgrades are irrelevant because games end before they matter.
+The current `HealthBars.tsx` (line 21-62) calls `setInterpolatedUnits(updated)` inside `useFrame()`. This triggers a React re-render 60 times per second, which is a [documented anti-pattern](https://r3f.docs.pmnd.rs/advanced/pitfalls) in react-three-fiber. During visual overhaul work, adding more `<Html>` overlays (damage numbers, status effects, unit labels) will compound this problem exponentially.
 
-**Why it happens:**
-- Build times tuned too fast (Barracks 15s, Marine 8s)
-- Starting minerals too high (can afford Barracks + Marines immediately)
-- Map too small (rush distance is 30 seconds of travel)
-- No early game defense options (workers deal 5 damage, Marines deal 8)
-
-**Consequences:**
-- "Solved" meta: everyone rushes, no one expands or techs
-- Strategic depth collapses: RTS becomes tactical skirmish
-- Community abandons game: "whoever proxies Barracks wins"
-- All work on economy/upgrades/late-game wasted
-
-**Prevention:**
-1. **Playtest rush timings BEFORE implementing all features**
-   - Scenario: "6-Marine rush"
-     - Worker builds Barracks at base (15s + walk time)
-     - Barracks produces 6 Marines (6 * 8s = 48s)
-     - Marines walk to enemy base (30s)
-     - Total: ~90 seconds from game start
-   - Scenario: "Defender response"
-     - Worker builds Barracks (15s + walk time)
-     - Barracks produces 3 Marines (3 * 8s = 24s)
-     - Total: ~45 seconds to have 3 Marines
-     - Can defender have 4+ Marines when 6-Marine rush arrives? **NO = rush is too strong**
-2. **Balance levers to slow rush timing**
-   - Increase Barracks build time (30s instead of 15s)
-   - Increase Marine production time (12s instead of 8s)
-   - Reduce starting minerals (50 instead of 100) — forces mining before building
-   - Increase map size (96x96 with longer rush distance)
-   - Add early defense option: starting Turret, or workers deal more damage
-3. **Test "naked expansion" viability**
-   - Scenario: "Expand before army"
-     - Worker walks to natural expansion (20s)
-     - Builds Town Hall (60s)
-     - Total: 80s to have second base
-     - Can player hold rush with economy advantage? **If NO = expansion is unviable**
-4. **Reference successful RTS timings**
-   - StarCraft 2: 6-Marine rush hits at ~3:00, defender has 12 workers + 4 Marines
-   - Age of Empires 2: Feudal rush hits at ~10:00, defender has walled + army
-   - Warcraft 3: Grunt rush hits at ~4:00, defender has heroes + units
-   - MoltBots target: rush hits at ~2:00, defender has 8 workers + 5 Marines
-5. **Iterative balance testing**
-   - Week 1: Implement economy, test rush timing (likely broken)
-   - Week 2: Adjust build times, test again
-   - Week 3: Adjust starting resources, test again
-   - Don't launch until rush/expand/tech are all viable strategies
-
-**Detection:**
-- Playtests show 100% win rate for rusher
-- No player ever reaches mid-game (upgrades, tech lab, etc.)
-- Games end in <3 minutes
-- Economy features are unused (no one expands, no one mines gas)
-
-**Phase mapping:** Phase 1 (Economy) + Phase 2 (Production) — Balance testing after MVP
-**Recovery cost:** MEDIUM - Requires tuning constants, but no code changes (if constants are externalized)
-
-**Sources:**
-- [Dev Journal: The Challenge of Balancing an RTS](https://www.stardock.com/games/article/487949/dev-journal-the-challenge-of-balancing-an-rts)
-- [RTS-balancing-research](https://valdiviadev.github.io/RTS-balancing-research/)
-- [Steam Community: RTS Basics: Eco, Rush, and Turtle](https://steamcommunity.com/sharedfiles/filedetails/?id=1586986260)
-- Example of DOA balance: "Crossfire: Legion had an all-time peak of 268 during a free weekend" due to rushes being "virtually impossible to scout in time to defend against"
-
----
-
-### Pitfall 5: Map Expansion Memory/Performance Blowout
-
-**What goes wrong:**
-64x64 grid uses 4KB for visibility map (1 byte per cell). 96x96 uses 9KB (2.25x). Fog-of-war recalculated every tick for every unit. 100 units * 9KB = 900KB per tick. Memory bandwidth saturates, performance tanks.
-
-```rust
-// BROKEN: full map visibility recalculation per unit
-for unit in units.iter() {
-    let mut visibility_map = vec![false; MAP_WIDTH * MAP_HEIGHT]; // 9KB alloc
-    for cell in visibility_map.iter_mut() {
-        if distance(unit.pos, cell) <= unit.vision_radius {
-            *cell = true; // O(map_size) per unit
-        }
-    }
-}
-// 100 units * 9216 cells = 921,600 distance checks per tick
+```tsx
+// CURRENT ANTI-PATTERN in HealthBars.tsx
+useFrame(() => {
+    // ...builds updated array...
+    setInterpolatedUnits(updated);  // <-- triggers React re-render at 60fps
+});
 ```
 
-**Why it happens:**
-- v1.0 tested on 64x64, visibility cost was acceptable
-- v2.0 scales map to 96x96 (2.25x cells) + 100 units (10x units)
-- Fog-of-war complexity: O(units * map_size)
-- No spatial partitioning, no incremental updates
-
-**Consequences:**
-- Memory allocations dominate tick time (allocation is expensive)
-- CPU cache thrashing (visibility map doesn't fit in L1/L2)
-- Game runs at 3 FPS instead of 10Hz
-- Larger maps are unplayable
-
-**Prevention:**
-1. **Reuse visibility map allocation (don't allocate per unit)**
-   ```rust
-   // GOOD: single shared visibility map, updated incrementally
-   struct VisibilityMap {
-       cells: Vec<u8>, // Reference-counted visibility per cell
-   }
-
-   impl VisibilityMap {
-       fn add_vision(&mut self, pos: (i32, i32), radius: i32) {
-           for cell in cells_in_radius(pos, radius) {
-               self.cells[cell] += 1; // Increment ref-count
-           }
-       }
-
-       fn remove_vision(&mut self, pos: (i32, i32), radius: i32) {
-           for cell in cells_in_radius(pos, radius) {
-               self.cells[cell] -= 1; // Decrement ref-count
-           }
-       }
-   }
-   ```
-2. **Incremental visibility updates (only update when units move)**
-   - Reference-counted cells: multiple units can see same cell
-   - When unit moves: remove_vision(old_pos), add_vision(new_pos)
-   - Only update cells that changed (not entire map)
-   - Reference: [RTS Fog of War with reference-counted cells](https://www.jdxdev.com/blog/2022/06/08/rts-fog-of-war/)
-3. **Spatial partitioning for vision queries**
-   - Grid-based sectors (16x16 tiles per sector)
-   - Track which units are in which sectors
-   - Only recalculate vision for sectors with moving units
-4. **Lazy visibility updates**
-   - Update visibility every 2-3 ticks (not every tick)
-   - Players won't notice 200ms delay in fog-of-war reveal
-   - Reduces computational cost by 50-66%
-5. **Use bitpacking for visibility map**
-   - 1 bit per cell (visible/hidden) instead of 1 byte
-   - 96x96 = 9216 bits = 1152 bytes (8x smaller)
-   - Fits in CPU cache, faster to iterate
-6. **Test map scaling early**
-   - Create 96x96 test map with 100 units
-   - All units moving simultaneously (worst case)
-   - Measure tick time with profiler
-   - If visibility >20ms, optimize BEFORE adding more features
-
-**Detection:**
-- Profiling shows visibility calculation consuming >30% of tick time
-- Memory allocator shows high allocation rate (MB/s)
-- Performance degrades with more units (not map size alone)
-- 96x96 map is significantly slower than 64x64
-
-**Phase mapping:** Phase 1 (Map Expansion) — Performance testing before building RTS features
-**Recovery cost:** MEDIUM - Refactor visibility system to use reference counting + incremental updates
-
-**Sources:**
-- [RTS Fog of War – jdxdev](https://www.jdxdev.com/blog/2022/06/08/rts-fog-of-war/)
-- [Implementing Dynamic Fog of War in Unity for RTS Games 2025](https://successknocks.com/implementing-dynamic-fog-of-war-in-unity-for-rts/)
-- Reference-counted cells: "only update cells around units that have crossed a fog cell boundary"
-
----
-
-### Pitfall 6: Agent API Complexity Explosion
-
-**What goes wrong:**
-v1.0 API had 3 commands: move, attack, hold. v2.0 adds: build, produce, cancel_production, research, gather, return_cargo, rally, ability, attack_building, surrender. Agent developers are overwhelmed. LLM agents can't decide which command to use. API usage collapses.
-
-```json
-// v2.0 API: 13 command types, each with different parameters
-{ "action": "build", "unit_id": [0, 5], "building_type": "Barracks", "position": [10, 45] }
-{ "action": "produce", "building_id": 0, "unit_type": "Marine" }
-{ "action": "research", "building_id": 1, "upgrade": "WeaponsLevel1" }
-{ "action": "ability", "unit_id": [0, 2], "ability": "StimPack" }
-// LLM agent context window fills with command examples, no room for strategy
-```
+With 100+ entities, this means:
+- 60 React re-renders per second
+- Each re-render diffs 100+ `<Html>` DOM elements
+- Each `<Html>` component does `updateWorldMatrix()` calls
+- Result: 15-25fps instead of 60fps
 
 **Why it happens:**
-- RTS features naturally add complexity (economy, buildings, production, upgrades)
-- Each feature adds 1-3 new commands to API
-- API design mirrors implementation (one command per system)
-- No abstraction layer for common patterns
+- Initial implementation with 10-20 entities worked fine
+- Performance degrades gradually as entity count increases
+- Developer adding visual effects copies the pattern from existing code
+- The Three.js render loop and React's reconciler fight each other
 
 **Consequences:**
-- LLM agents perform worse than v1.0 (too many options, paralysis)
-- Agent developers complain: "API is too complicated"
-- System prompt grows to 5000 tokens (mostly command documentation)
-- Agents use <30% of available commands (waste of development effort)
+- Viewer drops below 60fps during intense battles (many alive units)
+- Adding ANY new visual overlay makes it worse
+- Users with lower-end hardware see stuttering
+- Fix requires restructuring the health bar system
 
 **Prevention:**
-1. **Group related commands into high-level abstractions**
-   ```json
-   // GOOD: abstract "economy" command
-   { "action": "economy", "mode": "gather_minerals", "worker_ids": [[0,0], [0,1]] }
-   { "action": "economy", "mode": "build_refinery", "worker_id": [0, 2], "position": [12, 10] }
-
-   // GOOD: abstract "production" command
-   { "action": "production", "building_id": 0, "queue": ["Marine", "Marine", "Marauder"] }
-
-   // Instead of 13 separate commands, 6 high-level commands
+1. **Use refs, not state, for per-frame updates** -- Store positions in a `useRef` and update DOM elements directly:
+   ```tsx
+   const containerRef = useRef<HTMLDivElement>(null);
+   useFrame(() => {
+       // Directly mutate DOM elements via refs, zero React re-renders
+       containerRef.current?.children.forEach(...)
+   });
    ```
-2. **Default behaviors reduce command burden**
-   - Workers auto-return minerals when cargo full (no "return_cargo" command needed)
-   - Buildings auto-rally to front line (no "rally" command needed unless custom)
-   - Units auto-attack nearby enemies when idle (no "attack" command for every engagement)
-   - Agent only commands **deviations from defaults**, not every action
-3. **Tiered API: simple vs advanced**
-   - **Bronze tier**: move, attack, build, produce (4 commands, good enough for 60% win rate)
-   - **Silver tier**: + gather, research, rally (7 commands, 75% win rate)
-   - **Gold tier**: + abilities, cancel, attack_building (13 commands, 90% win rate)
-   - LLM agents start with Bronze, unlock features incrementally
-4. **Command documentation as schema, not prose**
-   - Use JSON schema for validation (machine-readable)
-   - Generate examples programmatically (no manual docs)
-   - LLM agents can query schema on-demand (not in system prompt)
-5. **Test API usability with real LLM agents**
-   - Week 1: Bronze tier only, test LLM performance
-   - Week 2: Add Silver tier, measure if performance improves
-   - Week 3: Add Gold tier, measure if performance improves
-   - If each tier doesn't improve win rate by 10%+, commands are too complex
+2. **Pool HTML elements** -- Pre-allocate a fixed pool of DOM elements (e.g., 30 health bars) and bind them to the closest/most important entities. Not every entity needs a health bar visible at all times.
+3. **Replace Html with billboard sprites** -- For simple elements like health bars, use a `Sprite` with a `CanvasTexture` instead of DOM elements. Draw the health bar on a 2D canvas, update the texture. Zero DOM overhead.
+4. **Use drei's `Billboard` + `Text` sparingly** -- For text labels, drei's `Text` component renders via SDF in WebGL, avoiding DOM entirely.
+5. **Distance-based culling** -- Only show health bars for entities within N units of camera center. At zoom levels showing the full map, individual health bars are illegible anyway.
 
 **Detection:**
-- LLM agents send invalid commands frequently (>10% error rate)
-- LLM agents use only 3-4 commands out of 13 available
-- Agent developers complain about complexity in feedback
-- System prompt exceeds 3000 tokens (excessive documentation)
+- Performance monitor (drei's `<Stats />` or `<Perf />`) showing >16ms frame time
+- React DevTools Profiler showing `HealthBars` re-rendering every frame
+- Chrome Performance tab showing "Recalculate Style" and "Layout" events at 60Hz
 
-**Phase mapping:** Phase 3 (Agent API Update) — API design before implementation
-**Recovery cost:** MEDIUM - Requires API redesign, backwards compatibility concerns
+**Recovery cost if missed:** MEDIUM -- 1-2 days to restructure health bar rendering, but touches every visual overlay component.
 
-**Sources:**
-- [Building an RTS where you issue orders to AI agents](https://www.seangoedecke.com/wargame-agents/)
-- [Real-Time Strategy games and AI interfaces](https://www.proofofconcept.pub/p/real-time-strategy-games-and-ai-interfaces)
-- [Radical Simplicity for Building AI Agents](https://www.agentbase.sh/blog/radical-simplicity-for-ai-agents)
-- AgentCraft API philosophy: "order-based game API uses two endpoints: /state and /order"
-
----
-
-### Pitfall 7: Observer Message Size Blowout
-
-**What goes wrong:**
-v1.0 observation: 10 units * 100 bytes = 1KB per tick. v2.0 observation: 100 units + 30 buildings + 20 resource patches + production queues + upgrades = 15KB per tick. At 10Hz, that's 150KB/s per spectator. 10 spectators = 1.5MB/s. WebSocket buffer overflows, spectators disconnect.
-
-```json
-// v2.0 observation (unoptimized)
-{
-  "tick": 1500,
-  "units": [ /* 100 units * 150 bytes = 15KB */ ],
-  "buildings": [ /* 30 buildings * 200 bytes = 6KB */ ],
-  "resources": [ /* 20 patches * 50 bytes = 1KB */ ],
-  "events": [ /* 50 events * 100 bytes = 5KB */ ],
-  "visibility_map": [ /* 9216 cells * 1 byte = 9KB */ ]
-}
-// Total: ~36KB per tick = 360KB/s per spectator
-```
-
-**Why it happens:**
-- RTS adds many observable entities (buildings, resources, production queues)
-- Events system captures everything (unit_spawned, building_started, etc.)
-- Visibility map sent every tick (even if unchanged)
-- No delta compression (full state every tick)
-
-**Consequences:**
-- WebSocket buffer overflows for slow connections
-- Spectators disconnect mid-game (poor UX)
-- Server bandwidth saturates with 10+ spectators
-- Replay files are huge (36KB * 600 ticks/min * 20 min = 432MB)
-
-**Prevention:**
-1. **Delta compression for spectator updates**
-   ```rust
-   // GOOD: send only changes since last tick
-   struct DeltaUpdate {
-       tick: u32,
-       units_added: Vec<Unit>,
-       units_removed: Vec<UnitId>,
-       units_changed: Vec<(UnitId, UnitDelta)>, // Only changed fields
-       buildings_added: Vec<Building>,
-       buildings_changed: Vec<(BuildingId, BuildingDelta)>,
-   }
-   // Typical delta: 2-3KB instead of 36KB
-   ```
-2. **Visibility map sent only when changed**
-   - Track visibility map hash
-   - If hash unchanged since last send, skip visibility_map field
-   - Reduces 9KB to 0KB for most ticks
-3. **Event system with Level-of-Detail (already in v1.0)**
-   - Keep existing LOD system (LOW/MEDIUM/HIGH)
-   - Spectators get HIGH detail, replays get ALL events
-   - Reduces event payload for spectators
-4. **Compress observations with zstd**
-   - JSON is highly compressible (lots of repetition)
-   - zstd can achieve 5-10x compression on JSON
-   - 36KB → 4-7KB per tick
-   - Already using zstd for replays, reuse for spectators
-5. **Test with realistic spectator count**
-   - Run game with 10 WebSocket spectators
-   - Measure bandwidth per spectator (KB/s)
-   - Target: <50KB/s per spectator (acceptable for most connections)
-   - If >100KB/s, optimize BEFORE adding more features
-6. **Use binary serialization for spectators (not JSON)**
-   - JSON overhead: field names, whitespace, quotes
-   - Binary (postcard/bincode): field values only
-   - 36KB JSON → 10KB binary
-   - Already using postcard for replays, reuse for spectators
-
-**Detection:**
-- Spectators disconnect frequently (WebSocket timeout)
-- Server logs show high egress bandwidth (MB/s)
-- Replay files are huge (>100MB for 10-minute game)
-- Network profiler shows 10Hz spikes in outbound data
-
-**Phase mapping:** Phase 3 (Spectator Updates) — Optimize after RTS features working
-**Recovery cost:** LOW - Add delta compression + binary serialization (existing tools)
-
-**Sources:**
-- Existing v1.0 architecture (Event LOD system, postcard binary serialization, zstd compression)
-- [Observer pattern performance](https://www.gameprogrammingpatterns.com/observer.html)
-- Delta compression best practices: only send changes
-
----
-
-### Pitfall 8: Replay v2.0 Incompatible with v1.0 Format
-
-**What goes wrong:**
-v1.0 replay format stores: seed, actions, events. v2.0 adds: building_placement, production_queue, upgrades, resource_harvesting. Old replays can't be played in v2.0 engine (missing data). New replays can't be played in v1.0 engine (unknown action types).
-
-```rust
-// v1.0 replay format
-struct ReplayV1 {
-    seed: u64,
-    actions: Vec<Action>, // Only Move/Attack/Hold
-    events: Vec<Event>,
-}
-
-// v2.0 replay format (INCOMPATIBLE)
-struct ReplayV2 {
-    seed: u64,
-    actions: Vec<Action>, // Move/Attack/Build/Produce/etc. (unknown to v1)
-    events: Vec<Event>,   // BuildingPlaced/UnitProduced (unknown to v1)
-    // v1 replays missing this data
-}
-```
-
-**Why it happens:**
-- RTS expansion adds new action types, event types, game state
-- Replay format assumed to be stable (didn't version)
-- Simulation code changed (building system, production system)
-- Old replays reference actions/events that don't exist in new engine
-
-**Consequences:**
-- v1.0 competitive matches become unplayable (can't verify)
-- Historical replays are lost (community backlash)
-- Can't compare v1.0 vs v2.0 agent performance (no shared replays)
-- Legal/competitive issues (can't prove match results)
-
-**Prevention:**
-1. **Version replay format explicitly**
-   ```rust
-   #[derive(Serialize, Deserialize)]
-   struct Replay {
-       format_version: u16, // 1 for v1.0, 2 for v2.0
-       sim_version: (u16, u16, u16), // (major, minor, patch)
-       seed: u64,
-       actions: Vec<Action>,
-       events: Vec<Event>,
-   }
-   ```
-2. **Replay playback checks version, uses correct sim**
-   ```rust
-   match replay.format_version {
-       1 => run_sim_v1(replay.seed, replay.actions),
-       2 => run_sim_v2(replay.seed, replay.actions),
-       _ => return Err("Unsupported replay version"),
-   }
-   ```
-3. **Keep v1.0 sim code available (feature flag or separate binary)**
-   ```rust
-   // Cargo.toml
-   [features]
-   sim_v1 = []
-   sim_v2 = []
-
-   // main.rs
-   #[cfg(feature = "sim_v1")]
-   mod sim_v1;
-   #[cfg(feature = "sim_v2")]
-   mod sim_v2;
-   ```
-4. **Migration tool: convert v1.0 replays to v2.0 format**
-   - Read v1.0 replay (seed, actions, events)
-   - Replay using v1.0 sim engine
-   - Capture v2.0-compatible events (fake building_placement, etc.)
-   - Save as v2.0 replay (with original_version: 1 marker)
-   - Allows v1.0 replays to play in v2.0 viewer (with caveats)
-5. **Document breaking changes in CHANGELOG**
-   - v2.0 release notes: "Replay format version 2 (incompatible with v1.0)"
-   - Provide migration tool download
-   - Warn competitive organizers to archive v1.0 replays before upgrading
-6. **Test replay compatibility in CI**
-   ```rust
-   #[test]
-   fn test_replay_v1_playback() {
-       let v1_replay = load_replay("tests/replays/v1/competitive_match.mbreplay");
-       let result = play_replay(v1_replay);
-       assert!(result.is_ok(), "v1 replays must still be playable");
-   }
-   ```
-
-**Detection:**
-- v1.0 replay loaded in v2.0 engine → deserialization error or unknown action types
-- v2.0 replay loaded in v1.0 engine → deserialization error or unknown action types
-- Community reports "my old replays don't work"
-
-**Phase mapping:** Phase 0 (Pre-Development) — Design decision BEFORE implementing RTS features
-**Recovery cost:** CRITICAL - Can't recover v1.0 replays if format not versioned
-
-**Sources:**
-- Existing v1.0 PITFALLS.md (Pitfall 5: Replay Version Incompatibility)
-- [Beyond All Reason: Replays will now download any content needed to launch](https://www.beyondallreason.info/microblogs/137?9f2e8bf2_page=2) - example of versioning solution
+**Which phase should address it:** BEFORE adding new visual effects. Fix the health bar anti-pattern first, then add particles/effects on a solid foundation.
 
 ---
 
 ## Moderate Pitfalls
 
-Mistakes that cause delays or require refactoring, but don't break determinism.
+Mistakes that cause performance regression, technical debt, or delayed timelines.
 
-### Pitfall 9: Pathfinding Cache Invalidation Thrashing
+### Pitfall 4: Shadow Map Resolution vs Frustum Size Mismatch
 
 **What goes wrong:**
-Building under construction. Every tick, construction progress updates. Pathfinding cache invalidates every tick (building's state changed). All cached paths are invalidated 60 times during 60-tick construction. Performance worse than no cache.
+The current `Viewer.tsx` configures a directional light with shadow frustum spanning 120 world units (-60 to +60) with a 2048x2048 shadow map. This gives ~17 pixels per world unit for shadows. Adding shadow-casting particles, effect meshes, or additional geometry without adjusting the shadow configuration causes:
+- **Shadow acne** (self-shadowing artifacts) because shadow map texels are too large
+- **Peter-panning** (shadows detached from objects) if bias is increased to fix acne
+- **Performance regression** if shadow map is simply increased to 4096x4096 (4x GPU memory, 4x rendering cost)
+
+```tsx
+// CURRENT in Viewer.tsx
+<directionalLight
+    shadow-mapSize-width={2048}
+    shadow-mapSize-height={2048}
+    shadow-camera-left={-60}
+    shadow-camera-right={60}     // 120 unit span
+    shadow-camera-top={60}
+    shadow-camera-bottom={-60}   // 120 unit span
+/>
+// Shadow texel density: 2048/120 = ~17 pixels per world unit
+// A 0.5-unit-wide marine gets ~8.5 shadow pixels --> blocky shadows
+```
+
+**Why it happens:**
+- Developer adds visual effects and notices shadows look bad on small objects
+- Increases shadow map to 4096x4096 as "quick fix" without measuring GPU cost
+- Or adjusts shadow bias, which fixes acne but causes peter-panning
+- Neither addresses the root cause: frustum is too large for the shadow map resolution
 
 **Prevention:**
-- **Separate static obstacles from dynamic entities**
-  - Static: completed buildings, terrain (never invalidate)
-  - Dynamic: units, buildings under construction (don't cache)
-- **Cache invalidation by region, not globally**
-  - Building at (10, 10) only invalidates paths through sector(10, 10)
-  - Paths through distant sectors remain cached
-- **Threshold for cache invalidation**
-  - Building <50% HP (under construction) → don't cache paths near it
-  - Building >50% HP → cache paths (treat as static)
+1. **Use Cascaded Shadow Maps (CSM)** -- drei provides `<AccumulativeShadows>` or use `three-csm` for cascaded shadows that give high resolution near camera, lower resolution far away. Perfect for RTS top-down views.
+2. **Tighten shadow frustum to visible area** -- The map is 96x96 but the camera view usually covers ~60x60. Dynamically adjust shadow camera bounds to match the camera's view frustum.
+3. **Selective shadow casting** -- Not everything needs `castShadow`. Buildings and terrain: yes. Particles, health bars, small debris: no. Current code already does this well for units (`castShadow` on `instancedMesh`), but new visual additions must follow the same discipline.
+4. **Shadow map budget** -- Set a hard rule: shadow map stays at 2048x2048. If shadows look bad, fix the frustum, not the resolution.
+5. **Use `renderer.shadowMap.autoUpdate = false`** -- For an RTS where the light direction is fixed, only update shadow maps when entities move significantly (every 3-5 frames instead of every frame). This cuts shadow rendering cost by 60-80%.
 
-**Phase mapping:** Phase 2 (Pathfinding Optimization) - After basic pathfinding works
-**Recovery cost:** LOW - Refine cache invalidation logic
+**Detection:**
+- Visual inspection: blocky shadows on unit edges, shadows floating above ground
+- GPU profiler: shadow pass taking >4ms per frame
+- `renderer.info.render.calls` increasing unexpectedly
 
-**Sources:**
-- [Smart caching for 20x speedups](https://www.sciencedirect.com/science/article/abs/pii/S0921889020304358)
+**Recovery cost if missed:** LOW-MEDIUM -- Shadow configuration changes are localized, but visual artifacts may have been shipped to users.
+
+**Which phase should address it:** During visual polish phase, before adding new visual effects. Establish the shadow strategy first.
 
 ---
 
-### Pitfall 10: Supply Cap Edge Case — Partial Production Refund Desync
+### Pitfall 5: Particle Systems Cause Overdraw and Transparency Sorting Artifacts
 
 **What goes wrong:**
-Supply cap is 48/50. Agent queues 3 Marines (3 supply). First Marine completes, supply becomes 49/50. Second Marine completes, supply becomes 50/50. Third Marine blocks (insufficient supply). Agent cancels production (75% refund). But refund calculated on single Marine (37 minerals) vs full queue (112 minerals)? Non-deterministic if implementation is unclear.
+Adding particle effects (explosions, projectile trails, death effects, capture auras) to the RTS viewer introduces transparency overdraw. Transparent particles cannot be depth-sorted correctly by Three.js's built-in sorting, causing visual artifacts where particles render in wrong order (background particles appearing in front of foreground ones).
+
+Additionally, each transparent particle increases GPU fill rate usage. With 20+ simultaneous combat events producing particles, overdraw can exceed 10x (each pixel rendered 10+ times), dropping frame rate from 60fps to 20fps.
+
+**Why it happens:**
+- Developer adds particle effects that look great in isolation (1 explosion)
+- In real gameplay, 20+ units fighting simultaneously creates 20+ particle emitters
+- Three.js sorts transparent objects by distance to camera, but particles within a system are not individually sorted
+- Additive blending hides sorting issues but doubles GPU fill rate
+- No performance budget was set for particle count
 
 **Prevention:**
-- **Explicit refund rules**
-  - Cancel production: refund 75% of **single unit** cost (not entire queue)
-  - Cancel queue: refund 75% of **all units** in queue
-- **Test supply cap + cancel edge cases**
-  ```rust
-  #[test]
-  fn test_cancel_production_supply_blocked() {
-      // Queue 3 Marines, 2 complete, 1 blocked by supply cap
-      // Cancel production → refund 37 minerals (75% of 50)
-      let refund = calculate_refund(building.production_queue[2]);
-      assert_eq!(refund, 37);
-  }
-  ```
+1. **Set a hard particle budget** -- Maximum 500 active particles at any time. Use an object pool, oldest particles get recycled when budget is exceeded.
+2. **Use additive blending for small particles** -- Additive blending (`THREE.AdditiveBlending`) is order-independent, eliminating sorting artifacts. Works well for glows, sparks, trails.
+3. **Use instanced particles, not individual meshes** -- One `InstancedMesh` with a quad geometry and a particle texture. Update instance matrices per frame. This is what the current `Units.tsx` does correctly for unit rendering.
+4. **Limit particle emitters per frame** -- Process max 5 new particle effects per frame. Queue excess effects for next frame. Users won't notice 16ms delay on explosion particles.
+5. **Distance-based particle LOD** -- Full particles within 30 units of camera, reduced count at 30-60, none beyond 60. At full map zoom, individual particles are sub-pixel anyway.
+6. **Avoid `depthWrite: false` + `depthTest: true` on large particles** -- This combination causes large transparent quads to overdraw everything behind them without being culled by depth buffer.
 
-**Phase mapping:** Phase 2 (Production System) - Edge case testing
-**Recovery cost:** LOW - Clarify refund logic, add tests
+**Detection:**
+- FPS counter drops during combat with many simultaneous engagements
+- Visual artifacts: particles flickering or appearing in wrong order
+- `renderer.info.render.triangles` spiking during combat
+
+**Recovery cost if missed:** MEDIUM -- Particle system needs budget limits added retroactively, possible visual rework.
+
+**Which phase should address it:** During particle effect implementation. Set budget before writing the first particle emitter.
 
 ---
 
-### Pitfall 11: Building Destruction During Production — Lost Units
+### Pitfall 6: Viewer Component Restructuring Breaks Interpolation Pipeline
 
 **What goes wrong:**
-Barracks is producing Marine (50% complete, 25 minerals invested). Enemy destroys Barracks. Marine is lost. Player gets no refund. Feels unfair ("I paid for that Marine!").
+The current interpolation system (`Interpolator.ts`) is a singleton that expects `addSnapshot()` to be called from the WebSocket client, and `getInterpolatedPositions()` to be called from `useFrame()` in `Units.tsx` and `HealthBars.tsx`. During visual overhaul, restructuring components (splitting `Battlefield.tsx`, adding new entity layers, changing component hierarchy) can break the interpolation pipeline in subtle ways:
+
+- New components calling `getInterpolatedPositions()` at different points in the frame cause stale data
+- Removing/renaming the `Units` component breaks the interpolation consumer
+- Adding a new rendering layer that needs interpolation but uses raw store data instead creates "jitter" where some entities interpolate smoothly and others snap between ticks
+
+**Why it happens:**
+- Interpolation is a cross-cutting concern consumed by multiple components
+- The singleton pattern (`export const interpolationBuffer = new InterpolationBuffer()`) makes it invisible in the component tree
+- New developers (or refactoring sessions) don't realize which components depend on interpolation vs direct store access
+- The 150ms render delay is non-obvious and causes debugging confusion
 
 **Prevention:**
-- **Refund invested resources on building destruction**
-  ```rust
-  if building.is_destroyed() && building.production_queue.len() > 0 {
-      let invested = building.production_progress * unit.cost;
-      refund_resources(building.team, invested * 0.5); // 50% refund
-  }
-  ```
-- **Or: units under production auto-transfer to nearest building**
-  - Barracks destroyed → Marine production continues at other Barracks
-  - More complex, but feels better for players
-- **Document behavior clearly**
-  - PRD states: "Destroying buildings refunds 50% of in-progress production"
-  - Or: "Destroying buildings transfers in-progress production to nearest building"
+1. **Document the interpolation contract** -- Add a comment block to `Interpolator.ts` listing all consumers. When adding a new entity rendering component, check if it needs interpolation.
+2. **Create a `useInterpolatedPosition(entityKey)` hook** -- Centralize interpolation access into a custom hook that components call. This makes the dependency explicit:
+   ```tsx
+   function useInterpolatedPosition(key: string) {
+       const posRef = useRef({ x: 0, y: 0 });
+       useFrame(() => {
+           const pos = interpolationBuffer.getInterpolatedPositions().get(key);
+           if (pos) { posRef.current = pos; }
+       });
+       return posRef;
+   }
+   ```
+3. **Never mix interpolated and non-interpolated rendering for the same entity type** -- If units use interpolation, ALL unit-related visuals (health bars, status effects, selection rings) must also use interpolation. Otherwise they lag behind by 150ms.
+4. **Add a visual debugging mode** -- Toggle that shows interpolation state: raw position (red dot) vs interpolated position (green dot). Makes desync immediately visible during development.
 
-**Phase mapping:** Phase 2 (Production System) - Polish/UX decision
-**Recovery cost:** LOW - Add refund logic or transfer logic
+**Detection:**
+- Entities "snapping" between positions instead of smooth movement
+- Health bars or labels offset from their units during movement
+- 150ms lag between unit position and associated visual effects
+
+**Recovery cost if missed:** LOW -- Once identified, fixing is straightforward (wire up interpolation), but the jitter bug can be hard to diagnose.
+
+**Which phase should address it:** Before restructuring any components. Extract the `useInterpolatedPosition` hook first, then refactor components to use it.
 
 ---
 
-### Pitfall 12: Worker Harvesting Collision — Multiple Workers Same Patch
+### Pitfall 7: ControlPoints.tsx Removal Breaks Battlefield Component Tree
 
 **What goes wrong:**
-3 workers assigned to same mineral patch (optimal saturation: 2 workers). Workers collide, block each other, harvesting rate drops to 50% efficiency. Players rage: "my workers are stuck!"
+`ControlPoints.tsx` is imported and rendered in `Battlefield.tsx` (line 5, line 17). Simply deleting the file causes a build error. But the subtler issue is that the game store still has `controlPoints` state, the protocol still has `ControlPointSnapshot`, and the replay format still includes control point data. A partial removal that deletes the viewer component but leaves stale types/state creates confusion about whether control points still exist in the system.
+
+Additionally, the `Scoreboard.tsx` component likely references VP display. The `ObserveMessage` protocol still sends `control_points` and `vp` fields from the server. The `gameStore.ts` maintains `controlPoints` and `vp` state. This is a distributed removal across 10+ files in two languages.
+
+**Why it happens:**
+- Developer removes the visible component but forgets the state, types, and protocol fields
+- OR developer removes everything and breaks backward compatibility with old replays/spectators
+- The removal touches Rust server, TypeScript viewer, protocol types, store state, and replay export
 
 **Prevention:**
-- **Smart worker assignment**
-  - Workers auto-select least-saturated patch within range
-  - If patch has 2+ workers, choose different patch
-- **Collision avoidance in pathfinding**
-  - Workers swap positions if blocking each other
-  - Or: workers wait 1 tick if patch is occupied, then try again
-- **Visual feedback for saturation**
-  - Mineral patch shows "2/2 workers" indicator
-  - Agent can see over-saturation and reassign
+1. **Create a removal checklist** before deleting anything:
+   - [ ] `viewer/src/components/ControlPoints.tsx` -- delete
+   - [ ] `viewer/src/components/Battlefield.tsx` -- remove import and `<ControlPoints />`
+   - [ ] `viewer/src/store/gameStore.ts` -- keep `controlPoints` and `vp` state (needed for replay compat)
+   - [ ] `viewer/src/types/protocol.ts` -- keep `ControlPointSnapshot` type (needed for replay compat)
+   - [ ] `src/systems/objectives.rs` -- remove `capture_system`, `vp_generation_system`, `spawn_control_points`
+   - [ ] `src/simulation/tick.rs` -- remove objective systems from schedule
+   - [ ] `src/components/objective.rs` -- keep `ControlPoint` struct for replay deserialization
+   - [ ] `src/replay/snapshot.rs` -- keep `ControlPointData` in legacy struct
+   - [ ] `src/resources/game_state.rs` -- keep `vp` and `owned_objectives` fields for replay compat
+   - [ ] `src/cli/export.rs` -- keep `ExportControlPoint` for old replay export
+   - [ ] `src/server/observation.rs` -- stop sending control point data for new matches
+   - [ ] `src/server/protocol.rs` -- keep `control_points` in protocol (can be empty array)
+2. **Phase the removal:**
+   - Phase A: Stop spawning control points in new matches, send empty array
+   - Phase B: Remove viewer rendering component
+   - Phase C: Remove simulation systems from tick schedule
+   - Phase D: Clean up dead code, keeping only backward-compat structs
 
-**Phase mapping:** Phase 1 (Economy) - Worker AI polish
-**Recovery cost:** LOW - Improve worker targeting logic
+**Detection:**
+- Compilation errors (obvious)
+- Old replay loading fails (test catches this)
+- Viewer shows stale control point data or crashes on missing component
+
+**Recovery cost if missed:** LOW if caught at compile time, HIGH if backward compat is broken.
+
+**Which phase should address it:** VP removal phase. Use the checklist approach.
 
 ---
 
-### Pitfall 13: Gas Refinery Placement Validation — Overlap with Minerals
+### Pitfall 8: Auto-Export Disk Space Exhaustion
 
 **What goes wrong:**
-Gas geyser at (10, 10). Mineral patches at (9, 10), (11, 10). Refinery is 2x2, overlaps mineral patches. Placement blocked. Agent can't harvest gas at this expansion.
+Auto-exporting a JSON replay after every match can consume significant disk space. The current binary replay format uses zstd compression (level 3). A typical match (12000 ticks, 22 units, 100 snapshots) produces a compressed `.mbreplay` file of roughly 50-200KB. The JSON export (`export.rs`) produces uncompressed JSON with `serde_json::to_writer_pretty`, which is 10-50x larger (2-10MB per replay).
+
+If the server runs continuous automated matches (e.g., ladder games, AI training), auto-exporting produces:
+- 100 matches/day * 5MB = 500MB/day
+- 3000 matches/month = 15GB/month
+- No cleanup mechanism = disk fills up
+
+**Why it happens:**
+- Auto-export is enabled by default with no size limit or rotation
+- JSON pretty-printing adds whitespace (2-3x overhead vs compact JSON)
+- No compression on JSON output
+- No maximum file count or age-based cleanup
 
 **Prevention:**
-- **Map design: gas geysers don't overlap mineral patches**
-  - Verify in map editor: gas geyser + 2x2 Refinery footprint is clear
-- **Placement validation allows overlap with resources**
-  - Resources are not obstacles (units can walk over them)
-  - Refinery can overlap minerals (won't block harvesting)
-- **Test placement validation with map generator**
-  ```rust
-  #[test]
-  fn test_refinery_placement_at_expansions() {
-      let map = generate_standard_map();
-      for expansion in map.expansions {
-          let geyser = expansion.gas_geyser;
-          assert!(is_placement_valid(geyser, BuildingType::Refinery));
-      }
-  }
-  ```
+1. **Use compact JSON** -- `serde_json::to_writer()` instead of `to_writer_pretty()`. Saves 40-60% size.
+2. **Optional gzip compression** -- `.json.gz` output reduces size by 90%+. Viewer can load gzipped JSON natively via `fetch()` with `Content-Encoding: gzip`.
+3. **Replay retention policy** -- Configure max replay count (e.g., keep last 100) or max age (e.g., keep 7 days). Implement as a cleanup pass after each export.
+4. **Export only binary, not JSON** -- Auto-export the `.mbreplay` binary (already compressed). JSON export stays a manual CLI command (`moltbots replay-export`). The viewer can be taught to load binary format directly via WASM or a server-side conversion endpoint.
+5. **Configurable auto-export** -- CLI flag `--auto-export=none|binary|json` with default `binary`. Let users opt into JSON only when needed.
+6. **Size monitoring** -- Log file sizes after export. Alert if single file exceeds 10MB or replay directory exceeds 1GB.
 
-**Phase mapping:** Phase 1 (Map Design) - Map generation validation
-**Recovery cost:** LOW - Adjust map layout or placement rules
+**Detection:**
+- Disk usage growing linearly with match count
+- `du -sh replays/` showing unexpected size
+- Server failing with "no space left on device" after extended operation
+
+**Recovery cost if missed:** LOW -- Add cleanup logic retroactively, delete old files. No data corruption risk.
+
+**Which phase should address it:** Auto-export implementation phase. Include retention policy from day 1.
 
 ---
 
-### Pitfall 14: Upgrade Research During Building Destruction
+### Pitfall 9: Instanced Mesh Shadow Rendering Artifacts
 
 **What goes wrong:**
-Armory is researching Weapons Level 1 (40s, 50% complete, 100 minerals + 100 gas invested). Enemy destroys Armory. Upgrade is lost. Player gets no refund. 200 resources wasted.
+The current `Units.tsx` uses `InstancedMesh` with `castShadow` and `receiveShadow` (line 77-78). Three.js has a [known issue](https://github.com/mrdoob/three.js/issues/17656) where InstancedMesh shadows render incorrectly -- sometimes only showing shadows for the first instance, or shadows appearing at the origin instead of at each instance's position.
+
+During visual polish, if the developer adds custom materials (e.g., team-colored shaders, outline effects, glow materials), the shadow rendering requires `customDepthMaterial` and `customDistanceMaterial` to be set on the InstancedMesh. Missing these causes shadows to disappear or render incorrectly.
+
+**Why it happens:**
+- Three.js shadow system uses depth/distance materials internally
+- Custom materials override the defaults but don't automatically include instancing support
+- The shadow looks correct for regular `Mesh` but breaks for `InstancedMesh`
+- Testing shadows requires specific camera angles; bugs may not be visible from default camera position
 
 **Prevention:**
-- **Refund invested resources on building destruction**
-  ```rust
-  if building.is_destroyed() && building.research_in_progress.is_some() {
-      let upgrade = building.research_in_progress.unwrap();
-      let invested = building.research_progress * upgrade.cost;
-      refund_resources(building.team, invested * 0.5); // 50% refund
-  }
-  ```
-- **Or: research pauses, resumes at any Armory**
-  - Team-wide research progress (not building-specific)
-  - Destroying one Armory doesn't lose progress
-  - More complex, but feels better
-- **Document behavior clearly**
+1. **Test shadows from multiple camera angles** -- Add a "shadow debug" camera position that looks along the ground plane where shadow artifacts are most visible.
+2. **When adding custom materials to InstancedMesh, always set custom depth/distance materials:**
+   ```tsx
+   const customDepthMaterial = new THREE.MeshDepthMaterial({
+       depthPacking: THREE.RGBADepthPacking,
+   });
+   customDepthMaterial.onBeforeCompile = (shader) => {
+       // Add instancing support to depth material
+   };
+   meshRef.current.customDepthMaterial = customDepthMaterial;
+   ```
+3. **Use `meshStandardMaterial` for shadow-casting objects** -- The built-in standard material has instancing support for shadows. Custom shaders need explicit instancing support.
+4. **Consider disabling shadows on InstancedMesh for small units** -- At RTS zoom levels, individual unit shadows are barely visible. Building shadows (regular Mesh) provide sufficient grounding.
 
-**Phase mapping:** Phase 2 (Upgrade System) - Edge case handling
-**Recovery cost:** LOW - Add refund logic
+**Detection:**
+- Shadows appearing only for first instance in group
+- Shadow "blob" at world origin instead of at entity positions
+- Shadows disappearing when custom materials are applied
 
----
+**Recovery cost if missed:** LOW -- Material configuration fix, but debugging the root cause can take hours if unfamiliar with Three.js shadow internals.
 
-### Pitfall 15: High Ground Vision Through Cliffs
-
-**What goes wrong:**
-Unit on high ground (elevation 1) has vision radius 6. Unit on low ground (elevation 0) is at distance 5, but separated by cliff. High ground unit can see through cliff (no line-of-sight check). Fog-of-war broken.
-
-**Prevention:**
-- **Line-of-sight check for elevation changes**
-  ```rust
-  fn is_visible(viewer: Pos, target: Pos) -> bool {
-      let distance = manhattan_distance(viewer, target);
-      if distance > viewer.vision_radius { return false; }
-
-      // Check for cliffs blocking LOS
-      let ray = bresenham_line(viewer, target);
-      for cell in ray {
-          if map.elevation(cell) > viewer.elevation && cell != target {
-              return false; // Cliff blocks vision
-          }
-      }
-      true
-  }
-  ```
-- **Test cliff vision explicitly**
-  ```rust
-  #[test]
-  fn test_cliff_blocks_vision() {
-      let map = Map::with_cliff_at(10, 10);
-      let high_unit = Unit::at(5, 10, elevation: 1, vision: 10);
-      let low_unit = Unit::at(15, 10, elevation: 0);
-      assert!(!is_visible(high_unit.pos, low_unit.pos)); // Blocked by cliff
-  }
-  ```
-
-**Phase mapping:** Phase 1 (Fog of War) - Elevation mechanics
-**Recovery cost:** MEDIUM - Add line-of-sight raycasting
+**Which phase should address it:** Visual polish phase, when adding custom materials or effects to units.
 
 ---
 
 ## Minor Pitfalls
 
-Mistakes that cause annoyance but are fixable without major refactoring.
+Mistakes that cause annoyance or cosmetic issues but are fixable without major rework.
 
-### Pitfall 16: Building Construction Animation Desyncs Viewer
+### Pitfall 10: Export Unit Type Mapping Out of Sync
 
 **What goes wrong:**
-Barracks construction takes 30 seconds (300 ticks). Viewer shows smooth progress bar (0% → 100%). But progress updates only every 10 ticks (server optimization). Progress bar jumps 3.3% every 10 ticks, looks choppy.
+The current `export.rs` (lines 133-139) has a hardcoded unit type mapping that is already out of date:
+```rust
+let unit_type = match u.unit_type {
+    0 => "tank",
+    1 => "skirmisher",   // <-- v1.0 name, should be "marine" for v2.0+
+    2 => "disruptor",
+    3 => "scout",
+    _ => "unknown",      // <-- misses Worker(0), Marauder(2), Firebat(4), Sniper(7)
+};
+```
+
+The `UnitStateData.unit_type` field uses numeric IDs: Worker=0, Marine=1, Marauder=2, Tank=3, Firebat=4, Scout=5, Disruptor=6, Sniper=7. But the export maps `0` to "tank" and `1` to "skirmisher", which are v1.0 names. This means auto-exported JSON replays show wrong unit types.
 
 **Prevention:**
-- **Client-side interpolation**
-  - Server sends: construction_start_tick, construction_duration
-  - Client interpolates: current_progress = (current_tick - start_tick) / duration
-  - Smooth animation even with infrequent updates
-- **Already implemented for unit movement in v1.0, reuse for buildings**
+1. **Fix the mapping to match current `snapshot.rs` line 134-143:**
+   ```rust
+   let unit_type = match u.unit_type {
+       0 => "Worker", 1 => "Marine", 2 => "Marauder", 3 => "Tank",
+       4 => "Firebat", 5 => "Scout", 6 => "Disruptor", 7 => "Sniper",
+       _ => "Unknown",
+   };
+   ```
+2. **Share the mapping** -- Define unit type names as constants in `components/unit.rs` and use them in both `snapshot.rs` and `export.rs`.
+3. **Add a test** that exports a replay and checks that all unit types in the JSON match the known set.
 
-**Phase mapping:** Phase 4 (Viewer) - UX polish
-**Recovery cost:** LOW - Add interpolation to viewer
+**Detection:** Viewer shows wrong unit types when playing exported replay. Units appear as generic boxes instead of type-specific geometry because the type string doesn't match `UNIT_GEOMETRIES` keys.
+
+**Recovery cost if missed:** LOW -- Single mapping fix.
+
+**Which phase should address it:** Auto-export implementation phase.
 
 ---
 
-### Pitfall 17: Production Queue UI Shows Stale Data
+### Pitfall 11: Grid Overlay Z-Fighting with Terrain
 
 **What goes wrong:**
-Building has production queue: [Marine, Marine, Marauder]. First Marine completes, queue becomes [Marine, Marauder]. Viewer doesn't update for 1 second (buffering). Player sees stale queue [Marine, Marine, Marauder], issues command to cancel wrong unit.
+The current `Viewer.tsx` places the grid at `y=0.02` and terrain at `y=0`. During visual polish, adjusting terrain elevation, adding ground decals, or modifying terrain materials can cause z-fighting (flickering) between the grid and terrain surface. The 0.02 offset is barely sufficient and may not survive material changes.
 
 **Prevention:**
-- **Event-driven queue updates**
-  - Server sends event: "production_complete, building_id: 0, unit: Marine"
-  - Viewer immediately removes first item from queue
-  - No waiting for next full state update
-- **Already using event system in v1.0, extend for production events**
+1. **Use `polygonOffset` on the grid material** instead of y-offset. This is the GPU-native solution to coplanar rendering.
+2. **Increase grid offset to 0.05** if using y-offset approach.
+3. **Make grid rendering order explicit** -- Set `renderOrder` on the grid mesh to ensure it always renders after terrain.
+4. **Test at different zoom levels** -- Z-fighting is often zoom-dependent due to depth buffer precision.
 
-**Phase mapping:** Phase 4 (Viewer) - Event handling
-**Recovery cost:** LOW - Add production events to viewer
+**Detection:** Flickering stripes on the terrain at certain camera angles or zoom levels.
+
+**Recovery cost if missed:** LOW -- Material property adjustment.
+
+**Which phase should address it:** Visual polish phase.
 
 ---
 
-### Pitfall 18: Resource Counter Overflow (Mineral Cap)
+### Pitfall 12: Interpolation Buffer Starvation During Replay Seek
 
 **What goes wrong:**
-Player mines 65,000 minerals (u16::MAX = 65,535). Mines 600 more minerals. Counter overflows to 65. Player loses 65,000 minerals.
+The `InterpolationBuffer` (Interpolator.ts) requires 2+ snapshots to interpolate. When the user seeks to a new position in replay playback (`replayPlayer.seekToTick()`), the buffer is not cleared -- it still contains snapshots from the pre-seek position. This causes a brief "warp" animation where entities interpolate from their old position to the new one instead of snapping instantly.
+
+Additionally, the current `ReplayPlayer.ts` feeds snapshots through the interpolation buffer (line 202: `interpolationBuffer.addSnapshot(observeMsg)`). After a seek, only one snapshot is added, so the buffer has < 2 snapshots at the new position and falls back to returning raw positions (line 47-52) instead of interpolating.
 
 **Prevention:**
-- **Use u32 for resource counters**
-  - u32::MAX = 4,294,967,295 (effectively unlimited for 20-minute games)
-  - Costs 2 extra bytes per team (negligible)
-- **Or: cap resources at 32,767 (u16::MAX / 2)**
-  - Display warning: "Resource cap reached"
-  - Excess resources wasted (incentivizes spending)
-- **Test overflow edge cases**
-  ```rust
-  #[test]
-  fn test_resource_overflow() {
-      let mut team = Team { minerals: 65000, gas: 0 };
-      team.add_minerals(1000);
-      assert!(team.minerals < u32::MAX); // No overflow
-  }
-  ```
+1. **Clear interpolation buffer on seek:**
+   ```typescript
+   seekToTick(targetTick: number): void {
+       interpolationBuffer.clear();  // <-- add this
+       // ... existing seek logic ...
+       this.feedSnapshot(idx);
+       // Feed TWO snapshots so interpolation can resume
+       if (idx + 1 < this.data.snapshots.length) {
+           this.feedSnapshot(idx + 1);
+       }
+   }
+   ```
+2. **Add a "snap" mode to interpolation** -- When buffer is cleared, first frame should use exact positions (no interpolation), then resume interpolation from second frame onward.
 
-**Phase mapping:** Phase 1 (Economy) - Data type selection
-**Recovery cost:** LOW - Change u16 to u32
+**Detection:** Entities briefly flying across the map when seeking in replay. Most visible when seeking from end of match back to beginning.
+
+**Recovery cost if missed:** LOW -- Small code fix in seek handler.
+
+**Which phase should address it:** If replay controls are being polished in this milestone, address during that phase.
 
 ---
 
-### Pitfall 19: Building Rallies to Invalid Position
+### Pitfall 13: Event System References to Removed Mechanics
 
 **What goes wrong:**
-Agent sets Barracks rally point to (50, 50). Later, builds wall at (50, 50). Barracks produces Marine, rallies to (50, 50), but position is blocked. Marine gets stuck.
+The `GameEvent` enum in `src/types/event.rs` contains multiple control-point-related events:
+- `CaptureProgressChanged { objective_id, team, progress }`
+- `ObjectiveCaptured { objective_id, team }`
+- `ObjectiveNeutralized { objective_id }`
+- `VpMilestone { team, vp }`
+
+These events are serialized with serde and have LOD classifications. Removing them from the enum changes the serialization encoding of all subsequent variants (same problem as `WinReason::VpThreshold` in Pitfall 2).
 
 **Prevention:**
-- **Validate rally points when units spawn**
-  ```rust
-  let rally = building.rally_point;
-  let spawn_pos = if is_passable(rally) {
-      rally
-  } else {
-      find_nearest_passable(rally) // Fallback to nearby position
-  };
-  ```
-- **Or: clear rally point when position becomes impassable**
-  - When building placed, invalidate rally points overlapping building
-  - Agent must re-set rally point
+1. **Never remove variants from serialized enums** -- Keep all existing variants. They simply won't be emitted in new matches.
+2. **Add `#[deprecated]` attributes** to clarify they are legacy:
+   ```rust
+   #[deprecated(note = "Control points removed in v4.0, kept for replay compat")]
+   ObjectiveCaptured { objective_id: u8, team: u8 },
+   ```
+3. **Remove from the `lod_level()` match only if certain no old events exist** -- If event log is streamed (not stored), removal is safe. If events are in replay files, keep classification.
 
-**Phase mapping:** Phase 2 (Production System) - Rally point validation
-**Recovery cost:** LOW - Add validation logic
+**Detection:** Compiler warnings from `#[deprecated]` help audit usage. Deserialization failures in replay event playback.
 
----
+**Recovery cost if missed:** LOW if events aren't stored in replays (they aren't in current format). MEDIUM if event streaming to viewer breaks.
 
-### Pitfall 20: Fog-of-War Reveals Building Under Construction
-
-**What goes wrong:**
-Enemy starts building Barracks at (50, 50) outside vision. Construction is 10% complete. Player's Scout walks past, sees Barracks for 1 tick, then leaves vision. Player now knows "enemy has Barracks" even though construction is early. Scout should reveal fully-completed buildings, not foundations.
-
-**Prevention:**
-- **Buildings invisible until construction >50%**
-  - Construction <50%: no vision (can't be seen)
-  - Construction >50%: visible (appears in fog-of-war)
-- **Or: construction progress visible but building type hidden**
-  - "Enemy is constructing something at (50, 50)" (generic)
-  - Building type revealed when >50% complete
-- **Document behavior in PRD**
-
-**Phase mapping:** Phase 1 (Fog of War) - Design decision
-**Recovery cost:** LOW - Adjust visibility rules
+**Which phase should address it:** VP/control point removal phase.
 
 ---
 
 ## Phase-Specific Warnings
 
-| Phase Topic | Likely Pitfall | Mitigation |
-|-------------|---------------|------------|
-| **Phase 1: Pathfinding** | A* performance cliff on 96x96 + buildings | Budget pathfinding cost early, measure with 100 units + 30 buildings |
-| **Phase 1: Economy** | Rush timing too fast, kills strategic depth | Playtest 6-Marine rush vs naked expand, tune build times |
-| **Phase 1: Map Expansion** | Visibility map memory/performance blowout | Use reference-counted cells, incremental updates, test 96x96 early |
-| **Phase 2: Production Queue** | Non-deterministic ordering with supply cap | Sort buildings by ID before processing production |
-| **Phase 2: Building Placement** | Validation order depends on network timing | Buffer commands, sort by (team_id, agent_id), validate in order |
-| **Phase 2: Production System** | Building destruction loses in-progress units | Refund 50% of invested resources on destruction |
-| **Phase 3: Agent API** | API complexity explosion (13 commands) | Group related commands, provide defaults, tiered API (Bronze/Silver/Gold) |
-| **Phase 3: Observer Updates** | Message size blowout (36KB per tick) | Delta compression, binary serialization, only send changes |
-| **Phase 0: Pre-Development** | Replay v2.0 incompatible with v1.0 format | Version replay format, keep v1.0 sim available, migration tool |
+| Phase Topic | Likely Pitfall | Mitigation | Severity |
+|---|---|---|---|
+| VP/Control Point Removal | Postcard struct field deletion breaks old replays | Version-gated deserialization with legacy structs (Pitfalls 1, 2) | CRITICAL |
+| VP/Control Point Removal | Enum variant removal shifts serialization IDs | Never remove variants from serialized enums (Pitfall 2, 13) | CRITICAL |
+| VP/Control Point Removal | Partial removal across Rust + TypeScript | Use removal checklist, phase the work (Pitfall 7) | MODERATE |
+| Visual Polish - Shadows | Shadow frustum too large for shadow map resolution | Budget shadow texel density, consider CSM (Pitfall 4) | MODERATE |
+| Visual Polish - Shadows | InstancedMesh shadow artifacts with custom materials | Set customDepthMaterial, test from multiple angles (Pitfall 9) | MODERATE |
+| Visual Polish - Health Bars | useState in useFrame causes 60fps React re-renders | Use refs/mutation, pool DOM elements, or use sprites (Pitfall 3) | CRITICAL for perf |
+| Visual Polish - Particles | Transparency overdraw tanks frame rate | Particle budget, additive blending, instanced particles (Pitfall 5) | MODERATE |
+| Visual Polish - Restructuring | Breaking interpolation pipeline when moving components | Extract useInterpolatedPosition hook first (Pitfall 6) | MODERATE |
+| Visual Polish - Terrain | Grid z-fighting with terrain modifications | Use polygonOffset or explicit renderOrder (Pitfall 11) | MINOR |
+| Auto-Export | Disk space exhaustion from uncompressed JSON | Compact JSON, gzip, retention policy (Pitfall 8) | MODERATE |
+| Auto-Export | Unit type mapping out of date in export.rs | Fix mapping to match v2.0+ types (Pitfall 10) | MINOR |
+| Replay Controls | Interpolation artifacts when seeking | Clear buffer on seek, feed 2 snapshots (Pitfall 12) | MINOR |
 
 ---
 
-## Cross-Cutting Concerns
+## Recommended Testing Strategy
 
-### Performance Budgeting Strategy
+### Before Any Code Changes
+1. **Create golden replay test files** -- Save `.mbreplay` files from current version in `tests/fixtures/replays/v3.0/`
+2. **Write backward compat test** -- `cargo test replay_backward_compat` loads every golden file and verifies metadata, frame count, snapshot deserialization
+3. **Capture baseline performance** -- Record frame time for current viewer with 100-entity replay at 1x speed. Store as benchmark.
 
-**Before implementing RTS features, establish performance budgets:**
+### During VP Removal
+4. **Run backward compat test after every struct change** -- This catches positional deserialization failures immediately
+5. **Test with v1.0 replays** that use "skirmisher" unit type and VP-threshold win conditions
 
-```rust
-// Performance budget for 10Hz tick (100ms)
-const TICK_BUDGET_MS: f32 = 100.0;
-const PATHFINDING_BUDGET_MS: f32 = 50.0;  // 50% of tick
-const VISIBILITY_BUDGET_MS: f32 = 20.0;   // 20% of tick
-const PRODUCTION_BUDGET_MS: f32 = 10.0;   // 10% of tick
-const COMBAT_BUDGET_MS: f32 = 10.0;       // 10% of tick
-const REMAINDER_BUDGET_MS: f32 = 10.0;    // 10% buffer
+### During Visual Polish
+6. **Monitor frame time continuously** -- drei `<Stats />` component in dev mode. Any sustained drop below 55fps is a regression.
+7. **Test with worst-case scenario** -- 100 alive units, 30 buildings, all in camera view, max zoom out. This is when shadows, health bars, and overdraw hit hardest.
 
-#[test]
-fn test_tick_performance_budget() {
-    let start = Instant::now();
-    run_tick_with_max_load(); // 100 units, 30 buildings, all moving
-    let elapsed = start.elapsed();
-    assert!(elapsed.as_millis() < TICK_BUDGET_MS,
-            "Tick exceeded budget: {}ms", elapsed.as_millis());
-}
-```
-
-**Budget testing workflow:**
-1. Week 1: Implement pathfinding, measure cost with 100 units
-2. Week 2: Implement visibility, measure cost with 96x96 map
-3. Week 3: Implement production, measure cost with 30 buildings
-4. Each week: if budget exceeded, optimize BEFORE continuing
-
-### Determinism Testing for RTS Features
-
-**Extend existing determinism tests to cover RTS mechanics:**
-
-```rust
-#[test]
-fn test_determinism_with_production() {
-    let seed = 12345;
-    let actions = vec![
-        Action::Build { unit_id: [0, 0], building_type: Barracks, pos: (10, 10) },
-        Action::Produce { building_id: 0, unit_type: Marine },
-    ];
-
-    let game1 = run_sim(seed, &actions, 1000);
-    let game2 = run_sim(seed, &actions, 1000);
-
-    assert_eq!(game1.final_state(), game2.final_state());
-    assert_eq!(game1.buildings.len(), game2.buildings.len());
-    assert_eq!(game1.units.len(), game2.units.len());
-}
-
-#[test]
-fn test_determinism_with_supply_cap_edge_case() {
-    // Barracks A and B both complete Marine on tick 100, supply: 49/50
-    // Expected: Barracks with lower ID spawns Marine, other blocks
-    let seed = 67890;
-    let result1 = run_sim(seed, &concurrent_production_actions(), 101);
-    let result2 = run_sim(seed, &concurrent_production_actions(), 101);
-    assert_eq!(result1.units.len(), result2.units.len());
-}
-
-#[test]
-fn test_determinism_with_building_placement() {
-    // Both teams build Barracks at (50, 50) on tick 50 (overlapping)
-    // Expected: Team 0's command processed first (lower team_id)
-    let seed = 11111;
-    let result1 = run_sim(seed, &overlapping_build_actions(), 51);
-    let result2 = run_sim(seed, &overlapping_build_actions(), 51);
-    assert_eq!(result1.buildings.len(), result2.buildings.len());
-    assert_eq!(result1.buildings[0].team_id, 0); // Deterministic winner
-}
-```
-
-**Run these tests:**
-- On every commit (CI)
-- With 100+ random seeds
-- Across platforms (x86 Mac, ARM Linux, if targeting multi-platform)
-
-### Balance Testing Workflow
-
-**Iterative balance testing (don't implement all features before testing):**
-
-**Week 1: Economy MVP**
-- Implement: workers, minerals, Town Hall
-- Test: "Can player reach 12 workers by 2:00?"
-- Expected: Yes → economy rate is reasonable
-
-**Week 2: Production MVP**
-- Implement: Barracks, Marines
-- Test: "6-Marine rush vs naked expand"
-  - Rusher: 6 Marines at 2:30
-  - Defender: 4 Marines at 2:30 (because spent on expansion)
-  - Expected: Defender holds with 50% HP remaining → balanced
-
-**Week 3: Map Expansion**
-- Implement: 96x96 map, natural expansion
-- Test: "Rush distance timing"
-  - Rush distance: 40 seconds of travel
-  - Defender prep time: 90 seconds before rush arrives
-  - Expected: Defender has 5+ Marines when rush arrives → defendable
-
-**Week 4: Upgrades**
-- Implement: Weapons Level 1 (100m, 100g, 40s)
-- Test: "Upgrade vs 2 Marines"
-  - Upgrade: 200 resources, +1 damage to all units
-  - 2 Marines: 100 resources, +16 DPS
-  - Expected: Upgrade better for 10+ unit armies → viable choice
-
-**Week 5: Full System Test**
-- Test: "Rush vs expand vs tech"
-  - Rush: 6-Marine push at 2:30
-  - Expand: 12 workers, 4 Marines at 2:30
-  - Tech: 6 Marines + Weapons 1 at 3:00
-  - Expected: All three strategies win ~33% of games → balanced
+### During Auto-Export
+8. **Run 10 consecutive exports** -- Check directory size, file sizes, and that all files load correctly in the viewer
+9. **Test export of old replays** -- Ensure v1.0-v3.0 replays export to valid JSON with correct unit types
 
 ---
 
-## Recovery Costs Summary
+## Sources
 
-| Pitfall | Recovery Cost | Reason |
-|---------|---------------|---------|
-| Pathfinding performance cliff | HIGH | Requires algorithmic change (hierarchical A*, flow fields) |
-| Production queue non-determinism | MEDIUM | Refactor processing to sort by ID |
-| Building placement order non-determinism | MEDIUM | Refactor command processing architecture |
-| Balance dead-on-arrival | MEDIUM | Requires playtesting + tuning (no code change if externalized) |
-| Map expansion memory blowout | MEDIUM | Refactor visibility to use reference counting |
-| Agent API complexity explosion | MEDIUM | Requires API redesign, backwards compatibility |
-| Observer message size blowout | LOW | Add delta compression + binary serialization |
-| Replay v2.0 incompatibility | CRITICAL | Can't recover v1.0 replays if not versioned |
-| Pathfinding cache thrashing | LOW | Refine cache invalidation logic |
-| Supply cap edge cases | LOW | Clarify refund logic, add tests |
-| Building destruction during production | LOW | Add refund logic |
-| Worker harvesting collision | LOW | Improve worker targeting logic |
-| Gas refinery placement | LOW | Adjust map layout or placement rules |
-| Upgrade research during destruction | LOW | Add refund logic |
-| High ground vision through cliffs | MEDIUM | Add line-of-sight raycasting |
+### Codebase (PRIMARY -- HIGH confidence)
+- `src/replay/format.rs` -- Replay format, postcard serialization, `ReplayFile` structure
+- `src/replay/snapshot.rs` -- `WorldStateData`, `ControlPointData`, `UnitStateData` structs
+- `src/replay/recorder.rs` -- Replay recording pipeline
+- `src/resources/game_state.rs` -- `MatchState`, `WinReason` enum, VP handling
+- `src/types/event.rs` -- `GameEvent` enum with LOD levels
+- `src/systems/objectives.rs` -- Control point capture and VP generation systems
+- `src/simulation/tick.rs` -- System schedule with explicit ordering
+- `src/cli/export.rs` -- JSON export with hardcoded unit type mapping
+- `viewer/src/components/Units.tsx` -- InstancedMesh rendering
+- `viewer/src/components/HealthBars.tsx` -- HTML overlay health bars (anti-pattern)
+- `viewer/src/components/Viewer.tsx` -- Shadow configuration
+- `viewer/src/systems/Interpolator.ts` -- Interpolation buffer singleton
+- `viewer/src/systems/ReplayPlayer.ts` -- Replay loading and seek
 
-**Critical/High-cost pitfalls must be addressed in Phase 0-1.** Low-cost issues can be deferred to polish phase.
+### Official Documentation (HIGH confidence)
+- [React Three Fiber Performance Pitfalls](https://r3f.docs.pmnd.rs/advanced/pitfalls) -- useFrame/setState anti-pattern
+- [Three.js InstancedMesh Shadow Issue #17656](https://github.com/mrdoob/three.js/issues/17656) -- Shadow rendering artifacts
+- [Postcard Documentation](https://docs.rs/postcard/latest/postcard/) -- Non-self-describing format limitations
+- [Drei Html Component Discussion #3130](https://github.com/pmndrs/react-three-fiber/discussions/3130) -- HTML overlay performance limits
 
----
-
-## Sources and References
-
-**Primary sources (HIGH confidence):**
-- Existing v1.0 PITFALLS.md (determinism, agent API, replay versioning)
-- MoltBots v1.0 architecture (bevy_ecs, fixed-point math, BTreeMap, event LOD)
-- StarCraft pathfinding: [Patrick Wyatt: The StarCraft path-finding hack](https://www.codeofhonor.com/blog/the-starcraft-path-finding-hack)
-- RTS pathfinding research: [Group Pathfinding & Movement in RTS Style Games](https://www.gamedeveloper.com/programming/group-pathfinding-movement-in-rts-style-games)
-- Fog-of-war implementation: [RTS Fog of War – jdxdev](https://www.jdxdev.com/blog/2022/06/08/rts-fog-of-war/)
-
-**Secondary sources (MEDIUM confidence):**
-- RTS balance challenges: [Dev Journal: The Challenge of Balancing an RTS](https://www.stardock.com/games/article/487949/dev-journal-the-challenge-of-balancing-an-rts)
-- Agent API design: [Building an RTS where you issue orders to AI agents](https://www.seangoedecke.com/wargame-agents/)
-- Performance optimization: [An efficient RRT cache method in dynamic environments](https://www.sciencedirect.com/science/article/abs/pii/S0921889020304358)
-
-**Tertiary sources (LOW confidence, WebSearch only):**
-- Observer pattern: [Observer · Design Patterns Revisited · Game Programming Patterns](https://www.gameprogrammingpatterns.com/observer.html)
-- Flow fields: [RTS Pathfinding 1 – Flowfields](https://www.jdxdev.com/blog/2020/05/03/flowfields/)
-- Replay versioning: [Beyond All Reason: Replays will now download any content needed](https://www.beyondallreason.info/microblogs/137?9f2e8bf2_page=2)
-
-**Recommended validation:**
-- Benchmark pathfinding with Rust `criterion` crate (measure A* cost on 96x96 with obstacles)
-- Review StarCraft II/Age of Empires 2 rush timings for balance reference
-- Consult Rust game engine docs (`bevy_ecs` 0.18.0) for query ordering guarantees
-
----
-
-## Conclusion
-
-Adding RTS mechanics to an existing deterministic system is **riskier than building from scratch** because you must preserve existing determinism while adding complex interdependent features. The four non-negotiables:
-
-1. **Performance budgeting from Day 1** (pathfinding will be your bottleneck, measure early)
-2. **Deterministic ordering everywhere** (production queues, building placement, command processing)
-3. **Balance testing with realistic scale** (100 units, 96x96 map, not 10 units on 64x64)
-4. **Replay versioning before v2.0 ships** (can't recover v1.0 replays after the fact)
-
-**Highest priority pitfalls** (must address in Phase 0-1):
-- Replay versioning (Phase 0: design before implementing)
-- Pathfinding performance budgeting (Phase 1: measure with realistic scale)
-- Production queue deterministic ordering (Phase 1: sort by ID)
-- Building placement deterministic validation (Phase 1: buffer + sort commands)
-- Balance playtesting (Phase 1: test rush timing after economy MVP)
-
-Address these in Phase 0-1 architecture or face expensive rewrites later. **Prevention is 100x cheaper than recovery.**
+### Web Research (MEDIUM confidence)
+- [Building Efficient Three.js Scenes (Codrops 2025)](https://tympanus.net/codrops/2025/02/11/building-efficient-three-js-scenes-optimize-performance-while-maintaining-quality/) -- General Three.js optimization
+- [Overdraw Issues in Three.js (Moldstud)](https://moldstud.com/articles/p-essential-tips-and-tricks-for-addressing-overdraw-issues-in-threejs-rendering) -- Particle overdraw strategies
+- [Deterministic Replay Backward Compatibility (GameDev.net)](https://www.gamedev.net/forums/topic/567626-deterministic-physics-replay/) -- Game replay versioning challenges
+- [Postbag (Postcard Fork)](https://github.com/surban/postbag) -- Forward/backward compatible binary serialization
