@@ -272,7 +272,14 @@ class ReplayPlayer {
       units: snapshot.units,
       resource_nodes: snapshot.resource_nodes || [],
       energy: 0,
-      events: [],
+      events: (snapshot.events || []).map((raw) => {
+        const evt = raw as { tick?: number; event_type?: string; data?: unknown };
+        return {
+          tick: evt.tick ?? snapshot.tick,
+          event_type: evt.event_type ?? '',
+          data: evt.data ?? {},
+        };
+      }),
       minerals: res0.minerals,
       gas: res0.gas,
       supply_used: res0.supply_used,

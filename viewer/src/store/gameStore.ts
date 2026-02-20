@@ -8,6 +8,7 @@ import {
   MatchStartMessage,
   MatchEndMessage,
 } from '../types/protocol';
+import { useVFXStore, CombatVFXEvent } from './vfxStore';
 
 interface GameState {
   // Connection state
@@ -71,7 +72,7 @@ const initialState = {
   winReason: null,
 };
 
-export const useGameStore = create<GameState>((set) => ({
+export const useGameStore = create<GameState>((set, get) => ({
   ...initialState,
 
   setConnected: (connected: boolean) => {
@@ -114,6 +115,72 @@ export const useGameStore = create<GameState>((set) => ({
     const productionQueues: Record<number, ProductionQueueSnapshot> = {};
     for (const queue of obs.production_queues) {
       productionQueues[queue.building_id] = queue;
+    }
+
+    // --- VFX event detection (before state update) ---
+    const vfxEvents: CombatVFXEvent[] = [];
+    const prevUnits = get().units;
+
+    // Detect unit deaths via alive-state diff
+    for (const unit of obs.units) {
+      const key = `${unit.unit_id.team}_${unit.unit_id.index}`;
+      const prev = prevUnits[key];
+      if (prev && prev.alive && !unit.alive) {
+        vfxEvents.push({
+          type: 'unit_died',
+          tick: obs.tick,
+          position: [unit.x, 0.25, unit.y],
+          team: unit.unit_id.team,
+          entityType: unit.unit_type,
+        });
+      }
+    }
+
+    // Process events from observation
+    if (obs.events && obs.events.length > 0) {
+      for (const evt of obs.events) {
+        if (evt.event_type === 'building_destroyed') {
+          const data = evt.data as { position?: [number, number]; team?: number; building_type?: string };
+          if (data.position) {
+            vfxEvents.push({
+              type: 'building_destroyed',
+              tick: obs.tick,
+              position: [data.position[0], 0.5, data.position[1]],
+              team: data.team ?? 0,
+              entityType: data.building_type ?? 'Unknown',
+            });
+          }
+        } else if (evt.event_type === 'unit_under_attack') {
+          const data = evt.data as { unit_id?: { team: number; index: number }; attacker_id?: { team: number; index: number }; pos?: [number, number] };
+          if (data.pos) {
+            vfxEvents.push({
+              type: 'unit_under_attack',
+              tick: obs.tick,
+              position: [data.pos[0], 0.25, data.pos[1]],
+              team: data.unit_id?.team ?? 0,
+              entityType: 'unit',
+              data: { attacker_id: data.attacker_id },
+            });
+          }
+        } else if (evt.event_type === 'building_under_attack') {
+          const data = evt.data as { building_id?: number; attacker_id?: { team: number; index: number }; pos?: [number, number] };
+          if (data.pos) {
+            vfxEvents.push({
+              type: 'building_under_attack',
+              tick: obs.tick,
+              position: [data.pos[0], 0.5, data.pos[1]],
+              team: 0,
+              entityType: 'building',
+              data: { attacker_id: data.attacker_id, building_id: data.building_id },
+            });
+          }
+        }
+      }
+    }
+
+    // Push VFX events to the dedicated store
+    if (vfxEvents.length > 0) {
+      useVFXStore.getState().pushEvents(vfxEvents);
     }
 
     // Batch all updates in a single state change
