@@ -5,6 +5,7 @@ import Units from './Units';
 import ResourceNodes from './ResourceNodes';
 import HealthBars from './HealthBars';
 import ProductionIndicators from './ProductionIndicators';
+import CombatVFX from './CombatVFX';
 
 export default function Battlefield() {
   return (
@@ -16,6 +17,7 @@ export default function Battlefield() {
       <ResourceNodes />
       <HealthBars />
       <ProductionIndicators />
+      <CombatVFX />
     </group>
   );
 }
