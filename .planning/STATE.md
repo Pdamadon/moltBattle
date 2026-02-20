@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 29 - Viewer Cleanup & Win Condition (PLANNED)
-Plan: 0/2 executed
-Status: Plans verified, ready for execution
-Last activity: 2026-02-20 -- Phase 29 planned (2 plans in 2 waves)
+Phase: 29 - Viewer Cleanup & Win Condition (IN PROGRESS)
+Plan: 1/2 executed
+Status: Plan 29-01 complete, Plan 29-02 ready (wave 2)
+Last activity: 2026-02-20 -- Completed 29-01-PLAN.md (viewer VP/CP cleanup + building_counts)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==......] 2/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [===.....] 3/8 phases
 
 ## Performance Metrics
 
@@ -53,7 +53,8 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==......] 2/8 phases
 - Income rates derived at export time by diffing consecutive snapshots
 - recorder.finish() returns (Option<PathBuf>, ReplayFile) tuple for in-memory export
 - Auto-export JSON to exports/ subdirectory alongside .mbreplay files (fire-and-forget)
-- Viewer ObserveMessage keeps control_points/vp fields zeroed for replay (not removed from protocol type)
+- Viewer ObserveMessage now uses building_counts (control_points/vp removed from protocol type)
+- Scoreboard shows buildingCounts instead of VP (Plan 02 will fully rework scoreboard)
 - Team 1 upgrades prefixed with T2_ in merged upgrades array for replay
 
 ### Pending Todos
@@ -68,10 +69,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Phase 29 planned and verified
+Stopped at: Completed 29-01-PLAN.md
 Resume file: None
-Next up: Execute Phase 29
+Next up: Execute 29-02-PLAN.md (scoreboard rework)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Phase 29 planned (viewer cleanup & win condition)*
+*Last updated: 2026-02-20 -- Completed 29-01 (viewer VP/CP cleanup + building_counts)*
