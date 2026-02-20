@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 28 - Replay Export Pipeline (IN PROGRESS)
-Plan: 2/3 executed
-Status: Plan 28-02 complete, 28-03 next
-Last activity: 2026-02-20 -- Completed 28-02-PLAN.md (auto-export integration)
+Phase: 28 - Replay Export Pipeline (COMPLETE)
+Plan: 3/3 executed
+Status: Phase 28 complete
+Last activity: 2026-02-20 -- Completed 28-03-PLAN.md (viewer replay ingestion)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==......] 2/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [===.....] 3/8 phases
 
 ## Performance Metrics
 
@@ -53,6 +53,8 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==......] 2/8 phases
 - Income rates derived at export time by diffing consecutive snapshots
 - recorder.finish() returns (Option<PathBuf>, ReplayFile) tuple for in-memory export
 - Auto-export JSON to exports/ subdirectory alongside .mbreplay files (fire-and-forget)
+- Viewer ObserveMessage keeps control_points/vp fields zeroed for replay (not removed from protocol type)
+- Team 1 upgrades prefixed with T2_ in merged upgrades array for replay
 
 ### Pending Todos
 
@@ -66,10 +68,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 28-02-PLAN.md
+Stopped at: Completed 28-03-PLAN.md (phase 28 complete)
 Resume file: None
-Next up: 28-03-PLAN.md (viewer ingestion)
+Next up: Phase 29
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 28-02 (auto-export integration)*
+*Last updated: 2026-02-20 -- Completed 28-03 (viewer replay ingestion)*
