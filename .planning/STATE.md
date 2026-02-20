@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 31 - Distinct Entity Meshes
-Plan: 1/2 executed
-Status: In progress -- 31-01 complete (unit geometries), 31-02 pending (building meshes)
-Last activity: 2026-02-20 -- Completed 31-01-PLAN.md (unit geometry factory)
+Phase: 31 - Distinct Entity Meshes (COMPLETE)
+Plan: 2/2 executed
+Status: Phase 31 complete -- both unit and building meshes delivered
+Last activity: 2026-02-20 -- Completed 31-02-PLAN.md (building meshes + construction Bloom)
 
 Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=====...] 5/8 phases
 
@@ -66,6 +66,11 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=====...] 5/8 phases
 - Unit meshes: mergeGeometries + vertex colors (WHITE/DARK) for accent tinting via instanceColor multiplication
 - Unit geometries base at Y=0, positioned at Y=0.25 in scene to avoid terrain Z-fighting
 - UNIT_HEIGHTS export provides per-type health bar positioning
+- Building meshes: composed group + child mesh pattern (low-count entities, no InstancedMesh needed)
+- BUILDING_HEIGHTS/BUILDING_FOOTPRINTS exported for getBuildingCenter and dependent components
+- Dark accent parts (#444444) do NOT receive Bloom glow (static color)
+- Construction Bloom: emissiveIntensity=2.5, emissive=#fbbf24, toneMapped=false on team-colored parts
+- FallbackMesh for unknown building types (simple box)
 
 ### Pending Todos
 
@@ -79,10 +84,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 31-01-PLAN.md
+Stopped at: Completed 31-02-PLAN.md
 Resume file: None
-Next up: Phase 31-02 (building meshes)
+Next up: Phase 32 (next v4.0 phase)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 31-01 (unit geometry factory + integration)*
+*Last updated: 2026-02-20 -- Completed 31-02 (building meshes + construction Bloom)*
