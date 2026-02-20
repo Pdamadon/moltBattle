@@ -1,32 +1,6 @@
 use bevy_ecs::prelude::Component;
 use crate::types::ids::ObjectiveId;
 
-/// Control point component - strategic objective that generates VP
-#[derive(Component, Debug)]
-pub struct ControlPoint {
-    pub id: ObjectiveId,
-    pub position: (usize, usize),
-    pub capture_radius: u32,
-    pub owner: Option<u8>,
-    pub capture_progress: i32,
-    pub capture_threshold: i32,
-    pub vp_accumulator: u32,
-}
-
-impl ControlPoint {
-    pub fn new(id: ObjectiveId, position: (usize, usize)) -> Self {
-        Self {
-            id,
-            position,
-            capture_radius: 3,
-            owner: None,
-            capture_progress: 0,
-            capture_threshold: 100,
-            vp_accumulator: 0,
-        }
-    }
-}
-
 /// Resource node component - provides energy when channeled
 #[derive(Component, Debug)]
 pub struct ResourceNode {

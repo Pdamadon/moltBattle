@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum LodLevel {
     Lod0 = 0,  // Full detail: every projectile, every damage tick (replay)
-    Lod1 = 1,  // Medium: unit deaths, captures, significant state changes (viewer)
-    Lod2 = 2,  // Summary: match start/end, VP milestones (API/summary)
+    Lod1 = 1,  // Medium: unit deaths, significant state changes (viewer)
+    Lod2 = 2,  // Summary: match start/end (API/summary)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -39,11 +39,6 @@ pub enum GameEvent {
         team: u8,
         delta: i32,
         new_total: i32,
-    },
-    CaptureProgressChanged {
-        objective_id: u8,
-        team: u8,
-        progress: i32,
     },
     ChannelingStarted {
         unit_id: UnitId,
@@ -112,13 +107,6 @@ pub enum GameEvent {
         unit_id: UnitId,
         pos: (u16, u16),
     },
-    ObjectiveCaptured {
-        objective_id: u8,
-        team: u8,
-    },
-    ObjectiveNeutralized {
-        objective_id: u8,
-    },
     MineralPatchDepleted {
         position: (u16, u16),
     },
@@ -171,12 +159,7 @@ pub enum GameEvent {
     },
     MatchEnded {
         winner: Option<u8>,
-        final_vp: [u32; 2],
-        reason: u8, // 0=VP threshold, 1=time limit, 2=forfeit
-    },
-    VpMilestone {
-        team: u8,
-        vp: u32,
+        reason: String,
     },
 }
 
@@ -190,7 +173,6 @@ impl GameEvent {
             | GameEvent::AttackMissed { .. }
             | GameEvent::HealingApplied { .. }
             | GameEvent::EnergyChanged { .. }
-            | GameEvent::CaptureProgressChanged { .. }
             | GameEvent::ChannelingStarted { .. }
             | GameEvent::ChannelingCompleted { .. }
             | GameEvent::TacticUsed { .. }
@@ -206,8 +188,6 @@ impl GameEvent {
             // LOD1 events
             GameEvent::UnitDied { .. }
             | GameEvent::UnitRespawned { .. }
-            | GameEvent::ObjectiveCaptured { .. }
-            | GameEvent::ObjectiveNeutralized { .. }
             | GameEvent::MineralPatchDepleted { .. }
             | GameEvent::WorkerReassigned { .. }
             | GameEvent::BuildingComplete { .. }
@@ -220,8 +200,7 @@ impl GameEvent {
 
             // LOD2 events
             GameEvent::MatchStarted { .. }
-            | GameEvent::MatchEnded { .. }
-            | GameEvent::VpMilestone { .. } => LodLevel::Lod2,
+            | GameEvent::MatchEnded { .. } => LodLevel::Lod2,
         }
     }
 }
@@ -268,14 +247,6 @@ mod tests {
             .lod_level(),
             LodLevel::Lod1
         );
-        assert_eq!(
-            GameEvent::ObjectiveCaptured {
-                objective_id: 0,
-                team: 0
-            }
-            .lod_level(),
-            LodLevel::Lod1
-        );
 
         // LOD2 events
         assert_eq!(
@@ -285,8 +256,7 @@ mod tests {
         assert_eq!(
             GameEvent::MatchEnded {
                 winner: Some(0),
-                final_vp: [500, 300],
-                reason: 0
+                reason: "elimination".to_string(),
             }
             .lod_level(),
             LodLevel::Lod2
