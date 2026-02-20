@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 ## Current Position
 
 Phase: 27 - Server VP/CP Removal
-Plan: --
-Status: Roadmap created, ready for phase planning
-Last activity: 2026-02-20 -- v4.0 roadmap created
+Plan: 3 plans (2 waves), verified
+Status: Planned, ready for execution
+Last activity: 2026-02-20 -- Phase 27 planned and verified
 
 Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [........] 0/8 phases
 
@@ -38,7 +38,7 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [........] 0/8 phases
 ### Decisions
 
 - Building elimination is the win condition (VP/control points vestigial since v2.0)
-- Postcard is positional: enum variants and struct fields must be DEPRECATED, not deleted
+- Phase 27 clean break: VP/CP fields and enum variants DELETED (no users, no backward compat)
 - Fix health bar useState/useFrame anti-pattern before adding new overlay components
 - Two new npm deps for viewer: @react-three/postprocessing, wawa-vfx
 - Materials library before post-processing (centralized emissive values for Bloom targeting)
@@ -56,10 +56,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: v4.0 roadmap created
+Stopped at: Phase 27 planned and verified
 Resume file: None
-Next up: `/gsd:plan-phase 27` -- Server VP/CP Removal
+Next up: `/gsd:execute-phase 27` -- Server VP/CP Removal
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- v4.0 roadmap created*
+*Last updated: 2026-02-20 -- Phase 27 planned and verified*
