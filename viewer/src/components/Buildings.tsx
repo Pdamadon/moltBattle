@@ -75,6 +75,8 @@ export default function Buildings() {
             key={building.building_id}
             position={[centerX, heightOffset, centerY]}
             scale={[1, scaleY, 1]}
+            castShadow
+            receiveShadow
           >
             {config.geometry.type === 'box' && (
               <boxGeometry args={config.geometry.args as [number, number, number]} />
