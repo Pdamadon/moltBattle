@@ -41,9 +41,7 @@ export interface ObserveMessage {
   type: 'observe';
   tick: number;
   units: UnitSnapshot[];
-  control_points: ControlPointSnapshot[];
   resource_nodes: ResourceNodeSnapshot[];
-  vp: [number, number];
   energy: number;
   events: EventSnapshot[];
   minerals: number;
@@ -51,6 +49,7 @@ export interface ObserveMessage {
   supply_used: number;
   supply_cap: number;
   buildings: BuildingSnapshot[];
+  building_counts: [number, number];
   upgrades: string[];
   production_queues: ProductionQueueSnapshot[];
 }
@@ -69,9 +68,10 @@ export interface ErrorMessage {
 
 export interface MatchEndMessage {
   type: 'match_end';
-  winner: number;
+  winner: number | null;
   reason: string;
-  final_vp: [number, number];
+  building_counts: [number, number];
+  unit_counts: [number, number];
 }
 
 // Initial unit data sent at match start
@@ -92,15 +92,6 @@ export interface UnitSnapshot {
   hp: number;
   max_hp: number;
   alive: boolean;
-}
-
-// Control point state
-export interface ControlPointSnapshot {
-  id: number;
-  x: number;
-  y: number;
-  owner: number | null;
-  capture_progress: [number, number];
 }
 
 // Resource node state
