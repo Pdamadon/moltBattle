@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 33 - HUD Overlays & Spectator Polish (COMPLETE)
-Plan: 2/2 executed
-Status: Phase 33 verified ✓ -- 10/10 must-haves passed
-Last activity: 2026-02-20 -- Phase 33 verified (HUD overlays & spectator polish)
+Phase: 34 - Game Balance, Map & Agent Prompt
+Plan: 1/3 executed
+Status: In progress
+Last activity: 2026-02-20 -- Completed 34-01-PLAN.md (game balance slowdown)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=========.] 7/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=========.] 7.3/8 phases
 
 ## Performance Metrics
 
@@ -86,6 +86,9 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=========.] 7/8 phases
 - Default playback speed is 2x (BALN-02) with options [1, 2, 4, 8]
 - Minimap uses HTML5 Canvas 2D (not Three.js) for simplicity and performance
 - Keyboard shortcuts: spacebar toggles pause, left/right arrows seek +/-50 ticks (replay mode only)
+- All unit move_speed halved, attack_cooldown +50% for LLM-friendly game pacing (Phase 34)
+- balance.ron move_speed_thousandths = unit.rs move_speed * 1000 (manual sync pattern)
+- build_time values rounded to nearest 10 for clean numbers
 
 ### Pending Todos
 
@@ -99,10 +102,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Phase 33 verified
+Stopped at: Completed 34-01-PLAN.md
 Resume file: None
-Next up: Phase 34 - Game Balance, Map & Agent Prompt
+Next up: 34-02-PLAN.md (map layout) or 34-03-PLAN.md (agent prompt)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Phase 33 verified (HUD overlays & spectator polish)*
+*Last updated: 2026-02-20 -- Completed 34-01-PLAN.md (game balance slowdown)*
