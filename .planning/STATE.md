@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 ## Current Position
 
 Phase: 33 - HUD Overlays & Spectator Polish
-Plan: 1/2 executed
-Status: In progress
-Last activity: 2026-02-20 -- Completed 33-01-PLAN.md (event feed, army sidebar, kill feed)
+Plan: 2/2 executed
+Status: Phase complete
+Last activity: 2026-02-20 -- Completed 33-02-PLAN.md (minimap, replay controls polish)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [========.] 7/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==========] 8/8 phases
 
 ## Performance Metrics
 
@@ -83,6 +83,9 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [========.] 7/8 phases
 - OrbitControls makeDefault required for CameraShake compatibility (prevents jitter with orbit damping)
 - Event feed store is separate zustand store (not gameStore extension) for concern separation
 - Kill feed ring buffer max 20, visible max 8, newest on top
+- Default playback speed is 2x (BALN-02) with options [1, 2, 4, 8]
+- Minimap uses HTML5 Canvas 2D (not Three.js) for simplicity and performance
+- Keyboard shortcuts: spacebar toggles pause, left/right arrows seek +/-50 ticks (replay mode only)
 
 ### Pending Todos
 
@@ -96,10 +99,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 33-01-PLAN.md
+Stopped at: Completed 33-02-PLAN.md (Phase 33 complete)
 Resume file: None
-Next up: 33-02-PLAN.md (Minimap + Replay Controls polish)
+Next up: v4.0 complete -- all 8 phases done
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 33-01 (event feed, army sidebar, kill feed)*
+*Last updated: 2026-02-20 -- Completed 33-02 (minimap, replay controls polish, phase 33 complete)*
