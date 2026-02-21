@@ -44,6 +44,7 @@ export default function Viewer() {
 
       {/* Camera controls */}
       <OrbitControls
+        makeDefault
         target={[48, 0, 48]}
         minDistance={15}
         maxDistance={160}

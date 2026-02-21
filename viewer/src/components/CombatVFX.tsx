@@ -1,8 +1,11 @@
+import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { CameraShake, type ShakeController } from '@react-three/drei';
 import { vfxStore } from 'wawa-vfx';
 import { useVFXStore } from '../store/vfxStore';
 import DeathEffects from './DeathEffects';
 import DestructionEffects from './DestructionEffects';
+import AttackLines, { type AttackLinesHandle } from './AttackLines';
 
 const TEAM_COLORS: Record<number, string> = {
   0: '#3b82f6', // Blue
@@ -15,14 +18,22 @@ const TEAM_COLORS: Record<number, string> = {
  * and emits particles to the appropriate particle systems.
  */
 export default function CombatVFX() {
+  const shakeRef = useRef<ShakeController>(null);
+  const attackLinesRef = useRef<AttackLinesHandle>(null);
+
   useFrame(() => {
     const events = useVFXStore.getState().drainEvents();
     if (events.length === 0) return;
 
     const emitter = vfxStore.getState();
 
+    // Counters for batch effects
+    let deathCount = 0;
+    let buildingDestroyedCount = 0;
+
     for (const evt of events) {
       if (evt.type === 'unit_died') {
+        deathCount++;
         const teamColor = TEAM_COLORS[evt.team] ?? '#ffffff';
 
         // Emit 8 particles for death burst at unit position
@@ -42,6 +53,7 @@ export default function CombatVFX() {
           colorEnd: '#333333',
         }));
       } else if (evt.type === 'building_destroyed') {
+        buildingDestroyedCount++;
         // Emit 15 particles for destruction debris at building position
         emitter.emit('destructionDebris', 15, () => ({
           position: evt.position,
@@ -64,12 +76,43 @@ export default function CombatVFX() {
         }));
       }
     }
+
+    // --- Attack lines: pass attack events to AttackLines via ref ---
+    const attackEvents = events.filter(
+      (e) => e.type === 'unit_under_attack' || e.type === 'building_under_attack',
+    );
+    if (attackEvents.length > 0 && attackLinesRef.current) {
+      attackLinesRef.current.addAttackEvents(attackEvents);
+    }
+
+    // --- Screen shake: building destruction triggers heavy shake ---
+    if (buildingDestroyedCount > 0 && shakeRef.current) {
+      shakeRef.current.setIntensity(0.8);
+    }
+
+    // --- Screen shake: mass casualties (5+ deaths in one frame) trigger mild shake ---
+    if (deathCount >= 5 && shakeRef.current) {
+      shakeRef.current.setIntensity(0.3);
+    }
   });
 
   return (
     <group>
       <DeathEffects />
       <DestructionEffects />
+      <AttackLines ref={attackLinesRef} />
+      <CameraShake
+        ref={shakeRef}
+        maxYaw={0.03}
+        maxPitch={0.03}
+        maxRoll={0.015}
+        yawFrequency={10}
+        pitchFrequency={10}
+        rollFrequency={6}
+        intensity={0}
+        decay
+        decayRate={0.65}
+      />
     </group>
   );
 }
