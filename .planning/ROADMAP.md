@@ -5,7 +5,7 @@
 - ✅ **v1.0 MVP** - Phases 1-7 (partial -- carried Portal, Competitive, DX to v2.0)
 - ✅ **v2.0 RTS Expansion** - Phases 8-18 (shipped 2026-02-16)
 - ✅ **v3.0 LLM Game Client** - Phases 19-26 (shipped 2026-02-19)
-- **v4.0 Viewer & Cleanup** - Phases 27-34 (in progress)
+- ✅ **v4.0 Viewer & Cleanup** - Phases 27-34 (shipped 2026-02-20)
 
 ## Phases
 
@@ -61,8 +61,8 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
 
 </details>
 
-<details open>
-<summary>v4.0 Viewer & Cleanup (Phases 27-34) - IN PROGRESS</summary>
+<details>
+<summary>✅ v4.0 Viewer & Cleanup (Phases 27-34) - SHIPPED 2026-02-20</summary>
 
 - [x] **Phase 27: Server VP/CP Removal** - Strip VP, control points, and objective systems; building elimination + timeout draw ✓
   Plans: 3/3 complete
@@ -95,15 +95,15 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
   Plans: 2/2 complete
   - [x] 33-01-PLAN.md -- Event feed pipeline, army sidebar, kill feed components
   - [x] 33-02-PLAN.md -- Minimap canvas, replay controls polish, default speed 2x
-- [ ] **Phase 34: Game Balance, Map & Agent Prompt** - Slower simulation, randomized resources, complete game reference card
-  Plans: 3 plans
-  - [ ] 34-01-PLAN.md -- Halve unit speeds, increase cooldowns/build times in unit.rs + balance.ron
-  - [ ] 34-02-PLAN.md -- Randomize resource positions with seeded RNG, add mid-map contested zones
-  - [ ] 34-03-PLAN.md -- Complete game reference card in agent prompt, fix win condition, remove VP/CP from WorldModel
+- [x] **Phase 34: Game Balance, Map & Agent Prompt** - Slower simulation, randomized resources, complete game reference card ✓
+  Plans: 3/3 complete
+  - [x] 34-01-PLAN.md -- Halve unit speeds, increase cooldowns/build times in unit.rs + balance.ron
+  - [x] 34-02-PLAN.md -- Randomize resource positions with seeded RNG, add mid-map contested zones
+  - [x] 34-03-PLAN.md -- Complete game reference card in agent prompt, fix win condition, remove VP/CP from WorldModel
 
 Full details: `.planning/milestones/v4.0-ROADMAP.md`
 
 </details>
 
 ---
-*Last updated: 2026-02-20 -- Phase 33 complete (HUD overlays & spectator polish)*
+*Last updated: 2026-02-20 -- Phase 34 complete (game balance, map & agent prompt) — v4.0 SHIPPED*

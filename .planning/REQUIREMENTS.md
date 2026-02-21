@@ -65,15 +65,15 @@
 
 ### Game Balance & Map
 
-- [ ] **BALN-01**: Game simulation speed reduced (unit movement and combat slower for LLM reaction times and watchability)
+- [x] **BALN-01**: Game simulation speed reduced (unit movement and combat slower for LLM reaction times and watchability)
 - [ ] **BALN-02**: Viewer default playback speed adjusted for comfortable watching
-- [ ] **MAP-01**: Resource locations (mineral patches, gas geysers) randomized across map using seeded RNG
-- [ ] **MAP-02**: Resources spread beyond starting areas to require scouting
+- [x] **MAP-01**: Resource locations (mineral patches, gas geysers) randomized across map using seeded RNG
+- [x] **MAP-02**: Resources spread beyond starting areas to require scouting
 
 ### Agent Prompt
 
-- [ ] **AGNT-01**: LLM system prompt includes complete game reference card (all 9 unit types, stats, costs, counters, tech prerequisites, build orders, available commands)
-- [ ] **AGNT-02**: Win condition updated in agent prompt and world model (building elimination, no VP/control points)
+- [x] **AGNT-01**: LLM system prompt includes complete game reference card (all 8 unit types, stats, costs, counters, tech prerequisites, build orders, available commands)
+- [x] **AGNT-02**: Win condition updated in agent prompt and world model (building elimination, no VP/control points)
 
 ## Future Requirements
 
@@ -137,12 +137,12 @@
 | VHUD-02 | Phase 33 | Complete |
 | VHUD-03 | Phase 33 | Complete |
 | VHUD-04 | Phase 33 | Complete |
-| BALN-01 | Phase 34 | Pending |
+| BALN-01 | Phase 34 | Complete |
 | BALN-02 | Phase 33 | Complete |
-| MAP-01 | Phase 34 | Pending |
-| MAP-02 | Phase 34 | Pending |
-| AGNT-01 | Phase 34 | Pending |
-| AGNT-02 | Phase 34 | Pending |
+| MAP-01 | Phase 34 | Complete |
+| MAP-02 | Phase 34 | Complete |
+| AGNT-01 | Phase 34 | Complete |
+| AGNT-02 | Phase 34 | Complete |
 
 **Coverage:**
 - v4.0 requirements: 40 total
@@ -151,4 +151,4 @@
 
 ---
 *Requirements defined: 2026-02-20*
-*Last updated: 2026-02-20 -- Phase 33 requirements marked Complete (VHUD-01-04, BALN-02)*
+*Last updated: 2026-02-20 -- Phase 34 requirements marked Complete (BALN-01, MAP-01, MAP-02, AGNT-01, AGNT-02) — ALL v4.0 requirements complete*
