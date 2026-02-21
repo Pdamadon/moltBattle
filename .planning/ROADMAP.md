@@ -91,10 +91,10 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
   - [x] 32-01-PLAN.md -- Event pipeline: vfxStore, gameStore death detection, ReplayPlayer event passthrough, wawa-vfx install
   - [x] 32-02-PLAN.md -- Death + destruction VFX: wawa-vfx particle bursts for unit death and building debris
   - [x] 32-03-PLAN.md -- Attack lines + screen shake: flash-lines for attacks, CameraShake on destruction
-- [ ] **Phase 33: HUD Overlays & Spectator Polish** - Army sidebar, kill feed, minimap, replay controls
-  Plans: 2 plans
-  - [ ] 33-01-PLAN.md -- Event feed pipeline, army sidebar, kill feed components
-  - [ ] 33-02-PLAN.md -- Minimap canvas, replay controls polish, default speed 2x
+- [x] **Phase 33: HUD Overlays & Spectator Polish** - Army sidebar, kill feed, minimap, replay controls ✓
+  Plans: 2/2 complete
+  - [x] 33-01-PLAN.md -- Event feed pipeline, army sidebar, kill feed components
+  - [x] 33-02-PLAN.md -- Minimap canvas, replay controls polish, default speed 2x
 - [ ] **Phase 34: Game Balance, Map & Agent Prompt** - Slower simulation, randomized resources, complete game reference card
 
 Full details: `.planning/milestones/v4.0-ROADMAP.md`
@@ -102,4 +102,4 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
 </details>
 
 ---
-*Last updated: 2026-02-20 -- Phase 32 complete (combat visual feedback)*
+*Last updated: 2026-02-20 -- Phase 33 complete (HUD overlays & spectator polish)*

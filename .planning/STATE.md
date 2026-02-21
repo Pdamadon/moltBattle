@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 33 - HUD Overlays & Spectator Polish
+Phase: 33 - HUD Overlays & Spectator Polish (COMPLETE)
 Plan: 2/2 executed
-Status: Phase complete
-Last activity: 2026-02-20 -- Completed 33-02-PLAN.md (minimap, replay controls polish)
+Status: Phase 33 verified ✓ -- 10/10 must-haves passed
+Last activity: 2026-02-20 -- Phase 33 verified (HUD overlays & spectator polish)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==========] 8/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=========.] 7/8 phases
 
 ## Performance Metrics
 
@@ -99,10 +99,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 33-02-PLAN.md (Phase 33 complete)
+Stopped at: Phase 33 verified
 Resume file: None
-Next up: v4.0 complete -- all 8 phases done
+Next up: Phase 34 - Game Balance, Map & Agent Prompt
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 33-02 (minimap, replay controls polish, phase 33 complete)*
+*Last updated: 2026-02-20 -- Phase 33 verified (HUD overlays & spectator polish)*
