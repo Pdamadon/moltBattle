@@ -102,8 +102,8 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
   - [x] 34-03-PLAN.md -- Complete game reference card in agent prompt, fix win condition, remove VP/CP from WorldModel
 
 - [ ] **Phase 34.1: Replay VFX Event Format Fix** - Fix export.rs event serialization so replay VFX (building destruction, attack lines, screen shake) work in viewer
-  Plans: 0 plans
-  Gap closure: Audit gap — export.rs serializes events as Rust externally-tagged format but viewer expects {event_type, data}
+  **Plans:** 1 plan
+  - [ ] 34.1-01-PLAN.md -- Convert export.rs event serialization to {tick, event_type, data} format matching live EventSnapshot
 
 Full details: `.planning/milestones/v4.0-ROADMAP.md`
 
