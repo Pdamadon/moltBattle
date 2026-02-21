@@ -416,3 +416,145 @@ pub fn export_replay_to_json_file(replay: &ReplayFile, output_path: &Path) -> Re
     serde_json::to_writer_pretty(file, &export)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::types::event::GameEvent;
+    use crate::types::ids::UnitId;
+
+    /// Helper: replicates the event conversion logic from build_replay_export
+    /// to allow isolated unit testing without needing a full ReplayFile.
+    fn convert_event_to_export(tick: u64, event: &GameEvent) -> serde_json::Value {
+        let event_type = match event {
+            GameEvent::MatchStarted { .. } => "match_started",
+            GameEvent::MatchEnded { .. } => "match_ended",
+            GameEvent::UnitDied { .. } => "unit_died",
+            GameEvent::UnitRespawned { .. } => "unit_respawned",
+            GameEvent::UnitUnderAttack { .. } => "unit_under_attack",
+            GameEvent::BuildingUnderAttack { .. } => "building_under_attack",
+            GameEvent::BuildingComplete { .. } => "building_complete",
+            GameEvent::BuildingDestroyed { .. } => "building_destroyed",
+            GameEvent::UnitProduced { .. } => "unit_produced",
+            GameEvent::UpgradeComplete { .. } => "upgrade_complete",
+            GameEvent::MineralPatchDepleted { .. } => "mineral_patch_depleted",
+            GameEvent::WorkerReassigned { .. } => "worker_reassigned",
+            GameEvent::TargetLost { .. } => "target_lost",
+            _ => "unknown",
+        };
+
+        let serialized = serde_json::to_value(event).unwrap_or(serde_json::Value::Null);
+        let inner_data = match &serialized {
+            serde_json::Value::Object(map) => {
+                map.values().next().cloned().unwrap_or(serde_json::Value::Null)
+            }
+            _ => serialized,
+        };
+
+        serde_json::json!({
+            "tick": tick,
+            "event_type": event_type,
+            "data": inner_data,
+        })
+    }
+
+    #[test]
+    fn test_building_destroyed_event_format() {
+        let event = GameEvent::BuildingDestroyed {
+            building_id: 5,
+            building_type: "Barracks".to_string(),
+            team: 1,
+            position: (10, 20),
+        };
+
+        let result = convert_event_to_export(100, &event);
+
+        // Top-level structure: {tick, event_type, data}
+        assert_eq!(result["tick"], 100);
+        assert_eq!(result["event_type"], "building_destroyed");
+
+        // Data contains unwrapped inner fields (NOT externally-tagged enum)
+        assert_eq!(result["data"]["building_id"], 5);
+        assert_eq!(result["data"]["building_type"], "Barracks");
+        assert_eq!(result["data"]["team"], 1);
+        assert_eq!(result["data"]["position"][0], 10);
+        assert_eq!(result["data"]["position"][1], 20);
+
+        // Verify data is NOT wrapped in enum tag
+        assert!(result["data"]["BuildingDestroyed"].is_null(),
+            "data should contain flat fields, not be wrapped in enum tag");
+    }
+
+    #[test]
+    fn test_unit_under_attack_event_format() {
+        let event = GameEvent::UnitUnderAttack {
+            unit_id: UnitId::new(0, 3),
+            attacker_id: UnitId::new(1, 7),
+            pos: (30, 40),
+        };
+
+        let result = convert_event_to_export(200, &event);
+
+        assert_eq!(result["tick"], 200);
+        assert_eq!(result["event_type"], "unit_under_attack");
+
+        // Viewer accesses data.pos, data.unit_id, data.attacker_id directly
+        assert_eq!(result["data"]["pos"][0], 30);
+        assert_eq!(result["data"]["pos"][1], 40);
+        assert_eq!(result["data"]["unit_id"]["team"], 0);
+        assert_eq!(result["data"]["unit_id"]["index"], 3);
+        assert_eq!(result["data"]["attacker_id"]["team"], 1);
+        assert_eq!(result["data"]["attacker_id"]["index"], 7);
+    }
+
+    #[test]
+    fn test_building_under_attack_event_format() {
+        let event = GameEvent::BuildingUnderAttack {
+            building_id: 2,
+            attacker_id: UnitId::new(1, 5),
+            pos: (15, 25),
+        };
+
+        let result = convert_event_to_export(150, &event);
+
+        assert_eq!(result["tick"], 150);
+        assert_eq!(result["event_type"], "building_under_attack");
+
+        // Viewer accesses data.pos, data.building_id, data.attacker_id
+        assert_eq!(result["data"]["pos"][0], 15);
+        assert_eq!(result["data"]["pos"][1], 25);
+        assert_eq!(result["data"]["building_id"], 2);
+        assert_eq!(result["data"]["attacker_id"]["team"], 1);
+        assert_eq!(result["data"]["attacker_id"]["index"], 5);
+    }
+
+    #[test]
+    fn test_unit_died_event_format() {
+        let event = GameEvent::UnitDied {
+            unit_id: UnitId::new(0, 2),
+            killer_id: Some(UnitId::new(1, 4)),
+        };
+
+        let result = convert_event_to_export(300, &event);
+
+        assert_eq!(result["event_type"], "unit_died");
+        assert_eq!(result["data"]["unit_id"]["team"], 0);
+        assert_eq!(result["data"]["unit_id"]["index"], 2);
+        assert_eq!(result["data"]["killer_id"]["team"], 1);
+        assert_eq!(result["data"]["killer_id"]["index"], 4);
+    }
+
+    #[test]
+    fn test_lod0_event_maps_to_unknown() {
+        // LOD0 events (fine-grained) should map to "unknown" event_type
+        let event = GameEvent::DamageDealt {
+            attacker_id: UnitId::new(0, 0),
+            target_id: UnitId::new(1, 0),
+            damage: 10,
+            remaining_hp: 90,
+        };
+
+        let result = convert_event_to_export(50, &event);
+
+        assert_eq!(result["event_type"], "unknown");
+    }
+}
