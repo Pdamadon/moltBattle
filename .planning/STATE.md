@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 34 - Game Balance, Map & Agent Prompt
-Plan: 2/3 executed
-Status: In progress
-Last activity: 2026-02-20 -- Completed 34-02-PLAN.md (resource randomization)
+Phase: 34 - Game Balance, Map & Agent Prompt (COMPLETE)
+Plan: 3/3 executed
+Status: Phase 34 complete
+Last activity: 2026-02-20 -- Completed 34-03-PLAN.md (agent prompt reference card)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==========] 7.7/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [===========] 8/8 phases
 
 ## Performance Metrics
 
@@ -92,6 +92,9 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==========] 7.7/8 phas
 - Resource positions randomized within zones using SimRng, mid-map contested zones added (Phase 34-02)
 - remove_resource/insert pattern for SimRng to avoid borrow conflicts with GameMap
 - Mid-map resource zones are shared/contested (not per-team mirrored)
+- LLM system prompt now contains complete game reference card (8 units, damage matrix, 8 buildings, 7 abilities, upgrades)
+- ControlPointState class fully deleted from Python agent codebase (no backward compat needed)
+- WorldModel VP/control_points attributes removed; no vestigial VP/CP code remains in agents/
 
 ### Pending Todos
 
@@ -105,10 +108,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 34-02-PLAN.md
+Stopped at: Completed 34-03-PLAN.md (Phase 34 complete)
 Resume file: None
-Next up: 34-03-PLAN.md (agent prompt)
+Next up: v4.0 complete -- all 8 phases executed
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 34-02-PLAN.md (resource randomization)*
+*Last updated: 2026-02-20 -- Completed 34-03-PLAN.md (agent prompt reference card)*
