@@ -1,0 +1,84 @@
+.army-sidebar {
+  position: fixed;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(0, 0, 0, 0.7);
+  padding: 12px;
+  border-radius: 8px;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  z-index: 100;
+  pointer-events: none;
+  min-width: 160px;
+  font-size: 13px;
+  color: white;
+}
+
+.army-resources {
+  display: flex;
+  gap: 10px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.army-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+}
+
+.army-header .team-a-label {
+  color: #60a5fa;
+  min-width: 24px;
+  text-align: center;
+}
+
+.army-header .team-b-label {
+  color: #f87171;
+  min-width: 24px;
+  text-align: center;
+}
+
+.army-header .type-label {
+  flex: 1;
+  text-align: center;
+}
+
+.army-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 0;
+}
+
+.army-row .count {
+  min-width: 24px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.army-row .count.team-a {
+  color: #60a5fa;
+}
+
+.army-row .count.team-b {
+  color: #f87171;
+}
+
+.army-row .unit-label {
+  flex: 1;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 12px;
+}
