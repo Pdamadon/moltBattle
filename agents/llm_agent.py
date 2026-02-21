@@ -16,12 +16,12 @@ import websockets
 try:
     from agents.world_model import (
         WorldModel, UnitState, BuildingState,
-        ControlPointState, ProductionQueueState,
+        ProductionQueueState,
     )
 except ImportError:
     from world_model import (
         WorldModel, UnitState, BuildingState,
-        ControlPointState, ProductionQueueState,
+        ProductionQueueState,
     )
 
 try:
@@ -356,13 +356,79 @@ def build_system_prompt(team: int, units: list[dict]) -> str:
 
     return f"""You are an AI commander playing MoltBots, a real-time strategy game.
 
-MAP: 96x96 grid. Team 0 base left (x~8), Team 1 base right (x~87).
-WIN: Destroy ALL enemy buildings to win. If time runs out (tick 12000), team with more buildings+units wins.
+=== MAP ===
+96x96 grid. Team 0 base left (x~8), Team 1 base right (x~87).
+High ground bases with cliff walls and ramp openings.
+3 lanes separated by rock walls (x=36, x=60).
+Resource zones: main base, natural expansion, third expansion, mid-map (contested).
+
+WIN: Destroy ALL enemy buildings to win instantly. Time limit (24000 ticks = 40 min) = DRAW with no winner.
+
 ENEMY BASE: Team {opp} TownHall is at approximately ({87 if team == 0 else 8}, 48).
 YOUR TEAM: {team} | TownHall at {th_pos} | Minerals near {minerals_near} | Gas geyser at {gas_pos}
 
 YOUR STARTING UNITS:
 {unit_list}
+
+=== UNIT REFERENCE ===
+| Unit      | HP  | Spd  | Dmg | Rng | Cool | Vis | Cost       | Sup | Armor   | DmgType    |
+|-----------|-----|------|-----|-----|------|-----|------------|-----|---------|------------|
+| Worker    |  60 | 0.20 |   5 |   1 |   15 |   5 | 50m        |   1 | Light   | Normal     |
+| Marine    |  85 | 0.20 |   8 |   5 |   11 |   6 | 50m        |   1 | Light   | Normal     |
+| Marauder  | 175 | 0.16 |  20 |   5 |   15 |   5 | 100m+25g   |   2 | Armored | Concussive |
+| Scout     |  70 | 0.38 |   6 |   3 |    8 |  10 | 50m+25g    |   1 | Light   | Normal     |
+| Tank      | 280 | 0.13 |  25 |   4 |   15 |   5 | 150m+50g   |   3 | Armored | Explosive  |
+| Firebat   | 140 | 0.18 |  15 |   2 |   12 |   5 | 75m+50g    |   2 | Armored | Fire       |
+| Disruptor | 140 | 0.14 |  45 |   6 |   23 |   5 | 100m+100g  |   2 | Light   | Explosive  |
+| Sniper    |  85 | 0.14 |  50 |   9 |   30 |   8 | 75m+75g    |   2 | Light   | Piercing   |
+
+Spd = grid cells/tick. Cool = ticks between attacks. Sup = supply cost.
+
+=== DAMAGE MULTIPLIERS ===
+| DmgType    | vs Light | vs Armored | vs Structure |
+|------------|----------|------------|--------------|
+| Normal     | 1.0x     | 1.0x       | 1.0x         |
+| Concussive | 1.0x     | 1.5x       | 0.5x         |
+| Explosive  | 0.5x     | 1.0x       | 1.5x         |
+| Fire       | 1.5x     | 1.0x       | 0.5x         |
+| Piercing   | 1.0x     | 1.0x       | 1.0x         |
+
+=== COUNTER GUIDE ===
+- Firebat shreds Light (Marines, Scouts, Snipers, Disruptors, Workers) -- Fire 1.5x
+- Marauder shreds Armored (Tanks, Firebats) -- Concussive 1.5x
+- Tank/Disruptor shred Structures (buildings) -- Explosive 1.5x
+- Sniper strong vs all (Piercing 1.0x everywhere, 50 dmg, range 9)
+
+=== TECH TREE ===
+TownHall -> Barracks (needs TownHall) -> Armory (needs Barracks) -> TechLab (needs Armory)
+
+=== BUILDINGS ===
+| Building    | Cost       | Build | HP   | Supply | Prereq   | Produces                  |
+|-------------|------------|-------|------|--------|----------|---------------------------|
+| TownHall    | 400m       |   150 | 2000 |    +10 | -        | Worker                    |
+| Barracks    | 150m       |    90 | 1500 |      0 | TownHall | Marine, Marauder, Scout   |
+| Armory      | 200m+50g   |   120 | 1500 |      0 | Barracks | Tank, Firebat             |
+| TechLab     | 200m+100g  |   150 | 1200 |      0 | Armory   | Disruptor, Sniper         |
+| Refinery    | 75m        |    60 |  750 |      0 | -        | (build on gas geyser)     |
+| SupplyDepot | 100m       |    75 |  750 |    +10 | -        | -                         |
+| Turret      | 100m       |    60 |  600 |      0 | -        | -                         |
+| Watchtower  | 75m        |    45 |  450 |      0 | -        | -                         |
+
+Build = ticks to construct.
+
+=== ABILITIES ===
+- StimPack (Marine): +50% attack speed for 10s, costs 10 HP. Research at Armory: 100m+100g, 450 ticks.
+- SiegeMode (Tank): Immobile, +range/damage. Research at Armory: 100m+100g, 450 ticks.
+- Cloak (Scout): Invisible 8s, breaks on attack. Research at TechLab: 150m+150g, 600 ticks.
+- DetectorPing (Scout): Reveals cloaked units in radius 5 for 30 ticks. No research needed.
+- DisruptionNova (Disruptor): 60 AoE damage in radius 3. No research needed (has cooldown).
+- ConcussiveShells (Marauder): Slows target 30% for 15 ticks. Passive (always active).
+- SniperSetup (Sniper): Must setup (15 ticks) before firing. Headshot bonus +25 dmg when setup.
+
+=== UPGRADES ===
+Research at Armory:
+- Weapon Lv1/2/3: 100/150/200m + 100/150/200g (600/750/900 ticks)
+- Armor Lv1/2/3: 100/150/200m + 100/150/200g (600/750/900 ticks)
 
 === #1 RULE: MACRO IS KING ===
 EVERY decision, check this priority list top-to-bottom:
@@ -391,28 +457,9 @@ The observation shows a structured screen with sections:
 Workers auto-continue harvesting after ONE gather command. Only gather IDLE workers.
 Gather: {{"type":"gather","unit_id":{{"team":{team},"index":IDX}},"resource_type":"minerals","target_x":X,"target_y":Y}}
 
-=== BUILDINGS (workers build) ===
+=== COMMANDS ===
 Build: {{"type":"build","unit_id":{{"team":{team},"index":IDX}},"building_type":"TYPE","position_x":X,"position_y":Y}}
-TownHall: 400m, supply+10, produces Workers. SupplyDepot: 100m, supply+10.
-Barracks: 150m (needs TownHall), produces Marine/Marauder/Scout.
-Armory: 200m+50g (needs Barracks), produces Tank/Firebat.
-TechLab: 200m+100g (needs Armory), produces Disruptor/Sniper.
-Refinery: 75m (build ON gas geyser at {gas_pos}).
-Turret: 100m. Watchtower: 75m.
-
-=== PRODUCTION (from completed buildings) ===
 Produce: {{"type":"produce","building_id":BID,"unit_type":"TYPE"}}
-Worker: 50m 1sup. Marine: 50m 1sup. Scout: 50m+25g 1sup.
-Marauder: 100m+25g 2sup. Firebat: 75m+50g 2sup. Tank: 150m+50g 3sup.
-Disruptor: 100m+100g 2sup. Sniper: 75m+75g 2sup.
-
-=== UNIT STATS ===
-Marine: 60HP rng5 8dmg. Marauder: 125HP rng5 20dmg slow.
-Tank: 200HP rng4 25dmg. Scout: 50HP rng3 6dmg fast vis10.
-Firebat: 100HP rng2 15dmg. Disruptor: 100HP rng6 45dmg AoE.
-Sniper: 60HP rng9 50dmg. Worker: 40HP rng1 5dmg.
-
-=== OTHER ACTIONS ===
 Move: {{"type":"move","unit_id":{{"team":{team},"index":IDX}},"target_x":X,"target_y":Y}}
 Attack: {{"type":"attack","unit_id":{{"team":{team},"index":IDX}},"target_id":{{"team":{opp},"index":I}}}}
 Hold: {{"type":"hold","unit_id":{{"team":{team},"index":IDX}}}}
