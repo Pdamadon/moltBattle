@@ -9,6 +9,7 @@ import {
   MatchEndMessage,
 } from '../types/protocol';
 import { useVFXStore, CombatVFXEvent } from './vfxStore';
+import { useEventFeedStore } from './eventFeedStore';
 
 interface GameState {
   // Connection state
@@ -183,6 +184,27 @@ export const useGameStore = create<GameState>((set, get) => ({
       useVFXStore.getState().pushEvents(vfxEvents);
     }
 
+    // Push combat events to the event feed store (kill feed)
+    for (const evt of vfxEvents) {
+      if (evt.type === 'unit_died') {
+        useEventFeedStore.getState().pushEntry({
+          tick: obs.tick,
+          type: 'unit_died',
+          team: evt.team,
+          entityType: evt.entityType,
+          text: `${evt.entityType} destroyed`,
+        });
+      } else if (evt.type === 'building_destroyed') {
+        useEventFeedStore.getState().pushEntry({
+          tick: obs.tick,
+          type: 'building_destroyed',
+          team: evt.team,
+          entityType: evt.entityType,
+          text: `${evt.entityType} razed`,
+        });
+      }
+    }
+
     // Batch all updates in a single state change
     set({
       tick: obs.tick,
@@ -209,6 +231,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   reset: () => {
+    useEventFeedStore.getState().clear();
     set(initialState);
   },
 }));
