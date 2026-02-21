@@ -53,73 +53,73 @@ impl UnitType {
         match self {
             UnitType::Worker => UnitStats {
                 max_health: Hp::from_num(60),
-                move_speed: Vel::from_num(0.4),
+                move_speed: Vel::from_num(0.2),
                 attack_damage: Dmg::from_num(5),
                 attack_range: Pos::from_num(1),
-                attack_cooldown: 10,
+                attack_cooldown: 15,
                 vision_radius: 5,
                 armor_value: 0,
             },
             UnitType::Marine => UnitStats {
                 max_health: Hp::from_num(85),
-                move_speed: Vel::from_num(0.4),
+                move_speed: Vel::from_num(0.2),
                 attack_damage: Dmg::from_num(8),
                 attack_range: Pos::from_num(5),
-                attack_cooldown: 7,
+                attack_cooldown: 11,
                 vision_radius: 6,
                 armor_value: 0,
             },
             UnitType::Marauder => UnitStats {
                 max_health: Hp::from_num(175),
-                move_speed: Vel::from_num(0.32),
+                move_speed: Vel::from_num(0.16),
                 attack_damage: Dmg::from_num(20),
                 attack_range: Pos::from_num(5),
-                attack_cooldown: 10,
+                attack_cooldown: 15,
                 vision_radius: 5,
                 armor_value: 1,
             },
             UnitType::Tank => UnitStats {
                 max_health: Hp::from_num(280),
-                move_speed: Vel::from_num(0.25),
+                move_speed: Vel::from_num(0.125),
                 attack_damage: Dmg::from_num(25),
                 attack_range: Pos::from_num(4),
-                attack_cooldown: 10,
+                attack_cooldown: 15,
                 vision_radius: 5,
                 armor_value: 1,
             },
             UnitType::Firebat => UnitStats {
                 max_health: Hp::from_num(140),
-                move_speed: Vel::from_num(0.36),
+                move_speed: Vel::from_num(0.18),
                 attack_damage: Dmg::from_num(15),
                 attack_range: Pos::from_num(2),
-                attack_cooldown: 8,
+                attack_cooldown: 12,
                 vision_radius: 5,
                 armor_value: 0,
             },
             UnitType::Scout => UnitStats {
                 max_health: Hp::from_num(70),
-                move_speed: Vel::from_num(0.75),
+                move_speed: Vel::from_num(0.375),
                 attack_damage: Dmg::from_num(6),
                 attack_range: Pos::from_num(3),
-                attack_cooldown: 5,
+                attack_cooldown: 8,
                 vision_radius: 10,
                 armor_value: 0,
             },
             UnitType::Disruptor => UnitStats {
                 max_health: Hp::from_num(140),
-                move_speed: Vel::from_num(0.28),
+                move_speed: Vel::from_num(0.14),
                 attack_damage: Dmg::from_num(45),
                 attack_range: Pos::from_num(6),
-                attack_cooldown: 15,
+                attack_cooldown: 23,
                 vision_radius: 5,
                 armor_value: 0,
             },
             UnitType::Sniper => UnitStats {
                 max_health: Hp::from_num(85),
-                move_speed: Vel::from_num(0.28),
+                move_speed: Vel::from_num(0.14),
                 attack_damage: Dmg::from_num(50),
                 attack_range: Pos::from_num(9),
-                attack_cooldown: 20,
+                attack_cooldown: 30,
                 vision_radius: 8,
                 armor_value: 0,
             },
@@ -343,7 +343,7 @@ mod tests {
         let worker_stats = UnitType::Worker.stats();
         assert_eq!(worker_stats.attack_damage, Dmg::from_num(5));
         assert_eq!(worker_stats.attack_range, Pos::from_num(1));
-        assert_eq!(worker_stats.attack_cooldown, 10);
+        assert_eq!(worker_stats.attack_cooldown, 15);
     }
 
     #[test]
@@ -356,7 +356,7 @@ mod tests {
 
         assert!(tank_speed < marine_speed, "Tank should be slower than Marine");
         assert!(tank_speed < scout_speed, "Tank should be slower than Scout");
-        // Tank (0.3) is slower than Disruptor/Sniper (0.35)
+        // Tank (0.125) is slower than Disruptor/Sniper (0.14)
         assert!(tank_speed < disruptor_speed, "Tank should be slower than Disruptor");
         assert!(tank_speed < sniper_speed, "Tank should be slower than Sniper");
     }
