@@ -50,16 +50,6 @@ class BuildingState:
 
 
 @dataclass
-class ControlPointState:
-    """Control point snapshot."""
-    id: int
-    x: int
-    y: int
-    owner: int | None
-    capture_progress: list[int]
-
-
-@dataclass
 class ProductionQueueState:
     """Production queue with Phase 19 enrichment (ticks_remaining)."""
     building_id: int
@@ -101,7 +91,7 @@ class GapEntry:
     tick: int
     entry_type: str  # "event", "unit_spawned", "unit_died", "unit_fogged", "unit_returned",
                      # "building_started", "building_completed", "building_destroyed",
-                     # "cp_changed", "command_failed"
+                     # "command_failed"
     data: dict       # Type-specific data (unit_id, building_id, event details, etc.)
 
 
@@ -122,8 +112,8 @@ class WorldModel:
     full local game state.
 
     Replaces the old GameState class. The ingest() method processes an Observe
-    message and returns a list of trigger strings (unit_died, cp_changed,
-    enemy_spotted) with identical behavior to the old update_from_observe().
+    message and returns a list of trigger strings (unit_died, enemy_spotted)
+    with identical behavior to the old update_from_observe().
 
     Features:
     - Fog-of-war memory (WMOD-02): object permanence for entities leaving vision
@@ -142,12 +132,10 @@ class WorldModel:
 
         # Current state (updated every ingest)
         self.units: list[UnitState] = []
-        self.control_points: list[ControlPointState] = []
         self.buildings: list[BuildingState] = []
         self.production_queues: list[ProductionQueueState] = []
         self.resource_nodes: list[ResourceNodeState] = []
         self.upgrades: list[str] = []
-        self.vp: list[int] = [0, 0]
         self.minerals: int = 100
         self.gas: int = 0
         self.supply_used: int = 6
@@ -186,7 +174,6 @@ class WorldModel:
         self._prev_my_unit_keys: set[str] = set()         # "u:{team}:{index}" for my alive units
         self._prev_enemy_unit_keys: set[str] = set()       # "u:{team}:{index}" for enemy alive units
         self._prev_building_keys: dict[str, dict] = {}     # "b:{id}" -> {"constructing": bool, "team": int}
-        self._prev_cp_owners_gap: dict[int, int | None] = {}  # cp_id -> owner (for gap log)
 
         # Failed command history (WMOD-06)
         self.failed_commands: list[FailedCommand] = []
@@ -194,7 +181,6 @@ class WorldModel:
         # Decision tracking (same as old GameState)
         self.last_decision_tick: int = 0
         self.prev_alive_count: int = 6
-        self.prev_cp_owners: list[int | None] = [None, None, None]
         self.enemy_spotted_this_cycle: bool = False
 
     def ingest(self, msg: dict) -> list[str]:
@@ -202,7 +188,6 @@ class WorldModel:
 
         Returns a list of trigger strings for decision-making:
         - "unit_died": one of our units died since last ingest
-        - "cp_changed": control point ownership changed
         - "enemy_spotted": first enemy sighted this decision cycle
 
         Trigger logic is identical to the old GameState.update_from_observe().
@@ -224,18 +209,6 @@ class WorldModel:
                 activity_target=u.get("activity_target"),
             )
             for u in msg.get("units", [])
-        ]
-
-        # --- Control Points ---
-        self.control_points = [
-            ControlPointState(
-                id=cp["id"],
-                x=cp["x"],
-                y=cp["y"],
-                owner=cp.get("owner"),
-                capture_progress=cp.get("capture_progress", [0, 0]),
-            )
-            for cp in msg.get("control_points", [])
         ]
 
         # --- Buildings ---
@@ -280,7 +253,6 @@ class WorldModel:
 
         # --- Scalar fields ---
         self.upgrades = msg.get("upgrades", [])
-        self.vp = list(msg.get("vp", [0, 0]))
         self.minerals = msg.get("minerals", 0)
         self.gas = msg.get("gas", 0)
         self.supply_used = msg.get("supply_used", 0)
@@ -314,12 +286,6 @@ class WorldModel:
         if my_alive < self.prev_alive_count:
             triggers.append("unit_died")
         self.prev_alive_count = my_alive
-
-        # --- Trigger: cp_changed ---
-        cp_owners = [cp.owner for cp in self.control_points]
-        if cp_owners != self.prev_cp_owners:
-            triggers.append("cp_changed")
-        self.prev_cp_owners = cp_owners
 
         # --- Trigger: enemy_spotted ---
         enemies = [
@@ -439,20 +405,10 @@ class WorldModel:
                 data={"key": key, "building_type": prev_info.get("building_type", "?"), "team": prev_info.get("team")},
             ))
 
-        # Detect CP owner changes
-        for cp in self.control_points:
-            prev_owner = self._prev_cp_owners_gap.get(cp.id)
-            if cp.owner != prev_owner:
-                self.gap_log.append(GapEntry(
-                    tick=self.tick, entry_type="cp_changed",
-                    data={"cp_id": cp.id, "from": prev_owner, "to": cp.owner},
-                ))
-
         # Update prev state for next tick (gap log diffing)
         self._prev_my_unit_keys = current_my_unit_keys
         self._prev_enemy_unit_keys = current_enemy_unit_keys
         self._prev_building_keys = current_buildings_map
-        self._prev_cp_owners_gap = {cp.id: cp.owner for cp in self.control_points}
 
         return triggers
 
