@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 32 - Combat Visual Feedback (COMPLETE)
-Plan: 3/3 executed
-Status: Phase 32 verified ✓ -- 12/12 must-haves passed
-Last activity: 2026-02-20 -- Phase 32 verified (combat visual feedback)
+Phase: 33 - HUD Overlays & Spectator Polish
+Plan: 1/2 executed
+Status: In progress
+Last activity: 2026-02-20 -- Completed 33-01-PLAN.md (event feed, army sidebar, kill feed)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=======.] 6/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [========.] 7/8 phases
 
 ## Performance Metrics
 
@@ -81,6 +81,8 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=======.] 6/8 phases
 - AttackLines uses forwardRef + useImperativeHandle for imperative event injection from CombatVFX
 - CameraShake: intensity=0 default, building destruction=0.8, mass casualties (5+ deaths)=0.3, decayRate=0.65
 - OrbitControls makeDefault required for CameraShake compatibility (prevents jitter with orbit damping)
+- Event feed store is separate zustand store (not gameStore extension) for concern separation
+- Kill feed ring buffer max 20, visible max 8, newest on top
 
 ### Pending Todos
 
@@ -94,10 +96,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Phase 32 verified
+Stopped at: Completed 33-01-PLAN.md
 Resume file: None
-Next up: Phase 33 - HUD Overlays & Spectator Polish
+Next up: 33-02-PLAN.md (Minimap + Replay Controls polish)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Phase 32 verified (combat visual feedback)*
+*Last updated: 2026-02-20 -- Completed 33-01 (event feed, army sidebar, kill feed)*
