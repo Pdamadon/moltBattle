@@ -1,0 +1,143 @@
+.replay-controls {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  background: rgba(0, 0, 0, 0.85);
+  color: white;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.replay-controls-content {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 1400px;
+  padding: 0 20px;
+}
+
+.replay-btn {
+  background: #4a5568;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  padding: 8px 16px;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: bold;
+  transition: background 0.15s;
+}
+
+.replay-btn:hover {
+  background: #5a6578;
+}
+
+.speed-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.speed-label {
+  font-size: 14px;
+  color: #cbd5e0;
+}
+
+.speed-btn {
+  background: #2d3748;
+  color: white;
+  border: 1px solid #4a5568;
+  border-radius: 4px;
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.15s;
+}
+
+.speed-btn.active {
+  background: #4299e1;
+  border-color: #4299e1;
+}
+
+.speed-btn:hover {
+  background: #3d4758;
+}
+
+.speed-btn.active:hover {
+  background: #3182ce;
+}
+
+.timeline-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.timeline-slider {
+  flex: 1;
+  height: 6px;
+  cursor: pointer;
+  accent-color: #4299e1;
+}
+
+.time-display {
+  font-size: 14px;
+  color: #cbd5e0;
+  min-width: 120px;
+  text-align: right;
+  font-family: monospace;
+}
+
+.tick-count {
+  font-size: 11px;
+  color: #718096;
+}
+
+.match-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  border-left: 1px solid #4a5568;
+  padding-left: 20px;
+}
+
+.team-name {
+  font-weight: bold;
+  color: #e2e8f0;
+}
+
+.match-vs {
+  font-family: monospace;
+  font-size: 16px;
+  color: #48bb78;
+}
+
+.match-outcome {
+  padding: 2px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.match-outcome.win {
+  background: #48bb78;
+  color: white;
+}
+
+.match-outcome.draw {
+  background: #ecc94b;
+  color: #1a202c;
+}
+
+.match-outcome.loss {
+  background: #ef4444;
+  color: white;
+}

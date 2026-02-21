@@ -6,7 +6,7 @@ interface ViewerState {
 
   // Playback (for replay mode)
   mode: 'live' | 'replay';
-  playbackSpeed: number; // 0.5, 1, 2, 4
+  playbackSpeed: number; // 1, 2, 4, 8
   isPaused: boolean;
 
   // Replay state
@@ -26,7 +26,7 @@ export const useViewerStore = create<ViewerState>((set) => ({
   // Initial state
   perspective: 'full',
   mode: 'live',
-  playbackSpeed: 1,
+  playbackSpeed: 2,
   isPaused: false,
   replayTick: 0,
   replayMaxTick: 0,
