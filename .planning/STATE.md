@@ -11,10 +11,10 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 Phase: 34.1 - Replay VFX Event Format Fix (gap closure)
 Plan: 1/1 executed
-Status: Phase 34.1 complete -- replay events serialize as {tick, event_type, data}
-Last activity: 2026-02-20 -- Completed 34.1-01-PLAN.md (replay event format fix)
+Status: Phase 34.1 verified ✓ -- 5/5 must-haves passed — v4.0 MILESTONE COMPLETE
+Last activity: 2026-02-20 -- Phase 34.1 verified (replay VFX event format fix)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [===========] 8/8 phases + 34.1 gap closure
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [============] 9/9 phases (shipped)
 
 ## Performance Metrics
 
@@ -109,10 +109,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 34.1-01-PLAN.md (replay VFX event format fix)
+Stopped at: Phase 34.1 verified -- v4.0 milestone shipped
 Resume file: None
-Next up: None (gap closure complete)
+Next up: v4.0 complete -- all 9 phases executed and verified
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 34.1-01-PLAN.md (replay event format fix)*
+*Last updated: 2026-02-20 -- Phase 34.1 verified, v4.0 milestone shipped*
