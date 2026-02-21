@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 ## Current Position
 
 Phase: 34 - Game Balance, Map & Agent Prompt
-Plan: 1/3 executed
+Plan: 2/3 executed
 Status: In progress
-Last activity: 2026-02-20 -- Completed 34-01-PLAN.md (game balance slowdown)
+Last activity: 2026-02-20 -- Completed 34-02-PLAN.md (resource randomization)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=========.] 7.3/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [==========] 7.7/8 phases
 
 ## Performance Metrics
 
@@ -89,6 +89,9 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=========.] 7.3/8 phas
 - All unit move_speed halved, attack_cooldown +50% for LLM-friendly game pacing (Phase 34)
 - balance.ron move_speed_thousandths = unit.rs move_speed * 1000 (manual sync pattern)
 - build_time values rounded to nearest 10 for clean numbers
+- Resource positions randomized within zones using SimRng, mid-map contested zones added (Phase 34-02)
+- remove_resource/insert pattern for SimRng to avoid borrow conflicts with GameMap
+- Mid-map resource zones are shared/contested (not per-team mirrored)
 
 ### Pending Todos
 
@@ -102,10 +105,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 34-01-PLAN.md
+Stopped at: Completed 34-02-PLAN.md
 Resume file: None
-Next up: 34-02-PLAN.md (map layout) or 34-03-PLAN.md (agent prompt)
+Next up: 34-03-PLAN.md (agent prompt)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 34-01-PLAN.md (game balance slowdown)*
+*Last updated: 2026-02-20 -- Completed 34-02-PLAN.md (resource randomization)*
