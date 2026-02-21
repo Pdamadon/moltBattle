@@ -761,14 +761,12 @@ class MoltBotsAgent:
                 self.world.match_ended = True
                 self.world.winner = msg.get("winner")
                 self.world.win_reason = msg.get("reason", "")
-                final_vp = msg.get("final_vp", [0, 0])
                 result = "WON" if self.world.winner == self.world.my_team else "LOST"
                 log.info(
-                    "Match ended! %s | Winner: Team %d | Reason: %s | VP: %s",
+                    "Match ended! %s | Winner: Team %s | Reason: %s",
                     result,
                     self.world.winner,
                     self.world.win_reason,
-                    final_vp,
                 )
 
                 # Save decision log before shutting down
