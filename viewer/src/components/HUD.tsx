@@ -4,6 +4,7 @@ import Scoreboard from './Scoreboard';
 import FogOfWarToggle from './FogOfWar';
 import ArmySidebar from './ArmySidebar';
 import KillFeed from './KillFeed';
+import Minimap from './Minimap';
 import './HUD.css';
 
 export default function HUD() {
@@ -21,6 +22,7 @@ export default function HUD() {
       <FogOfWarToggle />
       <ArmySidebar />
       <KillFeed />
+      <Minimap />
     </div>
   );
 }
