@@ -65,5 +65,34 @@
 **Requirements completed:** 53 of 53 (all v3.0 requirements)
 
 ---
+
+## v4.0 — Viewer & Cleanup
+
+**Status:** Complete — All 9 phases (27-34.1), 21 plans executed
+**Completed:** 2026-02-20
+**Last Phase:** Phase 34.1 (9 phases total, all executed)
+
+**What shipped:**
+- VP/control points fully stripped from server, viewer, and agent codebases — building elimination is the win condition
+- Auto-export JSON replays alongside binary .mbreplay with correct v2.0+ unit/building types, events, resources, upgrades
+- Full viewer visual overhaul: three-point lighting, soft shadows, Bloom/SSAO/ToneMapping post-processing
+- CSM terrain with noise variation, elevation shading, boundary fade, resource ground tints
+- 8 distinct unit silhouettes and 8 building shapes with team colors, construction Bloom glow
+- Combat VFX pipeline: wawa-vfx death particles, building debris, event-triggered attack flash-lines, camera shake
+- Spectator HUD: army composition sidebar, kill feed ring buffer, HTML5 Canvas minimap, polished replay controls at 2x default
+- Game balance for LLM play: all unit speeds halved, cooldowns +50%, economy/build/research timers +50%
+- Seeded random resource placement with mid-map contested zones
+- Complete game reference card in LLM system prompt (8 units, damage matrix, 8 buildings, 7 abilities, upgrades)
+- Replay VFX event format fix: export.rs now produces {tick, event_type, data} matching viewer expectations
+
+**Requirements completed:** 40 of 40 (all v4.0 requirements)
+
+**Stats:**
+- 136 files created/modified
+- +13,771 net LOC (30,400 total across Rust + Python + TypeScript)
+- 9 phases, 21 plans
+- 1 day from start to ship
+
+---
 *Milestones log created: 2026-02-14*
-*Last updated: 2026-02-19 after v3.0 completion*
+*Last updated: 2026-02-20 after v4.0 completion*

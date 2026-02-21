@@ -40,18 +40,18 @@ Any AI agent can connect, compete in a fair deterministic match, and have the re
 - ✓ Interrupt & re-orient: cancel stale LLM calls, emergency re-call with focused prompt -- v3.0
 - ✓ Continuous call cycle with adaptive cadence (combat/alert/economy tiers) -- v3.0
 - ✓ Benchmarking: per-decision JSONL logging with command traceability and match replay -- v3.0
+- ✓ VP/control points stripped from all codebases; building elimination is the win condition -- v4.0
+- ✓ Auto-export JSON replays alongside binary .mbreplay with correct unit types, events, resources, upgrades -- v4.0
+- ✓ 3D viewer: three-point lighting, soft shadows, Bloom/SSAO/ToneMapping post-processing -- v4.0
+- ✓ CSM terrain with noise variation, elevation shading, boundary fade -- v4.0
+- ✓ 8 distinct unit silhouettes + 8 building shapes with team colors and construction glow -- v4.0
+- ✓ Combat VFX: death particles, building debris, attack flash-lines, screen shake -- v4.0
+- ✓ Spectator HUD: army sidebar, kill feed, minimap, polished replay controls at 2x default -- v4.0
+- ✓ Game balance: halved speeds, +50% cooldowns, randomized resources, complete LLM reference card -- v4.0
 
 ### Active
 
-#### Current Milestone: v4.0 — Viewer & Cleanup
-
-**Goal:** Remove legacy VP/control point mechanics, modernize the 3D viewer with full visual polish, and auto-export JSON replays for seamless viewer loading.
-
-**Target features:**
-- Remove VP/control points from server (building elimination is the win condition)
-- Update viewer to show building counts instead of VP
-- Auto-export JSON replays alongside binary replays
-- Full visual overhaul of 3D viewer (shadows, animations, particle effects, detailed terrain, polished HUD)
+(No active milestone — ready for v5.0 planning)
 
 ### Out of Scope
 
@@ -65,17 +65,19 @@ Any AI agent can connect, compete in a fair deterministic match, and have the re
 
 ## Context
 
-- v3.0 complete: Python agent is now a proper game client for LLM players
-- VP/control point system is vestigial — building elimination replaced it as win condition
-- Uncommitted changes on disk: VP threshold removal in game_state.rs, buildings-only elimination in tick.rs
-- Three-layer architecture: WorldModel (state) -> ScreenRenderer (presentation) -> ActionTranslator (commands)
+- v4.0 complete: Full visual overhaul shipped, VP/CP removed, game balanced for LLM play
+- Building elimination is the sole win condition; 40-minute time limit = draw
+- Three-layer Python client: WorldModel (state) -> ScreenRenderer (presentation) -> ActionTranslator (commands)
 - LLM agents operate on continuous call cycle with interrupt handling and adaptive cadence
 - Every game action traces to an LLM decision via decision IDs in JSONL logs
 - Cross-language string contract: observations use lowercase/snake_case, commands use PascalCase
-- Total codebase: ~27,400 LOC (Rust server + Python agent + TypeScript viewer)
-- Tech stack: Rust (Bevy ECS), Python (asyncio, Claude/OpenAI), TypeScript (Three.js + React)
-- Known issues: pre-existing test failure in replay::snapshot::tests::test_unit_serialization (unrelated to v3.0)
-- Legacy code: validate_action/parse_llm_response methods retained but unused (cleanup candidate)
+- Total codebase: ~30,400 LOC (Rust server + Python agent + TypeScript viewer)
+- Tech stack: Rust (Bevy ECS), Python (asyncio, Claude/OpenAI), TypeScript (Three.js + React + @react-three/postprocessing + wawa-vfx)
+- Viewer: three-point lighting, Bloom/SSAO/ToneMapping, CSM terrain, 8 unit + 8 building distinct meshes, combat VFX, full HUD
+- Auto-exports JSON replays alongside binary .mbreplay for viewer loading
+- Game speed halved from v3.0 (all units half speed, +50% cooldowns) for LLM reaction times
+- Known issues: pre-existing test failures (test_unit_serialization, integration lobby tests)
+- Tech debt: observation.rs live-server VFX events use externally-tagged serde enum (building destruction/attack VFX muted in live play)
 
 ## Constraints
 
@@ -109,7 +111,13 @@ Any AI agent can connect, compete in a fair deterministic match, and have the re
 | Serde envelope unwrap | Python handles Rust externally-tagged enum serialization | ✓ Good |
 | Adaptive cadence tiers | combat=0s, alert=0.5s, economy=1.5s -- balances tokens vs responsiveness | ✓ Good |
 | JSONL decision logging | Per-decision records with command traceability via decision IDs | ✓ Good |
-| Building elimination as win condition | VP/control points were vestigial; building destruction is cleaner | — Pending |
+| Building elimination as win condition | VP/control points were vestigial; building destruction is cleaner | ✓ Good |
+| Replay format version 2 (strict match) | Clean break, rejects v1 replays (dev artifacts only) | ✓ Good |
+| Bloom luminanceThreshold=1 selective glow | Only intentionally bright meshes glow (emissive>1 + toneMapped=false) | ✓ Good |
+| wawa-vfx for particle effects | Imperative emission in useFrame, GPU-friendly, composable | ✓ Good |
+| Serde enum unwrap for replay events | Extract inner data from externally-tagged enum rather than changing GameEvent attrs | ✓ Good |
+| Game speed halved for LLM reaction times | All speeds/2, cooldowns +50% — matches LLM 1-5s latency | ✓ Good |
+| Seeded random resource placement | SimRng (ChaCha8) with remove/insert pattern for borrow safety | ✓ Good |
 
 ---
-*Last updated: 2026-02-20 after v4.0 milestone started*
+*Last updated: 2026-02-20 after v4.0 milestone*
