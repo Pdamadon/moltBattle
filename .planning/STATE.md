@@ -11,8 +11,8 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 Phase: 32 - Combat Visual Feedback (COMPLETE)
 Plan: 3/3 executed
-Status: Phase 32 complete
-Last activity: 2026-02-20 -- Completed 32-03-PLAN.md (attack lines and camera shake)
+Status: Phase 32 verified ✓ -- 12/12 must-haves passed
+Last activity: 2026-02-20 -- Phase 32 verified (combat visual feedback)
 
 Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=======.] 6/8 phases
 
@@ -94,10 +94,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 32-03-PLAN.md (phase 32 complete)
+Stopped at: Phase 32 verified
 Resume file: None
-Next up: Phase 33
+Next up: Phase 33 - HUD Overlays & Spectator Polish
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 32-03 (attack lines and camera shake, phase 32 complete)*
+*Last updated: 2026-02-20 -- Phase 32 verified (combat visual feedback)*

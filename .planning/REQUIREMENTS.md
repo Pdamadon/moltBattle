@@ -129,10 +129,10 @@
 | VMSH-03 | Phase 31 | Complete |
 | VMSH-04 | Phase 31 | Complete |
 | VMSH-05 | Phase 31 | Complete |
-| VFXC-01 | Phase 32 | Pending |
-| VFXC-02 | Phase 32 | Pending |
-| VFXC-03 | Phase 32 | Pending |
-| VFXC-04 | Phase 32 | Pending |
+| VFXC-01 | Phase 32 | Complete |
+| VFXC-02 | Phase 32 | Complete |
+| VFXC-03 | Phase 32 | Complete |
+| VFXC-04 | Phase 32 | Complete |
 | VHUD-01 | Phase 33 | Pending |
 | VHUD-02 | Phase 33 | Pending |
 | VHUD-03 | Phase 33 | Pending |
