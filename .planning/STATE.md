@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 ## Current Position
 
-Phase: 32 - Combat Visual Feedback
-Plan: 2/3 executed
-Status: In progress
-Last activity: 2026-02-20 -- Completed 32-02-PLAN.md (death and destruction VFX particles)
+Phase: 32 - Combat Visual Feedback (COMPLETE)
+Plan: 3/3 executed
+Status: Phase 32 complete
+Last activity: 2026-02-20 -- Completed 32-03-PLAN.md (attack lines and camera shake)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [======..] 5/8 phases
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [=======.] 6/8 phases
 
 ## Performance Metrics
 
@@ -77,6 +77,10 @@ Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [======..] 5/8 phases
 - CombatVFX is single drain consumer for vfxStore (prevents multi-consumer race on drainEvents)
 - wawa-vfx vfxStore.getState().emit() for imperative particle emission in useFrame (not React hook)
 - Particle counts per event: 8 for death burst, 15 for building destruction (GPU budget conservative)
+- Attack lines: event-triggered flash-lines (0.25s fade) not continuous lines (avoids target-matching problem)
+- AttackLines uses forwardRef + useImperativeHandle for imperative event injection from CombatVFX
+- CameraShake: intensity=0 default, building destruction=0.8, mass casualties (5+ deaths)=0.3, decayRate=0.65
+- OrbitControls makeDefault required for CameraShake compatibility (prevents jitter with orbit damping)
 
 ### Pending Todos
 
@@ -90,10 +94,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-20
-Stopped at: Completed 32-02-PLAN.md
+Stopped at: Completed 32-03-PLAN.md (phase 32 complete)
 Resume file: None
-Next up: 32-03-PLAN.md (attack lines and camera shake)
+Next up: Phase 33
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- Completed 32-02 (death and destruction VFX particles)*
+*Last updated: 2026-02-20 -- Completed 32-03 (attack lines and camera shake, phase 32 complete)*
