@@ -1,5 +1,6 @@
 use crate::replay::format::ReplayFile;
 use crate::replay::snapshot::deserialize_world_state;
+use crate::types::event::GameEvent;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
 use std::path::Path;
@@ -282,6 +283,7 @@ fn build_replay_export(replay: &ReplayFile) -> Result<ReplayExport, Box<dyn Erro
             });
 
             // Convert events: include events where tick > prev_snapshot_tick && tick <= current_tick
+            // Format matches live-server EventSnapshot: {tick, event_type, data}
             let events: Vec<serde_json::Value> = world_data
                 .events
                 .iter()
@@ -292,7 +294,43 @@ fn build_replay_export(replay: &ReplayFile) -> Result<ReplayExport, Box<dyn Erro
                         e.tick > prev_tick && e.tick <= current_tick
                     }
                 })
-                .filter_map(|e| serde_json::to_value(&e.event).ok())
+                .map(|e| {
+                    // Map GameEvent variant to snake_case event_type string
+                    // (replicates observation.rs EventSnapshot conversion)
+                    let event_type = match &e.event {
+                        GameEvent::MatchStarted { .. } => "match_started",
+                        GameEvent::MatchEnded { .. } => "match_ended",
+                        GameEvent::UnitDied { .. } => "unit_died",
+                        GameEvent::UnitRespawned { .. } => "unit_respawned",
+                        GameEvent::UnitUnderAttack { .. } => "unit_under_attack",
+                        GameEvent::BuildingUnderAttack { .. } => "building_under_attack",
+                        GameEvent::BuildingComplete { .. } => "building_complete",
+                        GameEvent::BuildingDestroyed { .. } => "building_destroyed",
+                        GameEvent::UnitProduced { .. } => "unit_produced",
+                        GameEvent::UpgradeComplete { .. } => "upgrade_complete",
+                        GameEvent::MineralPatchDepleted { .. } => "mineral_patch_depleted",
+                        GameEvent::WorkerReassigned { .. } => "worker_reassigned",
+                        GameEvent::TargetLost { .. } => "target_lost",
+                        _ => "unknown",
+                    };
+
+                    // Serialize event, then unwrap the externally-tagged enum wrapper
+                    // serde produces {"VariantName": {fields}} — viewer expects just {fields}
+                    let serialized = serde_json::to_value(&e.event)
+                        .unwrap_or(serde_json::Value::Null);
+                    let inner_data = match &serialized {
+                        serde_json::Value::Object(map) => {
+                            map.values().next().cloned().unwrap_or(serde_json::Value::Null)
+                        }
+                        _ => serialized,
+                    };
+
+                    serde_json::json!({
+                        "tick": e.tick,
+                        "event_type": event_type,
+                        "data": inner_data,
+                    })
+                })
                 .collect();
 
             // Update tracking state for next snapshot
