@@ -152,8 +152,8 @@ mod tests {
         assert_eq!(config.resource_nodes.gas_geyser.optimal_workers, 3, "ECON-07: 3 workers optimal for gas");
         assert!(config.resource_nodes.gas_geyser.requires_refinery, "ECON-04: gas requires refinery");
         assert_eq!(config.worker.stats.harvest_amount, 5);
-        assert_eq!(config.worker.stats.harvest_duration, 10);
-        assert_eq!(config.worker.stats.build_time, 100, "Worker build time should be 100 ticks");
+        assert_eq!(config.worker.stats.harvest_duration, 15);
+        assert_eq!(config.worker.stats.build_time, 150, "Worker build time should be 150 ticks");
 
         // Verify all 8 unit types exist
         assert!(config.units.contains_key("Marine"), "Marine must be in balance config");
@@ -168,7 +168,7 @@ mod tests {
         assert!(!config.units.contains_key("Skirmisher"), "Skirmisher should not be in v2.0 config");
 
         // Verify build_time and produces fields
-        assert_eq!(config.units["Marine"].stats.build_time, 120, "Marine build time should be 120 ticks");
+        assert_eq!(config.units["Marine"].stats.build_time, 180, "Marine build time should be 180 ticks");
         assert!(config.buildings["Barracks"].stats.produces.contains(&"Marine".to_string()), "Barracks should produce Marine");
 
         assert!(config.buildings.contains_key("TownHall"), "TownHall must be in config");
@@ -183,9 +183,9 @@ mod tests {
         assert_eq!(config.upgrades.weapon.len(), 3, "Should have 3 weapon upgrade levels");
         assert_eq!(config.upgrades.weapon[0].minerals, 100);
         assert_eq!(config.upgrades.weapon[0].gas, 100);
-        assert_eq!(config.upgrades.weapon[0].research_time, 400);
+        assert_eq!(config.upgrades.weapon[0].research_time, 600);
         assert_eq!(config.upgrades.weapon[2].minerals, 200);
-        assert_eq!(config.upgrades.weapon[2].research_time, 600);
+        assert_eq!(config.upgrades.weapon[2].research_time, 900);
 
         // Verify armor upgrades (3 levels)
         assert_eq!(config.upgrades.armor.len(), 3, "Should have 3 armor upgrade levels");
@@ -200,8 +200,8 @@ mod tests {
         assert!(config.upgrades.abilities.contains_key("Cloak"));
 
         assert_eq!(config.upgrades.abilities["StimPack"].minerals, 100);
-        assert_eq!(config.upgrades.abilities["StimPack"].research_time, 300);
+        assert_eq!(config.upgrades.abilities["StimPack"].research_time, 450);
         assert_eq!(config.upgrades.abilities["Cloak"].minerals, 150);
-        assert_eq!(config.upgrades.abilities["Cloak"].research_time, 400);
+        assert_eq!(config.upgrades.abilities["Cloak"].research_time, 600);
     }
 }

@@ -1,4 +1,5 @@
 use bevy_ecs::prelude::World;
+use rand::Rng;
 use crate::components::building::{Building, BuildingType, ProductionQueue, TownHall};
 use crate::components::economy::{CarriedCargo, GasGeyser, HarvestState, MineralPatch, Worker};
 use crate::components::fog::VisionRadius;
@@ -18,6 +19,42 @@ use crate::systems::production::NextUnitId;
 use crate::systems::resources::{spawn_resource_nodes, TeamEnergy};
 use crate::types::event::GameEvent;
 use crate::types::ids::{BuildingId, TeamId, UnitId};
+
+/// Generate `count` random positions within a bounding box, ensuring minimum
+/// Manhattan distance between positions (and any `existing` positions) and that
+/// each position is walkable. Falls back to the zone center if retries are exhausted.
+fn random_positions_in_zone(
+    rng: &mut rand_chacha::ChaCha8Rng,
+    zone: (usize, usize, usize, usize), // (min_x, min_y, max_x, max_y)
+    count: usize,
+    min_distance: usize,
+    map: &GameMap,
+    existing: &[(usize, usize)],
+) -> Vec<(usize, usize)> {
+    let mut positions = Vec::with_capacity(count);
+    let (min_x, min_y, max_x, max_y) = zone;
+    for _ in 0..count {
+        let mut placed = false;
+        for _ in 0..100 {
+            let x = rng.gen_range(min_x..=max_x);
+            let y = rng.gen_range(min_y..=max_y);
+            if map.is_walkable(x, y)
+                && positions.iter().chain(existing.iter()).all(|&(px, py): &(usize, usize)| {
+                    x.abs_diff(px) + y.abs_diff(py) >= min_distance
+                })
+            {
+                positions.push((x, y));
+                placed = true;
+                break;
+            }
+        }
+        if !placed {
+            // Fallback: center of zone
+            positions.push(((min_x + max_x) / 2, (min_y + max_y) / 2));
+        }
+    }
+    positions
+}
 
 /// Setup a complete 5v5 match with all entities and resources
 pub fn setup_match(world: &mut World, seed: u64) {
@@ -189,111 +226,176 @@ pub fn setup_match(world: &mut World, seed: u64) {
     // Town Halls are buildings but should remain walkable for worker returns
     // (obstacle marking removed to allow mineral delivery)
 
-    // Spawn mineral patches for all expansion tiers
+    // Generate randomized resource positions using seeded RNG
     let balance_ref = world.resource::<BalanceConfig>();
     let total_minerals = balance_ref.resource_nodes.mineral_patch.total_minerals;
 
-    // Helper function to mirror x coordinate
-    let mirror_x = |x: usize| 95 - x;
+    // Remove SimRng to avoid borrow conflicts with immutable map reference
+    let mut sim_rng = world.remove_resource::<SimRng>().unwrap();
+    let map = world.resource::<GameMap>();
 
-    // Team 0 main base mineral patches (6 patches on high ground)
-    let team0_main_minerals = [
-        (5, 44), (5, 46), (5, 48), (5, 50), (6, 45), (6, 49)
-    ];
-    for pos in team0_main_minerals {
+    // Resource zone definitions
+    let main_base_zone = (3, 42, 10, 52);        // Near TownHall at (8,48)
+    let natural_zone = (17, 30, 24, 40);
+    let third_zone = (19, 66, 26, 76);
+    let mid_north_zone = (40, 24, 56, 34);       // Shared/contested
+    let mid_south_zone = (40, 62, 56, 72);       // Shared/contested
+
+    // --- Generate mineral positions (RNG calls 1-5) ---
+    let main_minerals_t0 = random_positions_in_zone(
+        &mut sim_rng.rng, main_base_zone, 6, 2, map, &[],
+    );
+    let natural_minerals_t0 = random_positions_in_zone(
+        &mut sim_rng.rng, natural_zone, 6, 2, map, &[],
+    );
+    let third_minerals_t0 = random_positions_in_zone(
+        &mut sim_rng.rng, third_zone, 6, 2, map, &[],
+    );
+    let mid_north_minerals = random_positions_in_zone(
+        &mut sim_rng.rng, mid_north_zone, 3, 2, map, &[],
+    );
+    let mid_south_minerals = random_positions_in_zone(
+        &mut sim_rng.rng, mid_south_zone, 3, 2, map, &[],
+    );
+
+    // --- Generate gas positions (RNG calls 6-10), min distance 3 from zone minerals ---
+    let main_gas_t0 = random_positions_in_zone(
+        &mut sim_rng.rng, main_base_zone, 1, 3, map, &main_minerals_t0,
+    );
+    let natural_gas_t0 = random_positions_in_zone(
+        &mut sim_rng.rng, natural_zone, 1, 3, map, &natural_minerals_t0,
+    );
+    let third_gas_t0 = random_positions_in_zone(
+        &mut sim_rng.rng, third_zone, 1, 3, map, &third_minerals_t0,
+    );
+    let mid_north_gas = random_positions_in_zone(
+        &mut sim_rng.rng, mid_north_zone, 1, 3, map, &mid_north_minerals,
+    );
+    let mid_south_gas = random_positions_in_zone(
+        &mut sim_rng.rng, mid_south_zone, 1, 3, map, &mid_south_minerals,
+    );
+
+    // Re-insert SimRng for later use by the simulation
+    world.insert_resource(sim_rng);
+
+    // Mirror helper: Team 1 = (95 - x, y)
+    let mirror = |pos: &(usize, usize)| (95 - pos.0, pos.1);
+
+    // --- Spawn mineral patches ---
+    // Team 0 main base minerals
+    for &pos in &main_minerals_t0 {
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
+    // Team 1 main base minerals (mirrored)
+    for pos in main_minerals_t0.iter().map(mirror) {
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
+    // Team 0 natural expansion minerals
+    for &pos in &natural_minerals_t0 {
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
+    // Team 1 natural expansion minerals (mirrored)
+    for pos in natural_minerals_t0.iter().map(mirror) {
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
+    // Team 0 third expansion minerals
+    for &pos in &third_minerals_t0 {
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
+    // Team 1 third expansion minerals (mirrored)
+    for pos in third_minerals_t0.iter().map(mirror) {
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
+    // Mid-map north contested minerals (shared, NOT mirrored)
+    for &pos in &mid_north_minerals {
+        world.commands().spawn((
+            MineralPatch::new(total_minerals, pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
+    // Mid-map south contested minerals (shared, NOT mirrored)
+    for &pos in &mid_south_minerals {
         world.commands().spawn((
             MineralPatch::new(total_minerals, pos),
             FixedPos::new(pos.0 as i32, pos.1 as i32),
         ));
     }
 
-    // Team 1 main base mineral patches (mirrored)
-    for pos in team0_main_minerals {
-        let mirrored_pos = (mirror_x(pos.0), pos.1);
-        world.commands().spawn((
-            MineralPatch::new(total_minerals, mirrored_pos),
-            FixedPos::new(mirrored_pos.0 as i32, mirrored_pos.1 as i32),
-        ));
-    }
-
-    // Team 0 natural expansion mineral patches (6 patches at 22, 36)
-    let team0_natural_minerals = [
-        (19, 32), (19, 34), (19, 36), (19, 38), (20, 33), (20, 37)
-    ];
-    for pos in team0_natural_minerals {
-        world.commands().spawn((
-            MineralPatch::new(total_minerals, pos),
-            FixedPos::new(pos.0 as i32, pos.1 as i32),
-        ));
-    }
-
-    // Team 1 natural expansion mineral patches (mirrored)
-    for pos in team0_natural_minerals {
-        let mirrored_pos = (mirror_x(pos.0), pos.1);
-        world.commands().spawn((
-            MineralPatch::new(total_minerals, mirrored_pos),
-            FixedPos::new(mirrored_pos.0 as i32, mirrored_pos.1 as i32),
-        ));
-    }
-
-    // Team 0 third expansion mineral patches (6 patches at 24, 72)
-    let team0_third_minerals = [
-        (21, 68), (21, 70), (21, 72), (21, 74), (22, 69), (22, 73)
-    ];
-    for pos in team0_third_minerals {
-        world.commands().spawn((
-            MineralPatch::new(total_minerals, pos),
-            FixedPos::new(pos.0 as i32, pos.1 as i32),
-        ));
-    }
-
-    // Team 1 third expansion mineral patches (mirrored)
-    for pos in team0_third_minerals {
-        let mirrored_pos = (mirror_x(pos.0), pos.1);
-        world.commands().spawn((
-            MineralPatch::new(total_minerals, mirrored_pos),
-            FixedPos::new(mirrored_pos.0 as i32, mirrored_pos.1 as i32),
-        ));
-    }
-
-    world.flush();
-
-    // Spawn gas geysers for all expansion tiers
+    // --- Spawn gas geysers ---
     // Team 0 main base gas
-    world.commands().spawn((
-        GasGeyser::new((11, 46)),
-        FixedPos::new(11, 46),
-    ));
-
+    for &pos in &main_gas_t0 {
+        world.commands().spawn((
+            GasGeyser::new(pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
     // Team 1 main base gas (mirrored)
-    world.commands().spawn((
-        GasGeyser::new((84, 46)),
-        FixedPos::new(84, 46),
-    ));
-
+    for pos in main_gas_t0.iter().map(mirror) {
+        world.commands().spawn((
+            GasGeyser::new(pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
     // Team 0 natural expansion gas
-    world.commands().spawn((
-        GasGeyser::new((25, 35)),
-        FixedPos::new(25, 35),
-    ));
-
+    for &pos in &natural_gas_t0 {
+        world.commands().spawn((
+            GasGeyser::new(pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
     // Team 1 natural expansion gas (mirrored)
-    world.commands().spawn((
-        GasGeyser::new((70, 35)),
-        FixedPos::new(70, 35),
-    ));
-
+    for pos in natural_gas_t0.iter().map(mirror) {
+        world.commands().spawn((
+            GasGeyser::new(pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
     // Team 0 third expansion gas
-    world.commands().spawn((
-        GasGeyser::new((27, 71)),
-        FixedPos::new(27, 71),
-    ));
-
+    for &pos in &third_gas_t0 {
+        world.commands().spawn((
+            GasGeyser::new(pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
     // Team 1 third expansion gas (mirrored)
-    world.commands().spawn((
-        GasGeyser::new((68, 71)),
-        FixedPos::new(68, 71),
-    ));
+    for pos in third_gas_t0.iter().map(mirror) {
+        world.commands().spawn((
+            GasGeyser::new(pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
+    // Mid-map north contested gas (shared, NOT mirrored)
+    for &pos in &mid_north_gas {
+        world.commands().spawn((
+            GasGeyser::new(pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
+    // Mid-map south contested gas (shared, NOT mirrored)
+    for &pos in &mid_south_gas {
+        world.commands().spawn((
+            GasGeyser::new(pos),
+            FixedPos::new(pos.0 as i32, pos.1 as i32),
+        ));
+    }
 
     world.flush();
 

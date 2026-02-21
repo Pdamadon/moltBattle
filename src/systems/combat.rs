@@ -1754,10 +1754,10 @@ mod tests {
         // Run combat system
         world.run_system_once(combat_system).unwrap();
 
-        // Check cooldown - Marine base cooldown is 7, StimPack reduces by 50% (7 * 50 / 100 = 3)
+        // Check cooldown - Marine base cooldown is 11, StimPack reduces by 50% (11 * 50 / 100 = 5)
         let mut query = world.query::<(&Unit, &AttackState)>();
         let (_, attack_state) = query.iter(&world).find(|(u, _)| u.id == marine_id).unwrap();
-        assert_eq!(attack_state.cooldown_remaining, 3, "StimPack should reduce cooldown by 50%");
+        assert_eq!(attack_state.cooldown_remaining, 5, "StimPack should reduce cooldown by 50%");
     }
 
     #[test]

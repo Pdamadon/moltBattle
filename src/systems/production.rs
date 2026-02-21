@@ -358,8 +358,8 @@ mod tests {
             query.iter(&world).next().unwrap().current_timer
         };
         assert!(current_timer.is_some(), "Timer should be set");
-        // Tank has build_time = 250 in balance.ron
-        assert_eq!(current_timer.unwrap(), 250, "Timer should be 250 ticks for Tank");
+        // Tank has build_time = 380 in balance.ron
+        assert_eq!(current_timer.unwrap(), 380, "Timer should be 380 ticks for Tank");
     }
 
     #[test]

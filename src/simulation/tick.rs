@@ -397,7 +397,7 @@ mod tests {
             total
         };
 
-        assert_eq!(initial_total, 36 * 1500, "Should have 36 patches × 1500 minerals = 54000 total (3 expansions per team, 6 patches each)");
+        assert_eq!(initial_total, 42 * 1500, "Should have 42 patches × 1500 minerals = 63000 total (3 expansions per team × 6 patches × 2 + 6 mid-map contested)");
 
         // Run 1000 ticks
         for _ in 0..1000 {
@@ -415,7 +415,7 @@ mod tests {
         };
 
         assert!(
-            remaining_total < 54000,
+            remaining_total < 63000,
             "Some minerals should have been harvested after 1000 ticks (remaining: {})",
             remaining_total
         );
@@ -747,8 +747,8 @@ mod tests {
             let (_, stim_attack) = units.iter().find(|(u, _)| u.id == stim_marine_id).unwrap();
             let (_, normal_attack) = units.iter().find(|(u, _)| u.id == normal_marine_id).unwrap();
 
-            assert_eq!(stim_attack.cooldown_remaining, 3, "StimPack should reduce cooldown to 3 (50% of 7)");
-            assert_eq!(normal_attack.cooldown_remaining, 7, "Normal Marine should have full cooldown of 7");
+            assert_eq!(stim_attack.cooldown_remaining, 5, "StimPack should reduce cooldown to 5 (50% of 11)");
+            assert_eq!(normal_attack.cooldown_remaining, 11, "Normal Marine should have full cooldown of 11");
         }
 
         // Run just enough ticks to verify StimPack deactivation (100 ticks)
