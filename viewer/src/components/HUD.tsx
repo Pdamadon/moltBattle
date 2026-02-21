@@ -2,6 +2,8 @@ import { useGameStore } from '../store/gameStore';
 import { useViewerStore } from '../store/viewerStore';
 import Scoreboard from './Scoreboard';
 import FogOfWarToggle from './FogOfWar';
+import ArmySidebar from './ArmySidebar';
+import KillFeed from './KillFeed';
 import './HUD.css';
 
 export default function HUD() {
@@ -17,6 +19,8 @@ export default function HUD() {
     <div className="hud-container">
       <Scoreboard />
       <FogOfWarToggle />
+      <ArmySidebar />
+      <KillFeed />
     </div>
   );
 }

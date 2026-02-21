@@ -13,3 +13,8 @@
 .hud-container .fog-toggle {
   pointer-events: auto;
 }
+
+.hud-container .army-sidebar,
+.hud-container .kill-feed {
+  pointer-events: auto;
+}
