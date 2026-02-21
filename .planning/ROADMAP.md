@@ -96,6 +96,10 @@ Full details: `.planning/milestones/v3.0-ROADMAP.md`
   - [x] 33-01-PLAN.md -- Event feed pipeline, army sidebar, kill feed components
   - [x] 33-02-PLAN.md -- Minimap canvas, replay controls polish, default speed 2x
 - [ ] **Phase 34: Game Balance, Map & Agent Prompt** - Slower simulation, randomized resources, complete game reference card
+  Plans: 3 plans
+  - [ ] 34-01-PLAN.md -- Halve unit speeds, increase cooldowns/build times in unit.rs + balance.ron
+  - [ ] 34-02-PLAN.md -- Randomize resource positions with seeded RNG, add mid-map contested zones
+  - [ ] 34-03-PLAN.md -- Complete game reference card in agent prompt, fix win condition, remove VP/CP from WorldModel
 
 Full details: `.planning/milestones/v4.0-ROADMAP.md`
 
