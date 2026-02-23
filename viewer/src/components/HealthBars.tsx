@@ -7,6 +7,9 @@ import { interpolationBuffer } from '../systems/Interpolator';
 import { getBuildingCenter } from './Buildings';
 import { UNIT_HEIGHTS } from '../meshes/unitGeometries';
 
+// Must match UNIT_SCALE in Units.tsx
+const UNIT_SCALE = 3;
+
 interface UnitHealthBarProps {
   entityKey: string;
   hp: number;
@@ -70,7 +73,8 @@ export default function HealthBars() {
     Object.values(units).forEach((unit) => {
       if (!unit.alive) return;
       const key = `${unit.unit_id.team}_${unit.unit_id.index}`;
-      const unitType = unit.unit_type === 'skirmisher' ? 'marine' : unit.unit_type;
+      const raw = unit.unit_type.toLowerCase();
+      const unitType = raw === 'skirmisher' ? 'marine' : raw;
       result.push({ key, hp: unit.hp, max_hp: unit.max_hp, unitType });
     });
     return result;
@@ -101,7 +105,7 @@ export default function HealthBars() {
           entityKey={e.key}
           hp={e.hp}
           max_hp={e.max_hp}
-          heightOffset={UNIT_HEIGHTS[e.unitType] || 1.0}
+          heightOffset={(UNIT_HEIGHTS[e.unitType] || 1.0) * UNIT_SCALE}
         />
       ))}
       {buildingEntities.map((e) => {

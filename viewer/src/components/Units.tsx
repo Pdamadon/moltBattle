@@ -322,8 +322,9 @@ export default function Units() {
     };
 
     Object.values(units).forEach((u) => {
-      // v1.0 backwards compatibility: map "skirmisher" -> "marine"
-      const unitType = u.unit_type === 'skirmisher' ? 'marine' : u.unit_type;
+      // Normalize: lowercase + v1.0 backwards compat ("skirmisher" -> "marine")
+      const raw = u.unit_type.toLowerCase();
+      const unitType = raw === 'skirmisher' ? 'marine' : raw;
 
       if (groups[unitType]) {
         groups[unitType].push(u);

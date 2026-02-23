@@ -28,7 +28,9 @@ export default function ArmySidebar() {
     }
     for (const unit of Object.values(units)) {
       if (!unit.alive) continue;
-      const type = unit.unit_type;
+      // Normalize: capitalize first letter (replay=PascalCase, live=lowercase)
+      const raw = unit.unit_type;
+      const type = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
       if (result[type]) {
         result[type][unit.unit_id.team]++;
       }

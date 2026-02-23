@@ -178,8 +178,9 @@ export default function SelectionCircles() {
       if (perspective === 'team_1' && u.unit_id.team !== 1) return;
       // 'full' perspective: show all
 
-      // Normalize unit type (v1.0 compat)
-      const unitType = u.unit_type === 'skirmisher' ? 'marine' : u.unit_type;
+      // Normalize: lowercase + v1.0 compat ("skirmisher" -> "marine")
+      const raw = u.unit_type.toLowerCase();
+      const unitType = raw === 'skirmisher' ? 'marine' : raw;
 
       if (!groups[unitType]) {
         groups[unitType] = [];
