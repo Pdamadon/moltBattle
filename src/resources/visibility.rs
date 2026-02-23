@@ -115,6 +115,12 @@ impl VisibilityGrid {
         let y = pos.y.to_num::<i32>().max(0) as usize;
         self.is_visible(x, y)
     }
+
+    /// Returns visibility data as a flat Vec<u8> (0=hidden, 1=visible)
+    /// Row-major order: index = y * width + x
+    pub fn as_u8_vec(&self) -> Vec<u8> {
+        self.visible.iter().map(|&v| v as u8).collect()
+    }
 }
 
 #[cfg(test)]

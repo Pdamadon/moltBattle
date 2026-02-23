@@ -62,6 +62,8 @@ pub enum ServerMessage {
         production_queues: Vec<ProductionQueueSnapshot>,
         #[serde(default)]
         can_afford: Vec<String>,
+        #[serde(default)]
+        visibility_grid: Vec<u8>,
     },
     /// Confirms actions received for tick
     ActionAck { tick: u64 },
@@ -238,6 +240,10 @@ pub struct UnitSnapshot {
     pub activity: String,
     #[serde(default)]
     pub activity_target: Option<serde_json::Value>,
+    #[serde(default)]
+    pub vx: f32,
+    #[serde(default)]
+    pub vy: f32,
 }
 
 /// Resource node state
