@@ -38,6 +38,9 @@ interface GameState {
   upgrades: string[];
   productionQueues: Record<number, ProductionQueueSnapshot>; // keyed by building_id
 
+  // Fog of war
+  visibilityGrid: number[]; // flat 96x96 from server, empty = all visible
+
   // Match result
   matchEnded: boolean;
   winner: number | null;
@@ -69,6 +72,7 @@ const initialState = {
   buildings: {},
   upgrades: [],
   productionQueues: {},
+  visibilityGrid: [],
   matchEnded: false,
   winner: null,
   winReason: null,
@@ -269,6 +273,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       buildings,
       upgrades: obs.upgrades,
       productionQueues,
+      visibilityGrid: obs.visibility_grid || [],
     });
   },
 
