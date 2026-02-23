@@ -45,7 +45,7 @@ export default function CombatVFX() {
             (Math.random() - 0.5) * 2,
           ] as [number, number, number],
           speed: [1 + Math.random() * 2],
-          lifetime: [0.3, 0.7] as [number, number],
+          lifetime: [0.3, 0.75] as [number, number], // max lifetime matches DEATH_DURATION in Units.tsx topple animation
           scale: [0.08 + Math.random() * 0.12, 0.08 + Math.random() * 0.12, 1] as [number, number, number],
           rotation: [0, 0, Math.random() * Math.PI * 2] as [number, number, number],
           rotationSpeed: [0, 0, (Math.random() - 0.5) * 4] as [number, number, number],
