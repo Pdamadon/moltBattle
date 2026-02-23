@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 37 of 38 (Unit Visuals)
-Plan: 01 of 03 (Movement Facing)
+Plan: 02 of 03 (Death Topple & Spawn Animation)
 Status: In progress
-Last activity: 2026-02-23 — Completed 37-01-PLAN.md (movement facing with Matrix4.compose)
+Last activity: 2026-02-23 — Completed 37-02-PLAN.md (death topple + spawn scale-up animations)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [█████░░░] 56%
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [██████░░] 61%
 
 ## Performance Metrics
 
@@ -69,6 +69,9 @@ v5.0 decisions to track:
 - Replay velocity = position delta / time delta at 10Hz; skipped when replay provides non-zero vx/vy -- IMPLEMENTED in 37-01
 - Per-unit animation state stored in useRef<Map> (not React state) to avoid re-renders -- ESTABLISHED in 37-01
 - Rotation speed table: scouts 12 rad/s to tanks 3.5 rad/s; snap >90 degrees -- IMPLEMENTED in 37-01
+- deathDirectionCache as module-level Map for killer angle propagation (not vfxStore) -- ESTABLISHED in 37-02
+- Death topple 0.75s with quadratic ease-in; spawn scale-up 0.3s with quadratic ease-out -- IMPLEMENTED in 37-02
+- Topple direction priority: killer position > opposite velocity > deterministic hash -- IMPLEMENTED in 37-02
 
 ### Pending Todos
 
@@ -84,10 +87,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 37-01-PLAN.md (movement facing with Matrix4.compose)
+Stopped at: Completed 37-02-PLAN.md (death topple + spawn animations)
 Resume file: None
-Next up: 37-02-PLAN.md (death animations)
+Next up: 37-03-PLAN.md (selection circles)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-23 — Completed 37-01-PLAN.md (movement facing)*
+*Last updated: 2026-02-23 — Completed 37-02-PLAN.md (death topple + spawn animations)*
