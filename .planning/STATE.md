@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 37 in progress -- Unit Visuals (viewer rotation, death anims, selection circles)
+**Current focus:** Phase 37 complete -- Unit Visuals done. Next: Phase 38 (Fog of War Visuals)
 
 ## Current Position
 
-Phase: 37 of 38 (Unit Visuals)
-Plan: 02 of 03 (Death Topple & Spawn Animation)
-Status: In progress
-Last activity: 2026-02-23 — Completed 37-02-PLAN.md (death topple + spawn scale-up animations)
+Phase: 37 of 38 (Unit Visuals) -- COMPLETE
+Plan: 03 of 03 (Selection Circles)
+Status: Complete
+Last activity: 2026-02-23 — Phase 37 complete (all 3 plans executed + bug fixes)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [██████░░] 61%
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [███████░] 75%
 
 ## Performance Metrics
 
@@ -88,10 +88,10 @@ v5.0 decisions to track:
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 37-02-PLAN.md (death topple + spawn animations)
+Stopped at: Phase 37 complete
 Resume file: None
-Next up: 37-03-PLAN.md (selection circles)
+Next up: Phase 38 (Fog of War Visuals)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-23 — Completed 37-02-PLAN.md (death topple + spawn animations)*
+*Last updated: 2026-02-23 — Phase 37 complete (unit visuals)*

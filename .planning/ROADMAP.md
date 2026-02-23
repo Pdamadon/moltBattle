@@ -79,7 +79,7 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
 
 - [x] **Phase 35: Server Simulation** - Spatial separation, A* cost avoidance, and auto-attack for idle units
 - [x] **Phase 36: Protocol Extensions** - Velocity and visibility grid added to observation messages
-- [ ] **Phase 37: Unit Visuals** - Facing rotation, selection circles, and death fade animation in the viewer
+- [x] **Phase 37: Unit Visuals** - Facing rotation, selection circles, and death fade animation in the viewer
 - [ ] **Phase 38: Fog of War Visuals** - Terrain darkening and enemy filtering based on team visibility grid
 
 ## Phase Details
