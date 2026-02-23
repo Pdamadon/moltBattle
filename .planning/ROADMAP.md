@@ -121,7 +121,11 @@ Plans:
   3. A colored circle (matching the unit's team color) is visible on the ground beneath every living unit
   4. When a unit dies, its model shrinks and collapses over 0.5-1.0 seconds instead of disappearing instantly
   5. The death particle burst fires and continues playing through the full fade-out duration
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 37-01-PLAN.md -- Velocity data pipeline + unit rotation (VIS-01, VIS-02)
+- [ ] 37-02-PLAN.md -- Death & spawn animations (VIS-04, VIS-05)
+- [ ] 37-03-PLAN.md -- Selection circles (VIS-03)
 
 ### Phase 38: Fog of War Visuals
 **Goal**: The viewer renders team vision as a visual layer — darkening unexplored terrain and hiding enemy units outside team vision
@@ -142,7 +146,7 @@ Phases execute in numeric order: 35 → 36 → 37 → 38
 |-------|-----------|----------------|--------|-----------|
 | 35. Server Simulation | v5.0 | 3/3 | Complete | 2026-02-22 |
 | 36. Protocol Extensions | v5.0 | 1/1 | Complete | 2026-02-23 |
-| 37. Unit Visuals | v5.0 | 0/TBD | Not started | - |
+| 37. Unit Visuals | v5.0 | 0/3 | Not started | - |
 | 38. Fog of War Visuals | v5.0 | 0/TBD | Not started | - |
 
 ---
