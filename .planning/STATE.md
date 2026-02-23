@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 35 — Server Simulation
+**Current focus:** Phase 35 complete -- ready for Phase 36 (Protocol Extensions)
 
 ## Current Position
 
 Phase: 35 of 38 (Server Simulation)
-Plan: 02 of 03 (Occupancy-Weighted A* Pathfinding)
-Status: In progress
-Last activity: 2026-02-22 — Completed 35-02-PLAN.md (weighted A* pathfinding)
+Plan: 03 of 03 (Auto-Attack Target Selection)
+Status: Phase complete
+Last activity: 2026-02-22 — Completed 35-03-PLAN.md (auto-attack + hold-position)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [██░░] 15%
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [███░] 25%
 
 ## Performance Metrics
 
@@ -59,6 +59,8 @@ v5.0 decisions to track:
 - Viewer interpolation needs max-distance threshold for fog-filtered observations
 - Occupancy cost formula: 1 + count * 5 per occupant (empty=1, one unit=6, two=11) -- IMPLEMENTED in 35-02
 - worker_ai.rs left on unweighted find_path (workers don't need occupancy avoidance for resource gathering)
+- Auto-attack runs every 5 ticks (0.5s at 10Hz), HoldPosition marker for chase behavior branching -- IMPLEMENTED in 35-03
+- HoldPosition inserted by auto_attack_system, checked by chase_target_system, removed by agent commands -- IMPLEMENTED in 35-03
 
 ### Pending Todos
 
@@ -69,16 +71,15 @@ None.
 - Pre-existing test failure: replay::snapshot::tests::test_unit_serialization
 - Pre-existing integration test failures: test_full_match_with_dummy_agents, test_two_agents_queue_and_match (lobby state handling)
 - Tech debt: observation.rs live-server VFX events use externally-tagged serde enum (building destruction/attack VFX muted in live play)
-- Risk: collision system touches core movement — determinism verified via test_collision_deterministic (35-01)
 - Pre-existing test failure: systems::chase::tests::test_lost_target_emits_event_on_arrival
 
 ## Session Continuity
 
 Last session: 2026-02-22
-Stopped at: Completed 35-02-PLAN.md (weighted A* pathfinding with OccupancyGrid)
+Stopped at: Completed 35-03-PLAN.md (auto-attack + hold-position) -- Phase 35 complete
 Resume file: None
-Next up: 35-03-PLAN.md (auto-attack target selection)
+Next up: Phase 36 (Protocol Extensions)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-22 — Completed 35-02-PLAN.md*
+*Last updated: 2026-02-22 — Completed 35-03-PLAN.md (Phase 35 complete)*
