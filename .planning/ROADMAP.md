@@ -93,7 +93,11 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
   2. Units pathing through a crowded area take a longer route around the cluster rather than funneling through it
   3. A unit with no movement or attack command fires at the nearest visible enemy within its attack range without any agent instruction
   4. An auto-attacking unit does not move to chase its target — it fires from its current position and stops attacking when the target leaves range
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 35-01-PLAN.md -- OccupancyGrid resource and collision separation system (SIM-01)
+- [ ] 35-02-PLAN.md -- Occupancy-aware A* pathfinding (SIM-02)
+- [ ] 35-03-PLAN.md -- Auto-attack system with hold-position behavior (SIM-03, SIM-04)
 
 ### Phase 36: Protocol Extensions
 **Goal**: Observation messages carry velocity and visibility data so the viewer can render facing direction and fog of war
@@ -134,7 +138,7 @@ Phases execute in numeric order: 35 → 36 → 37 → 38
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 35. Server Simulation | v5.0 | 0/TBD | Not started | - |
+| 35. Server Simulation | v5.0 | 0/3 | Planned | - |
 | 36. Protocol Extensions | v5.0 | 0/TBD | Not started | - |
 | 37. Unit Visuals | v5.0 | 0/TBD | Not started | - |
 | 38. Fog of War Visuals | v5.0 | 0/TBD | Not started | - |
