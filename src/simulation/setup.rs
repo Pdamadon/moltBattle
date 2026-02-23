@@ -11,6 +11,7 @@ use crate::resources::economy::TeamResources;
 use crate::resources::events::EventLog;
 use crate::resources::game_state::MatchState;
 use crate::resources::map::GameMap;
+use crate::resources::occupancy::OccupancyGrid;
 use crate::resources::upgrades::TeamUpgrades;
 use crate::resources::visibility::TeamVisibility;
 use crate::simulation::rng::SimRng;
@@ -143,6 +144,7 @@ pub fn setup_match(world: &mut World, seed: u64) {
     world.insert_resource(TeamVisibility::new(96, 96));
     world.insert_resource(TeamEnergy::new());
     world.insert_resource(TeamUpgrades::default());
+    world.insert_resource(OccupancyGrid::new());
 
     // Set both teams' starting energy to 50
     {

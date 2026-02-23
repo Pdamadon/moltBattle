@@ -8,6 +8,7 @@ use crate::systems::economy::{depletion_system, worker_reassignment_system};
 use crate::systems::fog::fog_system;
 use crate::systems::movement::movement_system;
 use crate::systems::chase::chase_target_system;
+use crate::systems::collision::{rebuild_occupancy_grid_system, collision_separation_system};
 use crate::systems::combat::{combat_system, death_system};
 use crate::systems::building_combat::unit_vs_building_combat_system;
 use crate::systems::resources::{channeling_system, resource_respawn_system};
@@ -122,6 +123,7 @@ impl Simulation {
         world.insert_resource(TickCounter::new());
         world.insert_resource(SimRng::new(seed));
         world.insert_resource(MatchConfig::default());
+        world.insert_resource(crate::resources::occupancy::OccupancyGrid::new());
 
         // Create empty schedule (systems will be added in later plans)
         // CRITICAL: Must use single-threaded execution for deterministic system ordering
@@ -146,9 +148,11 @@ impl Simulation {
         schedule.add_systems(
             (
                 fog_system,
-                chase_target_system.after(fog_system),
+                rebuild_occupancy_grid_system.after(fog_system),
+                chase_target_system.after(rebuild_occupancy_grid_system),
                 movement_system.after(chase_target_system),
-                combat_system.after(movement_system),
+                collision_separation_system.after(movement_system),
+                combat_system.after(collision_separation_system),
                 unit_vs_building_combat_system.after(combat_system),
                 death_system.after(unit_vs_building_combat_system),
                 channeling_system.after(death_system),
@@ -770,5 +774,50 @@ mod tests {
                 // We already verified StimPack reduced cooldown in the first tick, which is the key behavior
             }
         }
+    }
+
+    #[test]
+    fn test_collision_system_runs_in_schedule() {
+        use crate::components::unit::{spawn_unit, Unit, UnitType};
+        use crate::math::position::FixedPos;
+        use crate::types::ids::{TeamId, UnitId};
+
+        // Create Simulation with full match setup (includes schedule with collision system)
+        let mut sim = Simulation::new_with_setup(42);
+
+        // Spawn two units at exactly the same position
+        let id_a = UnitId::new(0, 100);
+        let id_b = UnitId::new(0, 101);
+        let pos = FixedPos::new(30, 30);
+
+        {
+            let world = sim.world_mut();
+            spawn_unit(&mut world.commands(), UnitType::Marine, id_a, TeamId::new(0), pos);
+            spawn_unit(&mut world.commands(), UnitType::Marine, id_b, TeamId::new(0), pos);
+            world.flush();
+        }
+
+        // Run one tick (schedule includes: fog -> rebuild_occupancy -> chase -> movement -> collision -> combat ...)
+        sim.tick();
+
+        // Verify the two units are no longer at the same position
+        // (collision_separation_system should have nudged them apart)
+        let mut query = sim.world_mut().query::<(&Unit, &FixedPos)>();
+        let units: Vec<_> = query.iter(sim.world()).collect();
+
+        let pos_a = units.iter().find(|(u, _)| u.id == id_a).map(|(_, p)| *p);
+        let pos_b = units.iter().find(|(u, _)| u.id == id_b).map(|(_, p)| *p);
+
+        assert!(pos_a.is_some(), "Unit A should exist");
+        assert!(pos_b.is_some(), "Unit B should exist");
+
+        let pa = pos_a.unwrap();
+        let pb = pos_b.unwrap();
+
+        assert!(
+            pa.x != pb.x || pa.y != pb.y,
+            "Collision system should have nudged units apart. A=({}, {}), B=({}, {})",
+            pa.x, pa.y, pb.x, pb.y
+        );
     }
 }

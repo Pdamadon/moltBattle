@@ -1,5 +1,6 @@
 pub mod movement;
 pub mod combat;
+pub mod collision;
 pub mod resources;
 pub mod fog;
 pub mod tactics;
