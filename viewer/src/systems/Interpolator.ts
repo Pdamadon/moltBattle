@@ -3,7 +3,7 @@ import { ObserveMessage } from '../types/protocol';
 interface Snapshot {
   timestamp: number; // performance.now() when received
   tick: number;
-  units: Map<string, { x: number; y: number; hp: number; alive: boolean }>;
+  units: Map<string, { x: number; y: number; hp: number; alive: boolean; vx: number; vy: number }>;
 }
 
 class InterpolationBuffer {
@@ -26,6 +26,8 @@ class InterpolationBuffer {
         y: unit.y,
         hp: unit.hp,
         alive: unit.alive,
+        vx: unit.vx ?? 0,
+        vy: unit.vy ?? 0,
       });
     }
 
@@ -38,15 +40,16 @@ class InterpolationBuffer {
   }
 
   // Called every frame (60fps) from useFrame
-  // Returns interpolated positions for all entities
-  getInterpolatedPositions(): Map<string, { x: number; y: number }> {
-    const result = new Map<string, { x: number; y: number }>();
+  // Returns interpolated positions and velocity for all entities
+  // Velocity is passed through from the 'to' snapshot (discrete, not interpolated)
+  getInterpolatedPositions(): Map<string, { x: number; y: number; vx: number; vy: number }> {
+    const result = new Map<string, { x: number; y: number; vx: number; vy: number }>();
 
     if (this.snapshots.length < 2) {
       // Not enough data to interpolate, return latest positions
       if (this.snapshots.length === 1) {
         for (const [key, data] of this.snapshots[0].units) {
-          result.set(key, { x: data.x, y: data.y });
+          result.set(key, { x: data.x, y: data.y, vx: data.vx, vy: data.vy });
         }
       }
       return result;
@@ -81,14 +84,16 @@ class InterpolationBuffer {
     for (const [key, toData] of to.units) {
       const fromData = from.units.get(key);
       if (fromData) {
-        // Linear interpolation
+        // Linear interpolation for position; velocity is discrete (from 'to' snapshot)
         result.set(key, {
           x: fromData.x + (toData.x - fromData.x) * alpha,
           y: fromData.y + (toData.y - fromData.y) * alpha,
+          vx: toData.vx,
+          vy: toData.vy,
         });
       } else {
         // Unit appeared (newly visible) - use target position directly
-        result.set(key, { x: toData.x, y: toData.y });
+        result.set(key, { x: toData.x, y: toData.y, vx: toData.vx, vy: toData.vy });
       }
     }
 

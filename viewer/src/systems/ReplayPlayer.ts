@@ -67,6 +67,8 @@ class ReplayPlayer {
   private lastFrameTime = 0;
   private animationFrameId: number | null = null;
   private _isLoading = false;
+  private previousPositions: Map<string, { x: number; y: number }> = new Map();
+  private previousTick = 0;
 
   get isLoading(): boolean {
     return this._isLoading;
@@ -79,6 +81,8 @@ class ReplayPlayer {
       this.data = JSON.parse(text) as ReplayData;
       this.currentSnapshotIndex = 0;
       this.accumulator = 0;
+      this.previousPositions.clear();
+      this.previousTick = 0;
 
       // Set viewer store metadata
       const viewerStore = useViewerStore.getState();
@@ -120,6 +124,8 @@ class ReplayPlayer {
       this.data = data;
       this.currentSnapshotIndex = 0;
       this.accumulator = 0;
+      this.previousPositions.clear();
+      this.previousTick = 0;
 
       // Set viewer store metadata
       const viewerStore = useViewerStore.getState();
@@ -178,10 +184,22 @@ class ReplayPlayer {
     if (!viewerStore.isPaused && this.data) {
       // Advance time based on playback speed
       // Snapshots are periodic (every 100 ticks typically)
-      // Base tick rate: 10Hz = 100ms per tick
-      // We advance through snapshots, not individual ticks
-      const snapshotsPerSecond = viewerStore.playbackSpeed * 10; // 10Hz = 10 snapshots/sec at 1x if snapshots are 100 ticks apart
+      // At 10Hz tick rate, 100 ticks = 10 seconds of game time
+      // So at 1x speed: 1 snapshot per 10 seconds = 0.1 snapshots/sec
+      const ticksPerSnapshot = this.data.snapshots.length > 1
+        ? this.data.snapshots[1].tick - this.data.snapshots[0].tick
+        : 100;
+      const gameSecondsPerSnapshot = ticksPerSnapshot / 10; // 10Hz tick rate
+      const snapshotsPerSecond = viewerStore.playbackSpeed / gameSecondsPerSnapshot;
       const snapshotsPerMs = snapshotsPerSecond / 1000;
+
+      // Debug: log speed on first tick
+      if (this.currentSnapshotIndex === 0 && this.accumulator === 0) {
+        console.info(
+          `[ReplayPlayer] Speed calc: ticksPerSnap=${ticksPerSnapshot}, gameSecPerSnap=${gameSecondsPerSnapshot}, speed=${viewerStore.playbackSpeed}x, snaps/sec=${snapshotsPerSecond.toFixed(4)}`
+        );
+      }
+
       this.accumulator += delta * snapshotsPerMs;
 
       while (
@@ -212,6 +230,8 @@ class ReplayPlayer {
 
     this.currentSnapshotIndex = idx;
     this.accumulator = 0;
+    this.previousPositions.clear();
+    this.previousTick = 0;
     this.feedSnapshot(idx);
     console.info(`[ReplayPlayer] Seeked to tick ${this.data.snapshots[idx].tick} (snapshot ${idx})`);
   }
@@ -221,6 +241,46 @@ class ReplayPlayer {
 
     const snapshot = this.data.snapshots[index];
     const gameStore = useGameStore.getState();
+
+    // Compute velocity from position deltas for replay mode
+    // Only compute when vx/vy are missing/zero (future replays may include them)
+    const currentTick = snapshot.tick;
+    const tickDelta = this.previousTick > 0 ? (currentTick - this.previousTick) / 10 : 0; // convert ticks to seconds at 10Hz
+
+    for (const unit of snapshot.units) {
+      // Skip if replay already provides non-zero velocity
+      if (unit.vx !== undefined && unit.vx !== 0) continue;
+      if (unit.vy !== undefined && unit.vy !== 0) continue;
+
+      const key = `${unit.unit_id.team}_${unit.unit_id.index}`;
+      const prev = this.previousPositions.get(key);
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mutating deserialized JSON in-place
+      const mutable = unit as any;
+      if (prev && tickDelta > 0) {
+        mutable.vx = (unit.x - prev.x) / tickDelta;
+        mutable.vy = (unit.y - prev.y) / tickDelta;
+      } else {
+        mutable.vx = 0;
+        mutable.vy = 0;
+      }
+
+      // Ensure activity/activity_target defaults for replay units
+      if (unit.activity === undefined) {
+        mutable.activity = '';
+      }
+      if (unit.activity_target === undefined) {
+        mutable.activity_target = null;
+      }
+    }
+
+    // Update previous positions for next snapshot
+    this.previousPositions.clear();
+    for (const unit of snapshot.units) {
+      const key = `${unit.unit_id.team}_${unit.unit_id.index}`;
+      this.previousPositions.set(key, { x: unit.x, y: unit.y });
+    }
+    this.previousTick = currentTick;
 
     // Map team resources (default to 0 for missing fields)
     // Note: ObserveMessage only has one set of resource fields (spectator sees team 0 by default)

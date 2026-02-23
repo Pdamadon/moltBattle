@@ -52,6 +52,7 @@ export interface ObserveMessage {
   building_counts: [number, number];
   upgrades: string[];
   production_queues: ProductionQueueSnapshot[];
+  visibility_grid?: number[]; // flat 96x96 array, 0=hidden 1=visible (Phase 38 readiness)
 }
 
 export interface ActionAckMessage {
@@ -92,6 +93,10 @@ export interface UnitSnapshot {
   hp: number;
   max_hp: number;
   alive: boolean;
+  vx: number;       // velocity x (tiles/tick) - 0 when stationary. serde(default) on Rust side.
+  vy: number;       // velocity y (tiles/tick) - 0 when stationary. serde(default) on Rust side.
+  activity: string; // "idle" | "moving" | "attacking" | "gathering" etc. serde(default) on Rust side.
+  activity_target: unknown; // target position/entity for current activity. serde(default) on Rust side.
 }
 
 // Resource node state
