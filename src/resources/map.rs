@@ -1,6 +1,8 @@
 use bevy_ecs::prelude::Resource;
 use pathfinding::prelude::astar;
 
+use crate::resources::occupancy::OccupancyGrid;
+
 /// Grid-based game map with pathfinding support
 #[derive(Resource)]
 pub struct GameMap {
@@ -150,6 +152,44 @@ impl GameMap {
             },
             |&(x, y)| {
                 // Manhattan distance heuristic
+                let dx = if x > goal.0 { x - goal.0 } else { goal.0 - x };
+                let dy = if y > goal.1 { y - goal.1 } else { goal.1 - y };
+                dx + dy
+            },
+            |&pos| pos == goal,
+        )
+    }
+
+    /// Find path from start to goal using A* with occupancy-weighted tile costs.
+    /// Tiles with units on them cost more: `1 + count * 5` per occupant.
+    /// Empty tiles still cost 1 (identical to `find_path`).
+    /// Returns Some((path, cost)) if path exists, None otherwise.
+    pub fn find_path_weighted(
+        &self,
+        start: (usize, usize),
+        goal: (usize, usize),
+        occupancy: &OccupancyGrid,
+    ) -> Option<(Vec<(usize, usize)>, usize)> {
+        // Check if start and goal are walkable
+        if !self.is_walkable(start.0, start.1) || !self.is_walkable(goal.0, goal.1) {
+            return None;
+        }
+
+        astar(
+            &start,
+            |&pos| {
+                // Generate successors with occupancy-weighted cost
+                self.neighbors(pos)
+                    .into_iter()
+                    .map(|neighbor| {
+                        let cost = 1 + occupancy.count_at(neighbor) * 5;
+                        (neighbor, cost)
+                    })
+                    .collect::<Vec<_>>()
+            },
+            |&(x, y)| {
+                // Manhattan distance heuristic — still admissible because
+                // occupancy only increases actual costs (min cost per tile = 1)
                 let dx = if x > goal.0 { x - goal.0 } else { goal.0 - x };
                 let dy = if y > goal.1 { y - goal.1 } else { goal.1 - y };
                 dx + dy
@@ -437,5 +477,116 @@ mod tests {
 
         // Path should NOT exist because crossing x=5 requires elevation diff of 2
         assert!(result.is_none(), "Path should not exist across cliff (elevation diff = 2)");
+    }
+
+    // ---- Weighted pathfinding tests ----
+
+    #[test]
+    fn test_weighted_path_avoids_occupied_tiles() {
+        use bevy_ecs::world::World;
+
+        let map = GameMap::new(10, 10);
+        let mut world = World::new();
+        let mut occupancy = OccupancyGrid::new();
+
+        // Place 3 entities on each tile along the direct horizontal path y=5, x=3..7
+        // This creates a costly cluster right across the middle
+        for x in 3..=7 {
+            for _ in 0..3 {
+                let e = world.spawn_empty().id();
+                occupancy.insert((x, 5), e);
+            }
+        }
+
+        // Unweighted path from (0,5) to (9,5) goes straight through
+        let unweighted = map.find_path((0, 5), (9, 5));
+        assert!(unweighted.is_some());
+        let (uw_path, uw_cost) = unweighted.unwrap();
+        assert_eq!(uw_cost, 9, "Unweighted path should be Manhattan distance 9");
+
+        // Weighted path should route around the cluster
+        let weighted = map.find_path_weighted((0, 5), (9, 5), &occupancy);
+        assert!(weighted.is_some(), "Weighted path should still exist");
+        let (w_path, w_cost) = weighted.unwrap();
+
+        // The weighted path should have a higher step count (longer route)
+        assert!(
+            w_path.len() > uw_path.len(),
+            "Weighted path should take a longer route ({} steps) than unweighted ({} steps)",
+            w_path.len(),
+            uw_path.len()
+        );
+
+        // Verify it avoids occupied tiles (most of them at least)
+        let occupied_count: usize = w_path.iter()
+            .filter(|&&(x, y)| x >= 3 && x <= 7 && y == 5)
+            .count();
+        let uw_occupied_count: usize = uw_path.iter()
+            .filter(|&&(x, y)| x >= 3 && x <= 7 && y == 5)
+            .count();
+        assert!(
+            occupied_count < uw_occupied_count,
+            "Weighted path should traverse fewer occupied tiles ({}) than unweighted ({})",
+            occupied_count,
+            uw_occupied_count
+        );
+    }
+
+    #[test]
+    fn test_weighted_path_same_as_unweighted_on_empty_grid() {
+        let map = GameMap::new(10, 10);
+        let occupancy = OccupancyGrid::new();
+
+        // With empty occupancy, weighted and unweighted paths should be identical
+        let unweighted = map.find_path((0, 0), (9, 9));
+        let weighted = map.find_path_weighted((0, 0), (9, 9), &occupancy);
+
+        assert!(unweighted.is_some());
+        assert!(weighted.is_some());
+
+        let (uw_path, uw_cost) = unweighted.unwrap();
+        let (w_path, w_cost) = weighted.unwrap();
+
+        assert_eq!(uw_cost, w_cost, "Costs should be identical with empty occupancy");
+        assert_eq!(uw_path, w_path, "Paths should be identical with empty occupancy");
+    }
+
+    #[test]
+    fn test_weighted_path_still_uses_occupied_if_no_alternative() {
+        use bevy_ecs::world::World;
+
+        // Create a narrow corridor: only y=0 row is walkable
+        let mut map = GameMap::new(10, 10);
+        for y in 1..10 {
+            for x in 0..10 {
+                map.set_obstacle(x, y);
+            }
+        }
+
+        let mut world = World::new();
+        let mut occupancy = OccupancyGrid::new();
+
+        // Place entities on the only available path
+        for x in 3..=7 {
+            let e = world.spawn_empty().id();
+            occupancy.insert((x, 0), e);
+        }
+
+        // Weighted path must still go through occupied tiles — no alternative
+        let result = map.find_path_weighted((0, 0), (9, 0), &occupancy);
+        assert!(result.is_some(), "Path should still exist through occupied tiles when no alternative");
+
+        let (path, _cost) = result.unwrap();
+        assert_eq!(path[0], (0, 0));
+        assert_eq!(path[path.len() - 1], (9, 0));
+
+        // Verify it goes through occupied tiles (only option)
+        let occupied_count: usize = path.iter()
+            .filter(|&&(x, _y)| x >= 3 && x <= 7)
+            .count();
+        assert!(
+            occupied_count > 0,
+            "Path must go through occupied tiles when there's no alternative"
+        );
     }
 }
