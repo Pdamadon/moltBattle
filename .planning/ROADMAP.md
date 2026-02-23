@@ -6,7 +6,7 @@
 - ✅ **v2.0 RTS Expansion** - Phases 8-18 (shipped 2026-02-16)
 - ✅ **v3.0 LLM Game Client** - Phases 19-26 (shipped 2026-02-19)
 - ✅ **v4.0 Viewer & Cleanup** - Phases 27-34.1 (shipped 2026-02-20)
-- 🚧 **v5.0 Game Fidelity** - Phases 35-38 (in progress)
+- ✅ **v5.0 Game Fidelity** - Phases 35-38 (shipped 2026-02-23)
 
 ## Phases
 
@@ -73,14 +73,14 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
 
 ---
 
-### 🚧 v5.0 Game Fidelity (In Progress)
+### ✅ v5.0 Game Fidelity (Shipped 2026-02-23)
 
 **Milestone Goal:** Units behave with real spatial awareness (no stacking, auto-attack holds), the viewer reflects actual movement direction and team vision, and fog-of-war is a rendered visual layer — making matches meaningful to watch and fair to play.
 
 - [x] **Phase 35: Server Simulation** - Spatial separation, A* cost avoidance, and auto-attack for idle units
 - [x] **Phase 36: Protocol Extensions** - Velocity and visibility grid added to observation messages
 - [x] **Phase 37: Unit Visuals** - Facing rotation, selection circles, and death fade animation in the viewer
-- [ ] **Phase 38: Fog of War Visuals** - Terrain darkening and enemy filtering based on team visibility grid
+- [x] **Phase 38: Fog of War Visuals** - Terrain darkening and enemy filtering based on team visibility grid
 
 ## Phase Details
 
@@ -137,8 +137,8 @@ Plans:
   3. When switching to the observer (no-team) perspective, all units and full terrain are visible with no fog
 **Plans:** 2 plans
 Plans:
-- [ ] 38-01-PLAN.md -- Store visibility grid + terrain fog shader (VIS-06)
-- [ ] 38-02-PLAN.md -- Visual verification checkpoint (VIS-06, VIS-07)
+- [x] 38-01-PLAN.md -- Store visibility grid + terrain fog shader (VIS-06)
+- [x] 38-02-PLAN.md -- Visual verification checkpoint (VIS-06, VIS-07)
 
 ## Progress
 
@@ -149,8 +149,8 @@ Phases execute in numeric order: 35 → 36 → 37 → 38
 |-------|-----------|----------------|--------|-----------|
 | 35. Server Simulation | v5.0 | 3/3 | Complete | 2026-02-22 |
 | 36. Protocol Extensions | v5.0 | 1/1 | Complete | 2026-02-23 |
-| 37. Unit Visuals | v5.0 | 0/3 | Not started | - |
-| 38. Fog of War Visuals | v5.0 | 0/2 | Not started | - |
+| 37. Unit Visuals | v5.0 | 3/3 | Complete | 2026-02-23 |
+| 38. Fog of War Visuals | v5.0 | 2/2 | Complete | 2026-02-23 |
 
 ---
-*Last updated: 2026-02-23 -- Phase 36 complete (1/1 plans executed, verified)*
+*Last updated: 2026-02-23 -- Phase 38 complete, v5.0 milestone complete*

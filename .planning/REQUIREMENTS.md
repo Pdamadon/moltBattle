@@ -21,8 +21,8 @@
 - [x] **VIS-03**: Team-colored selection circles render on the ground under each alive unit
 - [x] **VIS-04**: When a unit dies, it plays a 0.5-1.0 second fade-out animation (scale-down + collapse) instead of vanishing instantly
 - [x] **VIS-05**: Death particle burst continues during the fade-out animation
-- [ ] **VIS-06**: When viewing from a team perspective, terrain outside team vision is visually darkened
-- [ ] **VIS-07**: Enemy units not in team vision are hidden from the 3D scene (viewer respects fog filtering)
+- [x] **VIS-06**: When viewing from a team perspective, terrain outside team vision is visually darkened
+- [x] **VIS-07**: Enemy units not in team vision are hidden from the 3D scene (viewer respects fog filtering)
 
 ## Future Requirements
 
@@ -55,5 +55,5 @@
 | VIS-03 | Phase 37 | Complete |
 | VIS-04 | Phase 37 | Complete |
 | VIS-05 | Phase 37 | Complete |
-| VIS-06 | Phase 38 | Pending |
-| VIS-07 | Phase 38 | Pending |
+| VIS-06 | Phase 38 | Complete |
+| VIS-07 | Phase 38 | Complete |

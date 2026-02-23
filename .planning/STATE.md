@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 38 in progress -- Fog of War Visuals (terrain fog complete, plan 02 remaining)
+**Current focus:** v5.0 Game Fidelity complete. All 4 phases shipped.
 
 ## Current Position
 
-Phase: 38 of 38 (Fog of War Visuals)
-Plan: 01 of 02 (Terrain Fog Overlay)
-Status: In progress
-Last activity: 2026-02-23 -- Completed 38-01-PLAN.md (terrain fog overlay)
+Phase: 38 of 38 (Fog of War Visuals) -- COMPLETE
+Plan: 02 of 02 (Visual Verification)
+Status: Complete
+Last activity: 2026-02-23 — Phase 38 complete, v5.0 milestone complete
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [████████░] 87%
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [====] 100%
 
 ## Performance Metrics
 
@@ -92,10 +92,10 @@ v5.0 decisions to track:
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 38-01-PLAN.md (terrain fog overlay)
+Stopped at: v5.0 milestone complete
 Resume file: None
-Next up: 38-02-PLAN.md
+Next up: /gsd:audit-milestone or /gsd:complete-milestone
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-23 -- Completed 38-01 (fog of war terrain darkening)*
+*Last updated: 2026-02-23 — v5.0 milestone complete (all 4 phases shipped)*
