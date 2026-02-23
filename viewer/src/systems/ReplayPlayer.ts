@@ -74,6 +74,53 @@ class ReplayPlayer {
     return this._isLoading;
   }
 
+  /**
+   * Pre-compute velocity (vx/vy) and defaults (activity, activity_target) for ALL
+   * snapshots at load time. This ensures both "from" and "to" snapshots have
+   * velocity data for smooth tick-based replay interpolation.
+   */
+  private precomputeVelocities(): void {
+    if (!this.data) return;
+
+    let prevPositions = new Map<string, { x: number; y: number }>();
+    let prevTick = 0;
+
+    for (const snapshot of this.data.snapshots) {
+      const tickDelta = prevTick > 0 ? (snapshot.tick - prevTick) / 10 : 0;
+
+      for (const unit of snapshot.units) {
+        const key = `${unit.unit_id.team}_${unit.unit_id.index}`;
+        const prev = prevPositions.get(key);
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const mutable = unit as any;
+        if (prev && tickDelta > 0) {
+          mutable.vx = (unit.x - prev.x) / tickDelta;
+          mutable.vy = (unit.y - prev.y) / tickDelta;
+        } else {
+          mutable.vx = mutable.vx ?? 0;
+          mutable.vy = mutable.vy ?? 0;
+        }
+
+        if (unit.activity === undefined) {
+          mutable.activity = '';
+        }
+        if (unit.activity_target === undefined) {
+          mutable.activity_target = null;
+        }
+      }
+
+      prevPositions = new Map();
+      for (const unit of snapshot.units) {
+        const key = `${unit.unit_id.team}_${unit.unit_id.index}`;
+        prevPositions.set(key, { x: unit.x, y: unit.y });
+      }
+      prevTick = snapshot.tick;
+    }
+
+    // Velocities now baked into snapshot data — feedSnapshot will skip re-computation
+  }
+
   async loadFromFile(file: File): Promise<void> {
     this._isLoading = true;
     try {
@@ -83,6 +130,9 @@ class ReplayPlayer {
       this.accumulator = 0;
       this.previousPositions.clear();
       this.previousTick = 0;
+
+      // Pre-compute velocities for all snapshots (enables smooth replay interpolation)
+      this.precomputeVelocities();
 
       // Set viewer store metadata
       const viewerStore = useViewerStore.getState();
@@ -126,6 +176,9 @@ class ReplayPlayer {
       this.accumulator = 0;
       this.previousPositions.clear();
       this.previousTick = 0;
+
+      // Pre-compute velocities for all snapshots (enables smooth replay interpolation)
+      this.precomputeVelocities();
 
       // Set viewer store metadata
       const viewerStore = useViewerStore.getState();
@@ -181,35 +234,47 @@ class ReplayPlayer {
 
     const viewerStore = useViewerStore.getState();
 
-    if (!viewerStore.isPaused && this.data) {
-      // Advance time based on playback speed
-      // Snapshots are periodic (every 100 ticks typically)
-      // At 10Hz tick rate, 100 ticks = 10 seconds of game time
-      // So at 1x speed: 1 snapshot per 10 seconds = 0.1 snapshots/sec
-      const ticksPerSnapshot = this.data.snapshots.length > 1
-        ? this.data.snapshots[1].tick - this.data.snapshots[0].tick
-        : 100;
-      const gameSecondsPerSnapshot = ticksPerSnapshot / 10; // 10Hz tick rate
-      const snapshotsPerSecond = viewerStore.playbackSpeed / gameSecondsPerSnapshot;
-      const snapshotsPerMs = snapshotsPerSecond / 1000;
+    if (this.data) {
+      if (!viewerStore.isPaused) {
+        // Advance time based on playback speed
+        // Snapshots are periodic (every 100 ticks typically)
+        // At 10Hz tick rate, 100 ticks = 10 seconds of game time
+        // So at 1x speed: 1 snapshot per 10 seconds = 0.1 snapshots/sec
+        const ticksPerSnapshot = this.data.snapshots.length > 1
+          ? this.data.snapshots[1].tick - this.data.snapshots[0].tick
+          : 100;
+        const gameSecondsPerSnapshot = ticksPerSnapshot / 10; // 10Hz tick rate
+        const snapshotsPerSecond = viewerStore.playbackSpeed / gameSecondsPerSnapshot;
+        const snapshotsPerMs = snapshotsPerSecond / 1000;
 
-      // Debug: log speed on first tick
-      if (this.currentSnapshotIndex === 0 && this.accumulator === 0) {
-        console.info(
-          `[ReplayPlayer] Speed calc: ticksPerSnap=${ticksPerSnapshot}, gameSecPerSnap=${gameSecondsPerSnapshot}, speed=${viewerStore.playbackSpeed}x, snaps/sec=${snapshotsPerSecond.toFixed(4)}`
-        );
+        // Debug: log speed on first tick
+        if (this.currentSnapshotIndex === 0 && this.accumulator === 0) {
+          console.info(
+            `[ReplayPlayer] Speed calc: ticksPerSnap=${ticksPerSnapshot}, gameSecPerSnap=${gameSecondsPerSnapshot}, speed=${viewerStore.playbackSpeed}x, snaps/sec=${snapshotsPerSecond.toFixed(4)}`
+          );
+        }
+
+        this.accumulator += delta * snapshotsPerMs;
+
+        while (
+          this.accumulator >= 1 &&
+          this.currentSnapshotIndex < this.data.snapshots.length - 1
+        ) {
+          this.currentSnapshotIndex++;
+          this.accumulator -= 1;
+          this.feedSnapshot(this.currentSnapshotIndex);
+        }
       }
 
-      this.accumulator += delta * snapshotsPerMs;
-
-      while (
-        this.accumulator >= 1 &&
-        this.currentSnapshotIndex < this.data.snapshots.length - 1
-      ) {
-        this.currentSnapshotIndex++;
-        this.accumulator -= 1;
-        this.feedSnapshot(this.currentSnapshotIndex);
-      }
+      // Update smooth tick-based interpolation every frame (even when paused)
+      const currentIdx = this.currentSnapshotIndex;
+      const nextIdx = Math.min(currentIdx + 1, this.data.snapshots.length - 1);
+      const alpha = currentIdx === nextIdx ? 1 : this.accumulator;
+      interpolationBuffer.setReplayFrame(
+        this.data.snapshots[currentIdx].units,
+        this.data.snapshots[nextIdx].units,
+        alpha,
+      );
     }
 
     this.animationFrameId = requestAnimationFrame(this.tick);

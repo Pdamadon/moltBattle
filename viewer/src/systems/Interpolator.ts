@@ -1,4 +1,4 @@
-import { ObserveMessage } from '../types/protocol';
+import { ObserveMessage, UnitSnapshot } from '../types/protocol';
 
 interface Snapshot {
   timestamp: number; // performance.now() when received
@@ -6,11 +6,19 @@ interface Snapshot {
   units: Map<string, { x: number; y: number; hp: number; alive: boolean; vx: number; vy: number }>;
 }
 
+type UnitPos = { x: number; y: number; vx: number; vy: number };
+
 class InterpolationBuffer {
   private snapshots: Snapshot[] = [];
   private renderDelay = 150; // ms - render 150ms behind latest snapshot
 
-  // Called when new Observe arrives from WebSocket
+  // --- Replay interpolation (tick-based, bypasses time-based logic) ---
+  private replayActive = false;
+  private replayFrom: Map<string, UnitPos> = new Map();
+  private replayTo: Map<string, UnitPos> = new Map();
+  private replayAlpha = 0;
+
+  // Called when new Observe arrives from WebSocket (live mode)
   addSnapshot(obs: ObserveMessage): void {
     const snapshot: Snapshot = {
       timestamp: performance.now(),
@@ -39,14 +47,72 @@ class InterpolationBuffer {
     }
   }
 
+  /**
+   * Set replay interpolation frame (called every animation frame by ReplayPlayer).
+   * Provides smooth tick-based interpolation between two replay snapshots.
+   * When active, getInterpolatedPositions() uses this instead of time-based logic.
+   */
+  setReplayFrame(fromUnits: UnitSnapshot[], toUnits: UnitSnapshot[], alpha: number): void {
+    this.replayActive = true;
+    this.replayAlpha = Math.max(0, Math.min(1, alpha));
+
+    this.replayFrom.clear();
+    for (const u of fromUnits) {
+      const key = `${u.unit_id.team}_${u.unit_id.index}`;
+      this.replayFrom.set(key, { x: u.x, y: u.y, vx: u.vx ?? 0, vy: u.vy ?? 0 });
+    }
+
+    this.replayTo.clear();
+    for (const u of toUnits) {
+      const key = `${u.unit_id.team}_${u.unit_id.index}`;
+      this.replayTo.set(key, { x: u.x, y: u.y, vx: u.vx ?? 0, vy: u.vy ?? 0 });
+    }
+  }
+
+  exitReplayMode(): void {
+    this.replayActive = false;
+    this.replayFrom.clear();
+    this.replayTo.clear();
+  }
+
   // Called every frame (60fps) from useFrame
   // Returns interpolated positions and velocity for all entities
-  // Velocity is passed through from the 'to' snapshot (discrete, not interpolated)
-  getInterpolatedPositions(): Map<string, { x: number; y: number; vx: number; vy: number }> {
-    const result = new Map<string, { x: number; y: number; vx: number; vy: number }>();
+  getInterpolatedPositions(): Map<string, UnitPos> {
+    // Replay mode: tick-based interpolation (smooth between replay snapshots)
+    if (this.replayActive) {
+      return this.getReplayInterpolatedPositions();
+    }
+
+    // Live mode: time-based interpolation (150ms render delay)
+    return this.getLiveInterpolatedPositions();
+  }
+
+  private getReplayInterpolatedPositions(): Map<string, UnitPos> {
+    const result = new Map<string, UnitPos>();
+    const alpha = this.replayAlpha;
+
+    for (const [key, toData] of this.replayTo) {
+      const fromData = this.replayFrom.get(key);
+      if (fromData) {
+        result.set(key, {
+          x: fromData.x + (toData.x - fromData.x) * alpha,
+          y: fromData.y + (toData.y - fromData.y) * alpha,
+          vx: toData.vx,
+          vy: toData.vy,
+        });
+      } else {
+        // New unit in 'to' snapshot — use target position directly
+        result.set(key, { x: toData.x, y: toData.y, vx: toData.vx, vy: toData.vy });
+      }
+    }
+
+    return result;
+  }
+
+  private getLiveInterpolatedPositions(): Map<string, UnitPos> {
+    const result = new Map<string, UnitPos>();
 
     if (this.snapshots.length < 2) {
-      // Not enough data to interpolate, return latest positions
       if (this.snapshots.length === 1) {
         for (const [key, data] of this.snapshots[0].units) {
           result.set(key, { x: data.x, y: data.y, vx: data.vx, vy: data.vy });
@@ -57,7 +123,6 @@ class InterpolationBuffer {
 
     const renderTime = performance.now() - this.renderDelay;
 
-    // Find two snapshots to interpolate between
     let from: Snapshot | null = null;
     let to: Snapshot | null = null;
 
@@ -69,22 +134,18 @@ class InterpolationBuffer {
       }
     }
 
-    // If renderTime is past all snapshots, use last two
     if (!from || !to) {
       from = this.snapshots[this.snapshots.length - 2];
       to = this.snapshots[this.snapshots.length - 1];
     }
 
-    // Calculate interpolation alpha (0.0 to 1.0)
     const duration = to.timestamp - from.timestamp;
     const elapsed = renderTime - from.timestamp;
     const alpha = duration > 0 ? Math.max(0, Math.min(1, elapsed / duration)) : 1;
 
-    // Interpolate all units present in the 'to' snapshot
     for (const [key, toData] of to.units) {
       const fromData = from.units.get(key);
       if (fromData) {
-        // Linear interpolation for position; velocity is discrete (from 'to' snapshot)
         result.set(key, {
           x: fromData.x + (toData.x - fromData.x) * alpha,
           y: fromData.y + (toData.y - fromData.y) * alpha,
@@ -92,7 +153,6 @@ class InterpolationBuffer {
           vy: toData.vy,
         });
       } else {
-        // Unit appeared (newly visible) - use target position directly
         result.set(key, { x: toData.x, y: toData.y, vx: toData.vx, vy: toData.vy });
       }
     }
@@ -102,6 +162,9 @@ class InterpolationBuffer {
 
   clear(): void {
     this.snapshots = [];
+    this.replayActive = false;
+    this.replayFrom.clear();
+    this.replayTo.clear();
   }
 }
 
