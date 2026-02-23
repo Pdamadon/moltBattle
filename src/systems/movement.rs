@@ -4,6 +4,7 @@ use crate::components::unit::{Alive, MovementTarget, Unit};
 use crate::math::position::{FixedPos, FixedVel, Vel};
 use crate::resources::events::EventLog;
 use crate::resources::map::GameMap;
+use crate::resources::occupancy::OccupancyGrid;
 use crate::types::event::GameEvent;
 
 /// Movement system - moves units along their A* paths each tick
@@ -98,17 +99,18 @@ pub fn movement_system(
     }
 }
 
-/// Helper function to assign movement target with A* pathfinding
+/// Helper function to assign movement target with occupancy-weighted A* pathfinding
 /// This is called by command-processing, NOT by movement_system
 pub fn assign_movement_target(
     commands: &mut Commands,
     entity: Entity,
     map: &GameMap,
+    occupancy: &OccupancyGrid,
     from: (usize, usize),
     to: (usize, usize),
 ) {
-    // Calculate A* path
-    if let Some((path, _cost)) = map.find_path(from, to) {
+    // Calculate occupancy-weighted A* path
+    if let Some((path, _cost)) = map.find_path_weighted(from, to, occupancy) {
         // A* includes start position in path, so start at index 1 if path begins at 'from'
         let start_index = if !path.is_empty() && path[0] == from { 1 } else { 0 };
 
@@ -130,11 +132,14 @@ mod tests {
     use crate::math::position::Pos;
     use crate::types::ids::{TeamId, UnitId};
 
+    use crate::resources::occupancy::OccupancyGrid;
+
     /// Helper function to create a test world with required resources
     fn create_test_world() -> World {
         let mut world = World::new();
         world.insert_resource(GameMap::new(64, 64));
         world.insert_resource(EventLog::new());
+        world.insert_resource(OccupancyGrid::new());
         world
     }
 

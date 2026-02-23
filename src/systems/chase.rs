@@ -4,6 +4,7 @@ use crate::components::unit::{Alive, AttackTarget, MovementTarget, Unit};
 use crate::math::position::FixedPos;
 use crate::resources::events::EventLog;
 use crate::resources::map::GameMap;
+use crate::resources::occupancy::OccupancyGrid;
 use crate::resources::visibility::TeamVisibility;
 use crate::simulation::tick::TickCounter;
 use crate::types::event::GameEvent;
@@ -20,13 +21,7 @@ enum ChaseAction {
     RemoveMovement {
         entity: Entity,
     },
-    /// Transition AttackTarget to LostTarget
-    TransitionToLost {
-        entity: Entity,
-        last_known_pos: (u16, u16),
-        original_target_id: crate::types::ids::UnitId,
-    },
-    /// Remove AttackTarget entirely (target dead or arrived at last-known)
+    /// Remove AttackTarget entirely (target dead or lost sight)
     RemoveAttackTarget {
         entity: Entity,
     },
@@ -61,6 +56,7 @@ pub fn chase_target_system(
     building_targets: Query<(Entity, &Building, &FixedPos)>,
     visibility: Res<TeamVisibility>,
     map: Res<GameMap>,
+    occupancy: Res<OccupancyGrid>,
     mut events: ResMut<EventLog>,
     _tick: Res<TickCounter>,
 ) {
@@ -117,7 +113,7 @@ pub fn chase_target_system(
                                     chaser_pos.y.to_num::<i32>().max(0) as usize,
                                 );
                                 let goal = (tx, ty);
-                                if let Some((path, _cost)) = map.find_path(start, goal) {
+                                if let Some((path, _cost)) = map.find_path_weighted(start, goal, &occupancy) {
                                     actions.push((sort_key, ChaseAction::InsertMovement {
                                         entity: chaser_entity,
                                         path,
@@ -126,30 +122,22 @@ pub fn chase_target_system(
                             }
                         }
                     } else {
-                        // Target NOT visible: transition to LostTarget
-                        // Use target's current position as last-known snapshot
+                        // Target NOT visible: stop chasing, go idle
+                        actions.push((sort_key, ChaseAction::RemoveAttackTarget { entity: chaser_entity }));
+                        if movement_target.is_some() {
+                            actions.push((sort_key, ChaseAction::RemoveMovement { entity: chaser_entity }));
+                        }
+
+                        // Emit TargetLost so the agent knows
                         let last_known = (
                             t_pos.x.to_num::<i32>().max(0) as u16,
                             t_pos.y.to_num::<i32>().max(0) as u16,
                         );
-                        actions.push((sort_key, ChaseAction::TransitionToLost {
-                            entity: chaser_entity,
-                            last_known_pos: last_known,
-                            original_target_id: *target_unit_id,
+                        actions.push((sort_key, ChaseAction::EmitTargetLost {
+                            unit_id: chaser_unit.id,
+                            target_id: *target_unit_id,
+                            pos: last_known,
                         }));
-
-                        // Pathfind to last-known position
-                        let start = (
-                            chaser_pos.x.to_num::<i32>().max(0) as usize,
-                            chaser_pos.y.to_num::<i32>().max(0) as usize,
-                        );
-                        let goal = (last_known.0 as usize, last_known.1 as usize);
-                        if let Some((path, _cost)) = map.find_path(start, goal) {
-                            actions.push((sort_key, ChaseAction::InsertMovement {
-                                entity: chaser_entity,
-                                path,
-                            }));
-                        }
                     }
                 } else {
                     // Target entity doesn't exist (dead/despawned): go idle
@@ -194,7 +182,7 @@ pub fn chase_target_system(
                             let bx = b_pos.x.to_num::<i32>().max(0) as usize;
                             let by = b_pos.y.to_num::<i32>().max(0) as usize;
                             let goal = (bx, by);
-                            if let Some((path, _cost)) = map.find_path(start, goal) {
+                            if let Some((path, _cost)) = map.find_path_weighted(start, goal, &occupancy) {
                                 actions.push((sort_key, ChaseAction::InsertMovement {
                                     entity: chaser_entity,
                                     path,
@@ -211,26 +199,13 @@ pub fn chase_target_system(
                 }
             }
 
-            AttackTarget::LostTarget { last_known_pos, original_target_id } => {
-                // Check if chaser has arrived at last_known_pos
-                let cx = chaser_pos.x.to_num::<i32>().max(0) as u16;
-                let cy = chaser_pos.y.to_num::<i32>().max(0) as u16;
-                let arrived = cx == last_known_pos.0 && cy == last_known_pos.1;
-                let no_path = movement_target.is_none();
-
-                if arrived || no_path {
-                    // Emit TargetLost event and go idle
-                    actions.push((sort_key, ChaseAction::EmitTargetLost {
-                        unit_id: chaser_unit.id,
-                        target_id: *original_target_id,
-                        pos: *last_known_pos,
-                    }));
-                    actions.push((sort_key, ChaseAction::RemoveAttackTarget { entity: chaser_entity }));
-                    if movement_target.is_some() {
-                        actions.push((sort_key, ChaseAction::RemoveMovement { entity: chaser_entity }));
-                    }
+            AttackTarget::LostTarget { .. } => {
+                // LostTarget is no longer used — units stop immediately on sight loss.
+                // Clean up any stale LostTarget states.
+                actions.push((sort_key, ChaseAction::RemoveAttackTarget { entity: chaser_entity }));
+                if movement_target.is_some() {
+                    actions.push((sort_key, ChaseAction::RemoveMovement { entity: chaser_entity }));
                 }
-                // If not arrived and has MovementTarget, just let movement_system continue
             }
         }
     }
@@ -248,12 +223,6 @@ pub fn chase_target_system(
             }
             ChaseAction::RemoveMovement { entity } => {
                 commands.entity(entity).remove::<MovementTarget>();
-            }
-            ChaseAction::TransitionToLost { entity, last_known_pos, original_target_id } => {
-                commands.entity(entity).insert(AttackTarget::LostTarget {
-                    last_known_pos,
-                    original_target_id,
-                });
             }
             ChaseAction::RemoveAttackTarget { entity } => {
                 commands.entity(entity).remove::<AttackTarget>();
@@ -278,6 +247,7 @@ mod tests {
     use crate::math::position::FixedPos;
     use crate::resources::events::EventLog;
     use crate::resources::map::GameMap;
+    use crate::resources::occupancy::OccupancyGrid;
     use crate::resources::visibility::TeamVisibility;
     use crate::simulation::tick::TickCounter;
     use crate::types::ids::{TeamId, UnitId};
@@ -288,6 +258,7 @@ mod tests {
         world.insert_resource(GameMap::new(64, 64));
         world.insert_resource(TeamVisibility::new(64, 64));
         world.insert_resource(TickCounter::new());
+        world.insert_resource(OccupancyGrid::new());
         world
     }
 

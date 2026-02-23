@@ -10,6 +10,7 @@ use crate::resources::economy::TeamResources;
 use crate::resources::events::EventLog;
 use crate::resources::game_state::{MatchState, WinReason};
 use crate::resources::map::GameMap;
+use crate::resources::occupancy::OccupancyGrid;
 use crate::server::observation::build_observation;
 use crate::server::protocol::{ServerMessage, UnitAction, UnitInfo};
 use crate::server::validation::validate_action_batch;
@@ -523,8 +524,9 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                 // Only move if unit is alive
                 let is_alive = world.get::<Alive>(entity).is_some();
                 if is_alive {
-                    // Calculate path using A*
+                    // Calculate path using occupancy-weighted A*
                     let map = world.get_resource::<GameMap>().expect("GameMap should exist");
+                    let occupancy = world.resource::<OccupancyGrid>();
                     let pos = world.get::<FixedPos>(entity).unwrap();
                     let start = (
                         pos.x.to_num::<i32>().max(0) as usize,
@@ -532,7 +534,7 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                     );
                     let goal = (*target_x as usize, *target_y as usize);
 
-                    if let Some((path, _cost)) = map.find_path(start, goal) {
+                    if let Some((path, _cost)) = map.find_path_weighted(start, goal, occupancy) {
                         // Insert MovementTarget component
                         world.entity_mut(entity).insert(MovementTarget {
                             path,
@@ -633,6 +635,34 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                     building_config.cost.gas,
                 )
             };
+
+            // Check footprint doesn't overlap existing buildings or obstacles
+            {
+                let map = world.get_resource::<GameMap>().unwrap();
+                let fw = footprint.0 as usize;
+                let fh = footprint.1 as usize;
+                let tx = *position_x as usize;
+                let ty = *position_y as usize;
+
+                // Bounds check
+                if tx + fw > map.width || ty + fh > map.height {
+                    tracing::warn!("Build rejected: footprint out of bounds at ({}, {})", position_x, position_y);
+                    return;
+                }
+
+                // Overlap check — every cell in footprint must be walkable
+                for dy in 0..fh {
+                    for dx in 0..fw {
+                        if !map.is_walkable(tx + dx, ty + dy) {
+                            tracing::warn!(
+                                "Build rejected: cell ({}, {}) occupied for {} at ({}, {})",
+                                tx + dx, ty + dy, building_type, position_x, position_y
+                            );
+                            return;
+                        }
+                    }
+                }
+            }
 
             // Deduct resources
             {
