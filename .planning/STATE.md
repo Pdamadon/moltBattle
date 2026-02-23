@@ -75,7 +75,8 @@ v5.0 decisions to track:
 
 ### Pending Todos
 
-None.
+- Worker AI: Remove auto-assignment from Idle state. LLM agent should make initial "harvest node X" assignment; worker then loops (mine→return→deposit→same node) automatically until depleted or LLM reassigns. Idle workers should wait for LLM command, not auto-find nearest patch. (worker_ai.rs)
+- TownHall defense: Add short-range attack to TownHall so rushing the enemy base has a cost. Encourages diverse army composition beyond just marines + workers.
 
 ### Blockers/Concerns
 
