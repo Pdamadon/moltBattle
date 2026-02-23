@@ -1,6 +1,8 @@
 import { useRef, useEffect, useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import CustomShaderMaterial from 'three-custom-shader-material'
+import { useGameStore } from '../store/gameStore'
 
 // --- Resource positions (static, from MineralPatches.tsx / setup.rs) ---
 
@@ -16,6 +18,24 @@ const MINERAL_POSITIONS: [number, number][] = [
 const GAS_POSITIONS: [number, number][] = [
   [11,46],[84,46],[25,35],[70,35],[27,71],[68,71],
 ]
+
+// --- Fog of war DataTexture (module-level, updated imperatively) ---
+
+const FOG_SIZE = 96
+const fogData = new Uint8Array(FOG_SIZE * FOG_SIZE)
+fogData.fill(255) // Default: all visible
+
+const fogTexture = new THREE.DataTexture(
+  fogData,
+  FOG_SIZE, FOG_SIZE,
+  THREE.RedFormat,
+  THREE.UnsignedByteType
+)
+fogTexture.minFilter = THREE.NearestFilter
+fogTexture.magFilter = THREE.NearestFilter
+fogTexture.wrapS = THREE.ClampToEdgeWrapping
+fogTexture.wrapT = THREE.ClampToEdgeWrapping
+fogTexture.needsUpdate = true
 
 // --- GLSL shaders (module-level, never re-created) ---
 
@@ -39,6 +59,7 @@ const terrainFragmentShader = /* glsl */ `
   uniform vec2 uGasPositions[6];
   uniform int uMineralCount;
   uniform int uGasCount;
+  uniform sampler2D uFogTexture;
 
   // Simple hash-based pseudo-noise
   float hash(vec2 p) {
@@ -97,13 +118,20 @@ const terrainFragmentShader = /* glsl */ `
       vec3(0.063, 0.725, 0.506), // #10b981
       gasInfluence * 0.10
     );
+
+    // 4. Fog of war darkening
+    vec2 fogUV = vWorldPos / 96.0;
+    float visibility = texture2D(uFogTexture, fogUV).r;
+    // visibility: 0.0 = hidden (fog data byte 0), 1.0 = visible (fog data byte 255)
+    float fogFactor = mix(0.15, 1.0, visibility);
+    csm_DiffuseColor.rgb *= fogFactor;
   }
 `
 
 export default function Terrain() {
   const meshRef = useRef<THREE.Mesh>(null)
 
-  // Uniforms for resource positions (static, never changes)
+  // Uniforms for resource positions and fog texture
   const terrainUniforms = useMemo(() => ({
     uMineralPositions: {
       value: MINERAL_POSITIONS.map(([x, y]) => new THREE.Vector2(x, y)),
@@ -113,7 +141,22 @@ export default function Terrain() {
     },
     uMineralCount: { value: MINERAL_POSITIONS.length },
     uGasCount: { value: GAS_POSITIONS.length },
+    uFogTexture: { value: fogTexture },
   }), [])
+
+  // Sync fog texture from gameStore each frame (no React re-renders)
+  useFrame(() => {
+    const visibilityGrid = useGameStore.getState().visibilityGrid
+    if (visibilityGrid.length === 0) {
+      // Full view or no grid: all visible
+      fogData.fill(255)
+    } else {
+      for (let i = 0; i < Math.min(visibilityGrid.length, fogData.length); i++) {
+        fogData[i] = visibilityGrid[i] * 255 // 0 -> 0 (dark), 1 -> 255 (bright)
+      }
+    }
+    fogTexture.needsUpdate = true
+  })
 
   useEffect(() => {
     if (!meshRef.current) return
