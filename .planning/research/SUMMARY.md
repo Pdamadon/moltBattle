@@ -1,206 +1,235 @@
 # Project Research Summary
 
-**Project:** MoltBots Battleground v4.0 — Viewer Visual Overhaul & Server Cleanup
-**Domain:** 3D WebGL RTS replay viewer (R3F/Three.js), Rust/Bevy ECS server mechanics removal, auto-export pipeline
-**Researched:** 2026-02-20
-**Confidence:** HIGH (server removal and architecture), MEDIUM (particle library choice)
+**Project:** MoltBots Battleground — v5.0 Game Fidelity Features
+**Domain:** RTS game simulation fidelity and 3D viewer presentation
+**Researched:** 2026-02-22
+**Confidence:** HIGH
 
 ## Executive Summary
 
-v4.0 is a cleanup and polish milestone that touches three largely independent domains: removing a vestigial game mechanic (VP/control points) from the Rust/Bevy server, upgrading the Three.js replay viewer from a developer tool to a polished spectator experience, and auto-exporting JSON replays after every match. The key insight across all research is that the existing codebase is well-structured — the viewer already uses correct patterns (InstancedMesh, Zustand state, useFrame interpolation), and the server's VP system is already vestigial (`WinReason::VpThreshold` is marked "Legacy — no longer triggered"). The work is additive polish on a solid foundation, not a rewrite.
+MoltBots Battleground v5.0 targets a focused set of game fidelity improvements: unit collision/spacing, auto-attack, selection circles, fog of war visualization, death animations, and movement smoothing. The research finding across all four domains is consistent and favorable: every feature builds on well-established patterns for this type of game, zero new dependencies are required, and the existing stack (Bevy ECS 0.18.0 + Three.js 0.171.0 + R3F 9.5.0) is fully capable. The strongest position in this milestone is that "no new dependencies" is not a constraint — it's a deliberate, verified conclusion.
 
-The recommended approach is to sequence work by dependency order: server VP/CP removal first (it is independent and unblocks viewer cleanup), then auto-export JSON (hooks into the match lifecycle with minimal risk), then viewer dead code removal, then visual overhaul in layers (lighting/post-processing, then mesh quality, then combat VFX, then HUD overlays). The viewer visual stack requires only two new dependencies — `@react-three/postprocessing` for Bloom/AO/vignette and `wawa-vfx` for GPU-instanced combat particles — because the existing pmndrs ecosystem (R3F 9.5, drei 10.7) already provides shadows, animation, and instancing.
+The recommended approach splits work cleanly into two swim lanes: server-side simulation changes (unit collision, auto-attack) and viewer-side presentation changes (selection circles, unit facing, fog overlay, death animations). Most viewer features are independent of each other and of server changes — the exception is fog visualization, which requires a small protocol extension (visibility grid in ObserveMessage) before viewer work can proceed. The architecture research identifies a clear 4-phase build order: server simulation first, protocol extensions second, parallel viewer features third, and polish last.
 
-The single highest-risk element is postcard deserialization: postcard is positional (not self-describing), so removing `ControlPointData` from `WorldStateData` without version-gating will silently corrupt or crash on all v1.0–v3.0 replay files. This must be addressed before any struct field is deleted. A secondary performance risk is the `useState` inside `useFrame` anti-pattern in `HealthBars.tsx`, which triggers 60 React re-renders per second and will amplify badly as new visual overlays are added. Fix this before building any new HUD components.
+The most significant risk in this milestone is unit collision. It touches the core movement system and carries three compounding pitfalls: determinism breakage from unordered entity iteration, mismatch between fixed-point continuous positions and integer-tile occupancy grid logic, and stale A* paths that don't account for dynamic unit positions. These are not hypothetical risks — they are confirmed by reading the current codebase. Every other feature in this milestone is medium-to-low risk. The pitfalls research is unambiguous: implement collision with determinism-first discipline, choose the tile-reservation model over continuous collision, and design re-pathing alongside collision rather than as a follow-up.
 
 ## Key Findings
 
 ### Recommended Stack
 
-The existing stack (Three.js 0.171, R3F 9.5, drei 10.7, Zustand 5, Vite 6, TypeScript 5.7) is current and should not change. Visual overhaul requires exactly two new npm packages: `@react-three/postprocessing` (Bloom, N8AO ambient occlusion, vignette, SMAA — merged into a single EffectComposer pass) and `wawa-vfx` (GPU-instanced particle system for combat effects). A third package, `three-custom-shader-material`, is deferred — basic material tuning (roughness/metalness/emissive) plus Bloom post-processing will likely suffice without custom GLSL. No animation library is needed (`useFrame` + the already-installed `@tweenjs/tween.js` cover all animation needs). GSAP and react-spring are explicitly excluded — they fight React's declarative model and are wrong for game-tick-driven animation.
+The existing stack requires zero additions. All v5.0 features are buildable on installed dependencies:
+- Rust/Bevy ECS 0.18.0 provides the ECS framework for new server systems
+- `fixed 1.30.0` provides fixed-point arithmetic for deterministic collision math
+- Three.js 0.171.0 `InstancedMesh` + `DataTexture` handle all new viewer geometry (circles, fog overlay)
+- `three-custom-shader-material 6.4.0` (already on Terrain.tsx) accepts the fog uniform extension
+- `wawa-vfx 1.2.10` already handles death particles; the enhancement is viewer-side animation state
+
+Explicitly rejected additions that may be tempting: `rapier`/`avian2d` physics (overkill for nudge separation, fights deterministic fixed-point math), `bevy_spatial` (designed for Bevy App, not headless ECS), any client-side physics library (server is authoritative on positions), tweening libraries like `react-spring` (all animations needed are trivial `useFrame()` math).
 
 **Core technologies:**
-- `@react-three/postprocessing` ^3.0.4: Bloom, N8AO, Vignette, SMAA pipeline — pmndrs ecosystem, guaranteed R3F 9.x compatibility
-- `wawa-vfx` ^1.0.14: GPU-instanced particles for combat effects — R3F-native, handles 200–500 simultaneous particles within draw call budget
-- `drei 10.7` (existing): SoftShadows (PCSS), ContactShadows, Billboard, Sparkles, Float — exhaust these before adding dependencies
-- `@tweenjs/tween.js` (already installed as drei transitive dep): one-shot tweens for construction animations, death fades
-- Rust/Bevy ECS (existing): VP removal is a system deletion + backward-compat serde preservation
+- `bevy_ecs 0.18.0`: ECS scheduling, Query/Commands for new collision_separation_system and auto_attack_system
+- `fixed 1.30.0`: FixedPos arithmetic for spatial hash and collision separation vectors
+- `three 0.171.0` InstancedMesh: selection circles (RingGeometry), dead unit corpses, unit facing rotation
+- `three 0.171.0` DataTexture: 96x96 fog visibility texture uploaded each tick
+- `three-custom-shader-material 6.4.0`: extend terrain fragment shader with fog uniform
+- `wawa-vfx 1.2.10`: existing death particle emitter, extend with scale/type variations
 
 ### Expected Features
 
-**Must have (table stakes):**
-- Remove VP/control points from server and viewer scoreboard — win condition is building elimination; VP display always shows 0
-- Win condition display showing building counts per team — replaces VP scoreboard
-- Shadows on all entities with soft PCSS shadows — entities floating without shadows reads as broken
-- Distinct unit meshes per type — composed procedural geometry (merged primitives), not imported GLTF; 8 unit types need readable silhouettes
-- Distinct building meshes per type — same approach; TownHall must not look like Barracks
-- Unit death and building destruction visual feedback — death is flash+fade; building destruction is collapse animation + particle burst; building elimination is now the win condition
-- Combat attack visualization — at minimum, brief colored lines between attacker and target; optionally projectile particles
-- Auto-export JSON replay alongside binary `.mbreplay` after every match
-- Fix unit type mapping bug in `export.rs` — currently maps `0 => "tank"` (v1.0 names); must be `0 => "Worker"` etc. (v2.0+ names)
+**Must have (table stakes) — viewer feels broken without these:**
+- TS-1: Unit Facing/Rotation — units look like sliding chess pieces without it; pure viewer change
+- TS-2: Selection Circles / Base Rings — team ownership illegible in mixed battles; pure viewer change
+- TS-3: Fog of War Visualization — perspective toggle exists but shows nothing; requires protocol extension
+- TS-4: Death/Destruction Animations — units vanish instantly; existing particle burst needs corpse fade-out
 
-**Should have (competitive):**
-- Post-processing pipeline: Bloom (selective via `luminanceThreshold=1.0`), ToneMapping (ACES Filmic), Vignette, SMAA
-- Army composition sidebar — unit counts by type per team; the top feature AI developers want ("what did my bot build?")
-- Kill feed / event log overlay — scrolling log of UnitDied, BuildingDestroyed events in corner
-- Camera keyboard shortcuts — Home/End for team bases, Space for last combat
-- Minimap — 2D HTML Canvas overlay showing unit dots and building squares
-- Team-colored base rings on units — selection circles at unit feet (SC2 standard)
-- Screen shake on building destruction — 0.1–0.3 unit displacement for 200ms; cheap, high impact
+**Should have (competitive differentiators):**
+- D-2: Auto-Attack / Threat Response — idle units watching enemies walk past is the most visible gameplay gap; server-only change, contained scope, high gameplay impact on LLM agents
+- D-1: Unit Collision / Spacing — prevents unrealistic unit stacking, makes formations meaningful; HIGH complexity, highest risk
 
-**Defer to post-v4.0:**
-- Particle effects for special abilities (Stim Pack, Siege Mode, Disruption Nova) — requires event pipeline plumbing not yet in place
-- Post-match statistics screen — requires event data aggregation across full match
-- Fog of war visualization — computationally expensive, requires client-side vision calculation
-- Resource/economy overlay — requires replay export changes for per-team minerals/gas/supply
-- Camera auto-follow combat director mode
-- Smooth unit rotation/facing
-- Match timeline with event markers (requires solid event pipeline first)
+**Defer to post-v5.0:**
+- D-3: Turret Rotation (Tank-specific) — requires splitting Tank InstancedMesh into body + turret; low priority vs. effort
+- D-4: Movement Trails / Dust Effects — easiest addition, lowest visual priority; add any time after MVP
+- D-5: Cubic/Hermite Movement Smoothing — linear interpolation is already good; polish item only
+
+**Anti-features confirmed — do not build:**
+- Full physics-based steering behaviors (determinism impossible at 10Hz, overkill for nudge separation)
+- Client-side fog-of-war reconstruction (viewer doesn't have server's full visibility state)
+- Ragdoll death physics (incompatible with InstancedMesh, multi-week effort for wrong art style)
+- Complex threat-priority auto-targeting (undermines AI agents; keep auto-attack simple: nearest enemy first)
+- Unit walk-cycle skeletal animation (wrong rendering pipeline; the geometric art style is intentional)
 
 ### Architecture Approach
 
-The viewer architecture is well-structured and does not require hierarchical restructuring. The visual overhaul adds two new layers (a `materials/` library and an `EffectComposer` post-processing pass) without touching the existing component hierarchy. The Rust server removal is localized: delete `systems/objectives.rs`, fix the system ordering chain (`channeling_system.after(death_system)` instead of through the removed systems), and emit empty vecs for control_points in all protocol/snapshot/observation paths. Critically, `ControlPointData`, `WinReason::VpThreshold`, and all objective event enum variants must be preserved in struct definitions for backward-compatible postcard deserialization of old replays — they just stop being populated.
+The system's two-halves architecture (deterministic Rust/Bevy ECS server + React/R3F viewer consuming snapshots over WebSocket) is well-suited for this milestone. The server-viewer boundary is clean: viewer only renders positions/events the server sends, and the server is the sole authority on game state. New features either add systems to the server's tick schedule or add visual components to the viewer's R3F scene graph — they do not blur this boundary. The one meaningful data flow change is adding `vx`/`vy` (velocity) and `visibility_grid` fields to `ObserveMessage`, which unblocks multiple viewer features simultaneously.
 
-**Major components and their v4.0 changes:**
-1. `systems/objectives.rs` (Rust) — DELETE; fix system ordering chain in `tick.rs`
-2. `cli/export.rs` (Rust) — Add `export_replay_to_json_file()`, fix unit type mapping, extract `build_export()` shared function, hook into orchestrator after replay save
-3. `materials/` (TypeScript, NEW) — Centralized shared material definitions; eliminates duplicate GPU material uploads; enables consistent visual language across components
-4. `SceneLighting.tsx` (TypeScript, NEW) — Three-point lighting extracted from Viewer.tsx; warm key + cool fill + rim for depth
-5. `EffectComposer` in `Viewer.tsx` — Bloom + ToneMapping + N8AO + SMAA post-processing; remove `flat` prop from Canvas
-6. `Buildings.tsx` + `MineralPatches.tsx` — Convert from individual meshes to InstancedMesh pattern (same as Units.tsx); reduces draw calls from ~70 to ~25
-7. `Scoreboard.tsx` — Remove VP display, replace with building counts per team
-8. `ControlPoints.tsx` — DELETE from viewer; remove from Battlefield.tsx
+**Major components added/modified:**
+
+Server-side:
+1. `collision_separation_system` (new, `src/systems/collision.rs`) — post-movement spatial hash separation pass; runs after movement_system, before combat_system; ~80 lines; uses SpatialGrid resource
+2. `auto_attack_system` (new, `src/systems/auto_attack.rs`) — idle unit enemy detection; runs before chase_target_system; re-acquires every 5 ticks; inserts AttackTarget for existing pipeline to handle
+3. `CollisionRadius` component (new, `src/components/unit.rs`) — per-unit collision size
+4. `VisibilityGrid::to_flat_u8()` (new method) — serializes fog grid for viewer
+
+Protocol (affects both):
+5. `UnitSnapshot` extended with `vx: f32, vy: f32` — enables client-side unit facing with server-precise velocity
+6. `ObserveMessage` extended with `visibility_grid: Vec<u8>` (9,216 bytes, 96x96) — enables fog terrain overlay
+
+Viewer-side:
+7. `SelectionCircles.tsx` (new) — one InstancedMesh per team, RingGeometry, ground-plane at y=0.02 with polygonOffset
+8. Fog terrain overlay (extend `Terrain.tsx`) — DataTexture fed from visibility_grid, sampled in existing CSM fragment shader
+9. Unit facing (extend `Units.tsx`) — `Math.atan2(vy, vx)` + `Matrix4.compose()` with Quaternion rotation per instance
+10. Death fade-out (extend `Units.tsx` / `CombatVFX.tsx`) — client-side `dyingUnits` map with scale-down tween, pre-allocated max InstancedMesh count
+
+**Tick schedule order (server):**
+```
+fog_system
+-> auto_attack_system       [NEW]
+-> chase_target_system
+-> movement_system
+-> collision_separation_system  [NEW]
+-> combat_system
+-> death_system
+-> ...
+```
 
 ### Critical Pitfalls
 
-1. **Postcard struct field deletion corrupts old replays** — Postcard is positional; removing `control_points` from `WorldStateData` shifts all subsequent field offsets in old replay byte streams, corrupting or crashing on all v1.0–v3.0 replays. Prevention: version-gate deserialization (bump `CURRENT_FORMAT_VERSION` to 2, keep `WorldStateDataV1` in `legacy.rs`), create golden replay fixture files in `tests/fixtures/replays/`, add CI test `cargo test replay_backward_compat`. Must be done before any struct field deletion.
+1. **Collision breaks determinism via unordered entity iteration** — The movement_system iterates `query.iter_mut()` without sorting (unlike combat_system which sorts by UnitId). The moment collision creates unit-to-unit interactions, iteration order determines outcomes. Prevention: sort all entities by UnitId before collision resolution; add determinism regression test (run same seed twice, assert identical state hashes).
 
-2. **Enum variant removal shifts serialization IDs** — Removing `WinReason::VpThreshold` (variant 0) would make old replays decode `Elimination` (3) as `Surrender` (4). Same issue with `GameEvent::ObjectiveCaptured` etc. Prevention: never remove variants from serialized enums; add `#[deprecated]` annotations instead.
+2. **InstancedMesh remounts on count change** — R3F treats `args` changes on InstancedMesh as full remounts (Three.js allocates buffer at construction time). If dead units are removed from the instance array, `units.length` changes, triggering a frame glitch. Prevention: pre-allocate max instance count; scale dead units to 0 instead of removing; use a dying units Map for animations entirely in client state.
 
-3. **`useState` inside `useFrame` causes 60fps React re-renders** — `HealthBars.tsx` calls `setInterpolatedUnits()` inside `useFrame`, triggering full React reconciliation 60 times/second. With 100+ entities and new visual overlays, this kills frame rate. Prevention: use `useRef` + direct DOM mutation for per-frame data; fix before adding any new HUD components.
+3. **Stale A* paths break with collision** — `MovementTarget` stores a pre-computed path as a `Vec<(usize, usize)>`. When collision is added, a unit whose tile becomes occupied by another unit is not discovered by its path follower until arrival. Prevention: implement re-pathing on collision detection (with 5-tick cooldown to prevent O(n^2)); add a "stuck" detector for units with MovementTarget but zero position change over N ticks.
 
-4. **Particle overdraw tanks frame rate in heavy combat** — Transparent particles without depth sorting or budget limits can drop to 20fps during 20+ simultaneous engagements. Prevention: hard cap of 500 active particles, additive blending (order-independent), GPU-instanced particles (wawa-vfx), distance-based LOD.
+4. **Fixed-point positions vs. integer-tile occupancy grid mismatch** — Units move in continuous I20F12 space but the map is a discrete integer grid. Using integer tile occupancy for collision creates jitter at tile boundaries (unit at 3.9, 5.0 maps to tile (3,5) but is physically at (4,5)). Prevention: commit to tile-reservation model (units reserve next tile during movement); do not mix continuous circle-circle collision with tile-based collision.
 
-5. **Broken interpolation pipeline during component restructuring** — The `InterpolationBuffer` singleton is consumed by multiple components; restructuring without tracking all consumers causes entities to snap between ticks. Prevention: extract `useInterpolatedPosition()` hook first, ensure all entity-related visuals (health bars, status effects, rings) use the same interpolation source.
+5. **Fog visualization missing visibility grid from server** — `ObserveMessage` currently does not include the visibility grid. The viewer has no authoritative data to render fog terrain overlay. Prevention: design and ship the protocol extension (visibility_grid field) before viewer fog work begins; the ARCHITECTURE.md recommendation to send the server's authoritative grid (not client-reconstructed) is correct.
+
+6. **Interpolation buffer breaks with fog-filtered observations** — When a unit disappears from observations (entered fog) and reappears later, the interpolator has a stale `from` position, causing the unit to slide across the map on re-entry. Prevention: add maximum interpolation distance threshold (snap if distance > 5 tiles); implement fog transition state (fade in/out) alongside fog visualization, not as a separate later task.
 
 ## Implications for Roadmap
 
-Based on the combined research, the dependency order is clear. Server changes are prerequisite-free and unblock viewer cleanup. Visual layers must be built bottom-up (materials before post-processing, post-processing before particles). HUD overlays are independent of 3D scene work. Phases continue from Phase 26 (last v3.0 phase), starting at Phase 27.
+Based on research across all four files, the suggested phase structure is a 4-phase sequential build with parallelization within Phase 3.
 
-### Phase 27: VP/Control Point Server Removal
-**Rationale:** Independent server change with no viewer prerequisites. VP is already vestigial (`VpThreshold` never triggers). Doing this first shrinks the blast radius for all subsequent work and eliminates code executing every tick for no purpose. Most critical phase for backward compatibility risk.
-**Delivers:** Server no longer spawns control points, runs capture/VP systems, or emits objective events. Protocol sends `control_points: []` and `vp: [0, 0]`. Existing replays still load (backward compat preserved). System schedule drops from 24 to 22 systems.
-**Addresses:** Win condition cleanup; legacy system removal
-**Avoids:** Pitfalls 1 and 2 — must create `WorldStateDataV1` legacy struct, golden replay fixtures, and CI backward-compat test BEFORE deleting any struct fields or enum variants
+### Phase 1: Server Simulation Features
+**Rationale:** Collision and auto-attack are the only features that modify the authoritative game simulation. They must be built first because: (a) they change game behavior and affect balance testing, (b) they carry the highest determinism risk and require unit tests before any viewer work begins, (c) the viewer requires no changes for these — the viewer simply receives better positions and more attack events. Doing simulation work first also means the improved game behavior is immediately visible once viewer work begins.
 
-### Phase 28: Auto-Export JSON Replays
-**Rationale:** Depends on Phase 27 (exports should reflect empty CP data). Additive change to the match orchestrator with low risk. Fixes the unit type mapping bug in `export.rs` which would otherwise produce wrong unit types in all auto-exported replays.
-**Delivers:** Every match automatically produces `.json` alongside `.mbreplay`. Unit types in export JSON match v2.0+ names (Worker, Marine, Marauder, Tank, Firebat, Scout, Disruptor, Sniper). Export refactored to `build_export()` shared logic + file-output variant. Compact JSON output. Retention policy configured.
-**Uses:** `export_replay_to_json_file()` hooked into `MatchOrchestrator::run()` after `recorder.finish()`
-**Avoids:** Pitfall 8 (disk exhaustion) — compact JSON, retention policy from day 1; Pitfall 10 (wrong unit types in exports)
+**Delivers:** Deterministic collision separation preventing unit stacking, auto-attack for idle units engaging nearby enemies, `SpatialGrid` resource reused by both systems.
 
-### Phase 29: Viewer Dead Code Removal + Win Condition HUD
-**Rationale:** Depends on Phase 27 (server sends empty CP data). Clean the viewer surface before adding new visual work — removing `ControlPoints.tsx` reduces confusion about what still exists. Scoreboard replacement is prerequisite for viewer narrative coherence.
-**Delivers:** `ControlPoints.tsx` deleted, `Battlefield.tsx` import cleaned up, `Scoreboard.tsx` replaced with building-count display per team. `gameStore.ts` CP state kept (protocol backward compat) but marked deprecated. All VP references removed from UI.
-**Addresses:** Win condition display (must-have feature); viewer cleanup
-**Avoids:** Pitfall 7 — use the 11-item removal checklist from PITFALLS.md; keep `ControlPointSnapshot` type and `controlPoints` store field for replay backward compat
+**Features from FEATURES.md:** D-1 (Unit Collision, Tier 1 — soft separation, not full tile reservation), D-2 (Auto-Attack with hold-position behavior, nearest-enemy targeting)
 
-### Phase 30: Material Library + Lighting Overhaul
-**Rationale:** Foundation for all subsequent visual work. Creating the `materials/` library first means Phase 31's Bloom can immediately target emissive values. Pure refactor with no behavior change and low risk. Three-point lighting dramatically changes scene feel with zero new dependencies.
-**Delivers:** `viewer/src/materials/` with shared material instances (teamColors, unitMaterials, buildingMaterials, terrainMaterial, resourceMaterials). `SceneLighting.tsx` with warm directional key + cool fill + rim lights. Ambient reduced 0.6→0.3. Hemisphere light added. `canvas flat` prop removed.
-**Addresses:** Material quality; lighting depth
-**Avoids:** Duplicate GPU material uploads; team color definitions scattered across 4+ files
+**Avoids pitfalls:** Pitfall 1 (determinism — sort by UnitId before all collision logic), Pitfall 2 (grid mismatch — tile-reservation model), Pitfall 4 (stale paths — re-pathing with cooldown), Pitfall 6 (overkill attacks — HP <= 0 early-out in target selection), Pitfall 10 (aggro range — use separate aggro_range field, not attack_range), Pitfall 12 (chase system blocked — pathfind to in-range tile, not target tile)
 
-### Phase 31: Post-Processing Pipeline + Shadow Improvements
-**Rationale:** Depends on Phase 30 (materials must exist for emissive tuning). `@react-three/postprocessing` is the single-dependency addition that gives the biggest visual improvement per effort. Shadow improvements use drei features already installed.
-**Delivers:** `EffectComposer` with Bloom (`luminanceThreshold=1.0`), ACES Filmic ToneMapping, N8AO (halfRes mode), SMAA, Vignette. `SoftShadows` (PCSS) from drei. `ContactShadows` for units. Shadow map bias tuned. Emissive intensity set >1.0 on mineral/gas/construction materials for selective Bloom.
-**Uses:** `@react-three/postprocessing` ^3.0.4 (install: `npm install @react-three/postprocessing`)
-**Avoids:** Pitfall 4 (shadow frustum/resolution mismatch — keep 2048x2048, fix frustum bounds); anti-pattern of Bloom without ToneMapping (paired always)
+**Needs research-phase during planning:** NO — patterns are well-documented, codebase integration points are clear, PITFALLS.md provides concrete code-level guidance. Standard execution.
 
-### Phase 32: Distinct Entity Meshes + Instanced Buildings
-**Rationale:** Highest visual impact change after post-processing. Unit silhouette is how RTS players identify entities. Depends on Phase 30 (shared materials). Health bar anti-pattern must be fixed in this phase before more overlay components are added.
-**Delivers:** 8 distinct unit geometries (merged primitives via `BufferGeometryUtils.mergeGeometries`). 8 distinct building geometries. `Buildings.tsx` converted to InstancedMesh pattern. `MineralPatches.tsx` to single InstancedMesh. Health bar anti-pattern fixed (refs + direct mutation). Team-colored base rings on units. Draw calls reduced ~70→~25.
-**Addresses:** Distinct unit/building meshes (must-have); InstancedMesh draw call optimization
-**Avoids:** Pitfall 3 — fix useState/useFrame BEFORE adding new overlay components; Pitfall 9 — test InstancedMesh shadows with any custom materials, set `customDepthMaterial`
+### Phase 2: Protocol Extensions
+**Rationale:** Two viewer features (unit facing, fog visualization) require server data that is not in the current protocol. Shipping these extensions together in one phase means viewer development is fully unblocked when Phase 3 begins. The extensions are small (two floats per unit, one 9KB array per tick) and additive — existing viewers continue to function if they ignore unknown fields.
 
-### Phase 33: Combat Visual Feedback
-**Rationale:** Combat is the core game action. Without visual feedback the viewer shows units losing HP invisibly. Depends on Phase 31 (Bloom amplifies VFX emissive) and Phase 32 (entity meshes finalized). This phase transforms the viewer from data display to spectator experience.
-**Delivers:** Unit death effect (emissive flash + scale/opacity fade via useFrame). Building destruction effect (collapse Y scale + `wawa-vfx` debris burst). Attack visualization (colored lines between attacker/target minimum; particle projectiles if time). Screen shake on building destruction. `wawa-vfx` integrated.
-**Uses:** `wawa-vfx` ^1.0.14 (install: `npm install wawa-vfx`)
-**Avoids:** Pitfall 5 (particle overdraw) — 500-particle hard budget, additive blending, GPU-instanced only; Pitfall 6 (interpolation pipeline) — all entity-attached effects use interpolated positions
+**Delivers:** `UnitSnapshot` gains `vx`/`vy` fields; `ObserveMessage` gains `visibility_grid: Vec<u8>` (96x96 flat array). Both server and TypeScript types are updated.
 
-### Phase 34: HUD Overlays + Spectator Polish
-**Rationale:** Information overlays are independent of 3D scene work and can follow combat feedback being stable. Completes the spectator experience — developers can watch a match and understand their AI's strategy.
-**Delivers:** Army composition sidebar (unit counts by type per team from existing gameStore). Kill feed/event log overlay (UnitDied, BuildingDestroyed). Camera keyboard shortcuts (Home/End for bases, Space for last combat). Minimap (HTML Canvas overlay with unit dots, building squares). `Float` on resource nodes for ambient animation.
-**Addresses:** Army composition sidebar, kill feed, keyboard shortcuts, minimap (differentiator features)
-**Avoids:** All anti-features: GLTF import pipeline, audio, unit click-to-select, picture-in-picture second camera
+**Addresses:** ARCHITECTURE.md data flow, TS-1 (facing needs velocity), TS-3 (fog needs server-authoritative visibility grid)
+
+**Avoids pitfalls:** Pitfall 5 (stale fog data — send authoritative visibility grid, not client reconstruction), Pitfall 9 (interpolation — visibility grid enables proper fog transition design)
+
+**Needs research-phase during planning:** NO — the protocol changes are fully specified in ARCHITECTURE.md with exact field names and types.
+
+### Phase 3: Viewer Visual Features
+**Rationale:** All viewer features can now proceed in parallel, unblocked by Phase 2 data. There are no dependencies between viewer features. This phase is parallelizable across four sub-tasks.
+
+**Delivers:**
+- 3a: Selection circles (InstancedMesh per team, RingGeometry, polygonOffset z-fighting fix)
+- 3b: Unit facing (Quaternion rotation from vx/vy in Units.tsx useFrame)
+- 3c: Fog of war terrain overlay (DataTexture from visibility_grid, CSM shader uniform in Terrain.tsx)
+- 3d: Death animation enhancement (dyingUnits client-side map, scale-down tween, pre-allocated max InstancedMesh)
+
+**Uses from STACK.md:** Three.js InstancedMesh, RingGeometry, DataTexture, Quaternion, Matrix4; three-custom-shader-material uniform injection; wawa-vfx existing particle emitter
+
+**Implements from ARCHITECTURE.md:** SelectionCircles.tsx (new), FogOverlay extension on Terrain.tsx, Units.tsx rotation enhancement, CombatVFX.tsx death enhancement
+
+**Avoids pitfalls:** Pitfall 3 (InstancedMesh remount — pre-allocate max count), Pitfall 7 (z-fighting — polygonOffset on circle material), Pitfall 8 (despawn timing — client-side only animations), Pitfall 9 (interpolation with fog — max distance threshold + fade transitions), Pitfall 11 (draw calls — one InstancedMesh per team), Pitfall 13 (fog texture quality — LinearFilter)
+
+**Needs research-phase during planning:** Fog shader (3c) may benefit from a targeted research spike on the CSM uniform injection API — MEDIUM confidence on exact implementation, HIGH confidence on approach.
+
+### Phase 4: Polish and Integration
+**Rationale:** After all functional features are shipped and tested together, polish items round out the milestone. Movement smoothing (cubic interpolation) is technically independent but depends on velocity data from Phase 2. Building destruction smoke column, movement dust trails (D-4), and replay fog support are all additive improvements with no rework risk.
+
+**Delivers:** Cubic/Hermite movement interpolation in Interpolator.ts; movement dust VFX via wawa-vfx; enhanced building destruction smoke; fog in replay mode (optional)
+
+**Features from FEATURES.md:** D-4 (Movement Trails), D-5 (Movement Smoothing)
+
+**Needs research-phase during planning:** NO — all patterns are well-specified.
 
 ### Phase Ordering Rationale
 
-- Server before viewer: Phase 27 enables Phase 29 and ensures Phase 28 exports reflect the correct world state
-- Materials before post-processing: Phase 30 establishes the material vocabulary that Phase 31's Bloom selectively targets via emissive thresholds
-- Fix anti-patterns before adding features: Health bar `useState/useFrame` bug fixed in Phase 32, before Phase 33 adds more overlay components that would inherit the broken pattern
-- Backward compat before deletion: Golden replay fixtures and version-gating logic created at the start of Phase 27, before any struct field is touched
-- VFX last: Particle effects (Phase 33) depend on the scene being visually stable — post-processing tuned in Phase 31, mesh quality finalized in Phase 32
+- Server simulation first because determinism failures are the most expensive bugs in this codebase — they break replay verification and competitive integrity. Better to discover them in isolation.
+- Protocol extensions second because two viewer features have hard dependencies on server data; shipping extensions as a dedicated step prevents viewer work from being blocked or built on wrong assumptions.
+- Viewer features third, parallelized: the viewer features are entirely independent of each other (confirmed by FEATURES.md dependency graph). Only D-3 (Turret Rotation) depends on unit facing, and D-3 is deferred from this milestone.
+- Polish last because the polish items (smooth interpolation, dust trails) improve a working system rather than enabling new functionality.
 
 ### Research Flags
 
 Phases likely needing deeper research during planning:
-- **Phase 32 (InstancedMesh for buildings + health bar refactor):** Building construction animation (scale Y interpolation) with InstancedMesh interacts with Three.js shadow rendering (Pitfall 9). Health bar replacement from HTML `useState` to refs/sprites is a non-trivial refactor — verify approach with a small prototype before committing to the full implementation plan.
-- **Phase 33 (wawa-vfx integration):** wawa-vfx is a v1.0 library (published Feb 2026). Integration patterns for `VFXParticles` + `VFXEmitter` need validation against the existing R3F Canvas setup. Run a 500-particle budget benchmark before designing the full combat VFX system.
+- **Phase 3c (Fog Shader):** The three-custom-shader-material uniform injection for an additional `sampler2D` into the terrain's existing CSM shader is HIGH confidence in approach but MEDIUM confidence in exact API. A targeted spike reading the CSM library's uniform injection docs against the actual Terrain.tsx shader code before implementation is recommended.
+- **Phase 1 (Collision Tile-Reservation):** The tile-reservation model's interaction with the existing `chase_target_system` re-pathing loop needs a design walkthrough before coding. PITFALLS.md flags Pitfall 12 (chase can't reach surrounded target) — the mitigation (pathfind to in-range tile, not target tile) changes how chase_target_system calls `map.find_path()`.
 
-Phases with standard/well-documented patterns (research-phase not needed):
-- **Phase 27 (VP removal):** Removal plan fully specified in ARCHITECTURE.md. Serde backward-compat strategy is clear. Risk is in execution discipline, not research gaps.
-- **Phase 28 (auto-export):** Hook point in `orchestrator.rs` is identified. Export refactor pattern is defined. Unit type mapping fix is a one-liner.
-- **Phase 29 (viewer cleanup):** 11-item removal checklist fully specified in PITFALLS.md Pitfall 7.
-- **Phase 30 (material library):** Standard Three.js material API. Pure extraction refactor.
-- **Phase 31 (post-processing):** `@react-three/postprocessing` is pmndrs-maintained, well-documented, widely deployed with R3F 9.x.
-- **Phase 34 (HUD overlays):** Army sidebar, kill feed, minimap are standard HTML overlay components reading from existing Zustand store.
+Phases with standard patterns (skip research-phase):
+- **Phase 2 (Protocol Extensions):** Field additions are fully specified. Serde on Rust side, TypeScript type addition on viewer side. Zero uncertainty.
+- **Phase 3a (Selection Circles):** Identical pattern to existing Units.tsx InstancedMesh rendering. Well-documented in codebase.
+- **Phase 3b (Unit Facing):** Quaternion rotation from velocity vector is 4 lines of Three.js. Fully specified in STACK.md and ARCHITECTURE.md.
+- **Phase 3d (Death Animations):** Pattern fully specified — client-side dyingUnits Map + useFrame scale tween. No new concepts.
+- **Phase 4 (Polish):** All items are additive to working systems with low risk.
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | Existing stack validated from node_modules. `@react-three/postprocessing` is pmndrs-maintained (same team as R3F/drei). wawa-vfx is v1.0 — MEDIUM for this one library; fallback to custom THREE.Points exists if needed. |
-| Features | HIGH | Table stakes derived from SC2 observer mode (industry gold standard). Differentiator features validated against AI developer use case. Anti-features grounded in product scope and codebase constraints. |
-| Architecture | HIGH | All file paths, line numbers, and code patterns verified against codebase at commit 5589af7. Serde backward-compat strategy verified against postcard docs. System ordering chain verified against tick.rs. |
-| Pitfalls | HIGH | Critical pitfalls (postcard positional format, useState/useFrame anti-pattern) verified against official documentation and confirmed present in existing codebase code patterns. |
+| Stack | HIGH | Verified directly against package.json and Cargo.toml. Every tool claim is grounded in installed versions. Zero new dependencies is a positive finding, not a gap. |
+| Features | HIGH | Domain is well-understood (RTS game conventions), codebase was thoroughly reviewed to determine what exists vs. what's missing. Feature complexity ratings are grounded in actual code review. |
+| Architecture | HIGH | Integration points identified by reading actual system files (movement.rs, combat.rs, chase.rs, Units.tsx, Interpolator.ts, Terrain.tsx). Build order is dependency-driven, not speculative. |
+| Pitfalls | HIGH | All critical pitfalls (1, 2, 3, 4, 5, 8) were verified by reading the actual code and confirming the specific lines that create the risk. Not pattern-matching to generic RTS pitfalls — codebase-specific. |
 
 **Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **wawa-vfx integration validation:** v1.0 library with limited battle-testing in production RTS viewers. Run a small VFX prototype early in Phase 33 to validate `VFXParticles` + `VFXEmitter` API in the existing Canvas setup before designing the full combat VFX system. Fallback plan (custom `THREE.Points` + `useFrame`) is documented and architecturally equivalent.
-
-- **Building snapshot data availability:** Current `WorldStateData` does not include buildings (snapshot system predates the v2.0 RTS expansion). ARCHITECTURE.md recommends adding buildings to `WorldStateData` with a format version bump (v1→v2). This is required for auto-export to include per-snapshot building counts. If this adds significant scope to Phase 28, scope decision needed: either include the format bump in Phase 28 or defer building-level export data to a later phase.
-
-- **Event pipeline for combat feedback:** Phase 33 needs `UnitDied` and `BuildingDestroyed` events in the replay JSON. Currently `ReplayPlayer.ts` passes `events: []`. Whether LOD1 events are present in the replay binary format needs verification before Phase 33 begins. If not present, Phase 33 must either add event recording to the replay format or infer combat events from HP delta between snapshots.
-
-- **`three-custom-shader-material` necessity:** STACK.md defers this — basic material tuning + Bloom may suffice for rim lighting and construction holograms. Validate after Phase 31 before adding this dependency to Phase 32.
+- **Fog shader CSM integration:** The exact syntax for injecting a second `sampler2D` uniform into Terrain.tsx's existing CSM fragment shader needs verification against the installed three-custom-shader-material v6.4.0 API during Phase 3 planning. The approach is correct; the exact API call needs confirmation.
+- **Dead unit observation window:** The research notes that dead entities are included in observations with `alive: false`, but does not confirm how many ticks they remain before being fully removed from the ECS. The death animation approach (client-side timer, ~0.8 seconds = ~8 ticks) needs verification that dead units persist in observations long enough to trigger the client-side animation cleanly. Verify in `death_system` and `observation.rs` during Phase 3 planning.
+- **Auto-attack balance on AI agents:** Auto-attack changes the gameplay contract for all LLM agents — agents currently micro every attack command. The impact on agent strategy should be noted in the commit/changelog so agent developers can update their prompts. Not a technical gap, but a communication gap.
+- **Replay fog support:** Phase 4 lists fog in replays as optional. The replay format (postcard + zstd snapshots) would need visibility grid embedded per-tick per-team, which doubles the per-tick data. This is a design decision to scope explicitly during Phase 4 planning.
 
 ## Sources
 
-### Primary (HIGH confidence)
-- Codebase at commit 5589af7 — all file paths and code patterns in Architecture and Pitfalls verified directly
-- [React Postprocessing Docs](https://react-postprocessing.docs.pmnd.rs/) — EffectComposer, Bloom, N8AO, SMAA integration patterns
-- [R3F Performance Pitfalls](https://r3f.docs.pmnd.rs/advanced/pitfalls) — useState/useFrame anti-pattern (Pitfall 3)
-- [Postcard Documentation](https://docs.rs/postcard/latest/postcard/) — non-self-describing format, field ordering constraints (Pitfalls 1, 2)
-- [drei Docs](https://drei.docs.pmnd.rs/) — SoftShadows, ContactShadows, Billboard, Float, Html
-- [Liquipedia SC2 Replay Features](https://liquipedia.net/starcraft2/Replay_Features) — table stakes feature validation
+### Primary (HIGH confidence — direct codebase inspection)
+- `/viewer/package.json` — all viewer dependency versions verified
+- `/Cargo.toml` — all server dependency versions verified
+- `/viewer/src/components/Units.tsx` — InstancedMesh pattern, args usage, alive-state handling
+- `/viewer/src/systems/Interpolator.ts` — interpolation buffer logic, fog-handling gaps
+- `/viewer/src/components/Terrain.tsx` — CSM shader usage, uniform structure
+- `/viewer/src/components/CombatVFX.tsx` — wawa-vfx death particle pattern
+- `/viewer/src/store/gameStore.ts` — death detection diff logic (lines 126-138)
+- `/src/systems/movement.rs` — movement system (no entity sort — Pitfall 1)
+- `/src/systems/combat.rs` — combat system (has entity sort — Pitfall 1 contrast)
+- `/src/systems/chase.rs` — chase_target_system re-pathing pattern
+- `/src/systems/fog.rs` — fog system, VisibilityGrid structure
+- `/src/server/protocol.rs` — UnitSnapshot wire format (confirmed: no vx/vy, no visibility_grid)
+- `/src/server/observation.rs` — build_observation() fog filtering behavior
 
-### Secondary (MEDIUM confidence)
-- [wawa-vfx npm](https://www.npmjs.com/package/wawa-vfx) / [GitHub](https://github.com/wass08/wawa-vfx) — GPU-instanced particle system for R3F
-- [wawa-vfx announcement blog](https://wawasensei.dev/blog/wawa-vfx-open-source-particle-system-for-react-three-fiber-projects) — API patterns, VFXParticles + VFXEmitter
-- [three-custom-shader-material GitHub](https://github.com/FarazzShaikh/THREE-CustomShaderMaterial) — InstancedMesh-compatible custom shader extension
-- [N8AO GitHub](https://github.com/N8python/n8ao) — ambient occlusion halfRes mode performance characteristics
-- [Building Efficient Three.js Scenes (Codrops 2025)](https://tympanus.net/codrops/2025/02/11/building-efficient-three-js-scenes-optimize-performance-while-maintaining-quality/) — draw call budget guidance
-- [R3F Scaling Performance](https://r3f.docs.pmnd.rs/advanced/scaling-performance) — instancing patterns
+### Secondary (MEDIUM-HIGH confidence — domain standards + web sources)
+- Three.js InstancedMesh setMatrixAt pattern (GitHub mrdoob/three.js #18230)
+- Civ VI fog of war case study (lexdev.net) — visibility mask texture in tile shader
+- three-custom-shader-material GitHub (FarazzShaikh/THREE-CustomShaderMaterial) — uniform injection
+- wawa-vfx npm (v1.2.10) — confirmed VFXParticles, StretchBillboard, emit API
+- RTS unit collision: spatial hashing (gamedev.net) — SpatialGrid O(n) pattern
+- HowToRTS: Avoidance Behaviours (howtorts.github.io) — separation pass vs. pathfinding collision
+- Fog of War in Three.js (medium.com/@travnick) — DataTexture approach
+- RTS auto-attack aggro range patterns (gamedev.net)
+- InstancedMesh remount issue in R3F (github.com/pmndrs/react-three-fiber #571)
+- Deterministic RTS collision (moddb.com HORU) — fixed-point determinism in lockstep
 
-### Tertiary (LOW confidence)
-- [Overdraw Issues in Three.js (Moldstud)](https://moldstud.com/articles/p-essential-tips-and-tricks-for-addressing-overdraw-issues-in-threejs-rendering) — particle overdraw strategies (needs validation with actual wawa-vfx integration)
-- [Deterministic Replay Backward Compatibility (GameDev.net)](https://www.gamedev.net/forums/topic/567626-deterministic-physics-replay/) — replay versioning strategies
+### Tertiary (MEDIUM confidence — general patterns)
+- Group Pathfinding in RTS Style Games (gamedeveloper.com) — re-pathing strategies
+- Implementing Fog of War for RTS (blog.gemserk.com) — three-tier fog model
+- Fog of War Research (petermcp.github.io) — explored/visible/dark state machine
 
 ---
-*Research completed: 2026-02-20*
-*Phases start at: 27 (continuing from Phase 26, v3.0 milestone)*
+*Research completed: 2026-02-22*
 *Ready for roadmap: yes*

@@ -1,259 +1,287 @@
-# Feature Landscape: RTS Viewer Visual Overhaul & Spectator Experience
+# Feature Landscape: Game Fidelity Features
 
-**Domain:** 3D WebGL replay viewer for AI-vs-AI RTS game
-**Researched:** 2026-02-20
-**Context:** v4.0 visual polish, legacy mechanic removal, and replay workflow improvement
-**Audience:** Developers watching their AI agents compete in replay playback
+**Domain:** RTS game visual/mechanical fidelity for AI-vs-AI viewer
+**Researched:** 2026-02-22
+**Confidence:** HIGH (well-understood domain, codebase thoroughly reviewed)
 
----
+## Context: What Exists Today
+
+The current system has:
+- 96x96 grid map with A* pathfinding on walkable tiles
+- Fixed-point positions (I20F12) with continuous movement between grid cells
+- FixedVel component tracks movement direction per unit
+- 10Hz deterministic tick rate, viewer interpolates at 60fps via InterpolationBuffer
+- InstancedMesh rendering grouped by unit type (8 types, merged BufferGeometries)
+- Death particles (wawa-vfx `deathBurst`) but units turn gray and vanish instantly
+- Fog of war enforced server-side (team perspective toggle exists), but viewer shows ALL units regardless
+- No unit collision: multiple units can stack on the same tile/position
+- No auto-attack: units only attack when given an explicit `Attack { unit_id, target_id }` command
+- No selection circles, base rings, or unit ownership indicators beyond team color
+- No unit facing/rotation: all unit meshes face the same direction regardless of movement
+- UnitSnapshot wire format: `{ unit_id, unit_type, x, y, hp, max_hp, alive }` -- no facing angle
 
 ## Table Stakes
 
-Features users expect from a polished RTS replay viewer. Missing these = the viewer feels like a debug tool, not a spectator experience.
+Features users expect from an RTS game viewer. Missing = product feels broken or amateurish.
 
-| Feature | Why Expected | Complexity | Dependencies | Notes |
-|---------|--------------|------------|--------------|-------|
-| **Shadows on all entities** | Without shadows, units and buildings look like they float. Shadows ground entities in the scene and provide spatial reference. | Low | Canvas already has `shadows` enabled, directional light has `castShadow`. Units already have `castShadow/receiveShadow`. Need to verify buildings and terrain fully participate. | Viewer.tsx already configures shadow map (2048x2048). May need shadow bias tuning to avoid peter-panning on flat terrain. |
-| **Distinct unit meshes per type** | Currently all units are boxes/spheres of different sizes. Viewers cannot tell Marines from Marauders at a glance. Unit silhouette is the #1 way RTS players identify units. | Medium | Units.tsx `UNIT_GEOMETRIES` -- replace primitive geometries with recognizable shapes (not full 3D models, but distinct multi-geometry compositions). | 8 unit types need distinct shapes. Workers (small, round), Marines (upright rectangle + "gun" bar), Tanks (long hull + turret), Scouts (sleek wedge), etc. Low-poly composed geometry, not imported GLTF. |
-| **Distinct building meshes per type** | All buildings are currently boxes/cylinders. TownHall looks like Barracks. Need visual distinction per building type. | Medium | Buildings.tsx `BUILDING_CONFIGS` -- replace single-primitive geometries with multi-geometry compositions. | 8 building types. TownHall (large, prominent), Barracks (wide), Turret (cone already exists, add barrel), Refinery (cylinder already exists, add pipes). Keep procedural geometry, no external model loading. |
-| **Unit death/destruction visual feedback** | Currently dead units just turn gray. No explosion, no fade, no corpse. Unit death is a critical game event -- the viewer must communicate it. | Medium | Need to consume `UnitDied` events from observation `events[]` array. Currently events are passed as `[]` in replay (ReplayPlayer.ts line 191). Server emits LOD1 `UnitDied` events. | Options: (1) fade-out + brief flash, (2) simple particle burst, (3) model shrink + fade. Recommend option 1 (flash + fade) for low complexity with high impact. |
-| **Building destruction visual feedback** | Buildings disappearing silently is confusing. Building destruction is a major strategic event (win condition in v4.0). | Medium | `BuildingDestroyed` events (LOD1). Same events pipeline as unit death. Building elimination is now the win condition -- viewers MUST see this clearly. | Recommend: building model collapse animation (scale Y to 0 over 0.5s) + brief fire particle effect + sound cue placeholder (CSS flash or screen shake). |
-| **Combat attack lines or projectile indicators** | Viewers cannot tell who is attacking whom. Combat is the core action but currently invisible -- units just lose HP. | Medium | `ProjectileFired` and `DamageDealt` are LOD0 events. For replay, events may not be in the JSON export yet. Could also infer from unit position proximity + HP changes between ticks. | Simplest: draw brief colored lines between attacker and target positions on damage ticks. More advanced: small particle projectile. Start with lines. |
-| **Minimap** | Standard RTS spectator feature. SC2, AoE, every RTS has a minimap. On a 96x96 map, the camera only sees a portion. Viewers need spatial awareness. | Medium | Need second orthographic camera rendering to a corner overlay. Drei `View` component supports multiple viewports. Unit positions already available in gameStore. | Render as HTML Canvas overlay (simpler) or R3F secondary viewport. Show: terrain colors, unit dots (team-colored), building squares, camera frustum indicator. |
-| **Camera keyboard shortcuts** | Currently camera is mouse-only (OrbitControls). RTS viewers expect: spacebar = follow action, home keys = jump to bases, WASD = pan. | Low | OrbitControls already exists. Add keyboard event listeners for camera target manipulation. | Minimum: Home = team 0 base, End = team 1 base, Space = jump to last combat event, F = toggle follow largest army group. |
-| **Win condition display (building counts)** | VP scoreboard being removed. Need replacement showing building counts per team and/or elimination progress. | Low | Scoreboard.tsx currently shows VP. Replace with building count per team from `gameStore.buildings`. | Show: "Team A: 5 buildings | Team B: 3 buildings" with icons per building type. Highlight when buildings are destroyed. |
-| **Terrain texture/visual improvement** | Current terrain is flat vertex-colored planes (dark gray/medium gray). Feels like a debug grid, not a battlefield. | Medium | Terrain.tsx uses PlaneGeometry with vertex colors. Upgrade to: gradient between colors, subtle noise variation, better cliff rendering, distinct ramp visualization. | Options: (1) better vertex color palette with variation, (2) simple procedural texture (noise), (3) imported texture atlas. Recommend option 1 for simplicity. |
-| **Team-colored accents on units/buildings** | Units are solid team color (blue/red). Buildings are solid team color. No accent, no highlighting, no differentiation within a team's units. | Low | Currently `TEAM_COLORS` applied as flat meshStandardMaterial color. Add secondary geometry (base ring, flag, or outline) to make team ownership clearer at a distance. | Selection circles (colored rings at unit feet) are the SC2 standard. Can be done with a flat ring mesh per unit instance. |
-| **Smooth replay scrubbing** | Current scrubber jumps between periodic snapshots (every 100 ticks). Feels janky when scrubbing. | Low | ReplayPlayer.ts `seekToTick` finds nearest snapshot. Interpolator already handles in-between frames for forward playback. Issue is that seeking jumps to discrete snapshots. | May not be fully solvable without per-tick snapshots in replay JSON. But can add eased transition (short interpolation on seek) to reduce visual pop. |
+### TS-1: Unit Facing / Rotation
 
----
+| Aspect | Detail |
+|--------|--------|
+| **What** | Units visually face the direction they are moving or attacking |
+| **Why Expected** | Every RTS since Warcraft II rotates units to face movement/attack direction. Without it, units look like sliding chess pieces. |
+| **Complexity** | Low |
+| **Server Impact** | None needed -- the viewer already receives `(x, y)` per tick and can derive facing from interpolated movement delta. For attack facing, the `unit_under_attack` events give attacker/target positions to derive facing toward target. |
+| **Viewer Impact** | In `Units.tsx` `useFrame()`, compute angle from `(prevX, prevY)` to `(currX, currY)` via `Math.atan2(dz, dx)`. Apply rotation to the instance transform matrix via `tempMatrix.makeRotationY(angle)`. When stationary and attacking, face toward attack target. |
+| **Dependencies** | None -- works with existing data. InterpolationBuffer already stores previous and current positions. |
+| **Notes** | Do NOT add a `facing` field to the wire protocol or server. Derive facing client-side from position deltas. This keeps the server protocol unchanged and avoids determinism concerns. For stationary units, maintain last known facing direction. |
+
+### TS-2: Selection Circles / Team Base Rings
+
+| Aspect | Detail |
+|--------|--------|
+| **What** | Colored circles on the ground under each unit indicating team ownership. Optionally, rings around bases. |
+| **Why Expected** | Standard in every RTS. Without them, it is hard to visually parse unit ownership in mixed battles -- team color on the unit body alone is insufficient when units are small. |
+| **Complexity** | Low-Medium |
+| **Server Impact** | None |
+| **Viewer Impact** | Add a new `SelectionCircles.tsx` component to Battlefield. Use a flat `RingGeometry` or `CircleGeometry` per unit type group as an additional InstancedMesh positioned at each unit's interpolated (x, 0.01, y). Color by team. Scale by unit size category (small for Worker/Scout, medium for Marine/Sniper, large for Tank/Marauder). |
+| **Dependencies** | None. Can use the same interpolation buffer and unit grouping pattern. |
+| **Notes** | Use a separate InstancedMesh rather than modifying unit geometry. This separates concerns and allows opacity/shader effects independently. Place circles at y=0.01 to prevent z-fighting with terrain. For bases, use a static ring mesh placed at building positions. |
+
+### TS-3: Fog of War Visualization
+
+| Aspect | Detail |
+|--------|--------|
+| **What** | When viewing from a team perspective, unexplored areas are black, explored-but-not-visible areas are dimmed, and only currently visible areas are fully lit. Enemy units in fog are hidden. |
+| **Why Expected** | The server already enforces fog of war and the viewer has a perspective toggle (Full / Team A / Team B). But currently the 3D scene ignores the perspective -- all units render regardless. This makes the perspective toggle feel broken. |
+| **Complexity** | Medium-High |
+| **Server Impact** | Partially done. The spectator protocol already supports `perspective: "team_0" | "team_1"`, and `build_observation()` already filters units by team visibility. The spectator just needs to request the correct perspective. What is missing: the viewer needs to render a fog overlay on the terrain. |
+| **Viewer Impact** | Two parts: (A) **Unit filtering** -- when perspective is team_0/team_1, the observation already only includes visible enemy units. The viewer just needs to NOT render units that are absent from the observation (currently it might hold stale unit data). (B) **Terrain fog overlay** -- add a fog plane mesh over the terrain with a custom shader. The server would need to send the visibility grid (96x96 booleans) or the viewer can infer visibility from unit vision radii. A simpler approach: use unit positions + vision_radius to compute a visibility texture client-side each frame, then overlay a dark semi-transparent plane with cutouts. |
+| **Dependencies** | Requires vision radius data per unit type (currently server-only in `UnitStats.vision_radius`). Either hardcode in viewer or add to protocol. |
+| **Notes** | Three-tier fog (black unexplored / dark explored / clear visible) is the gold standard from StarCraft/AoE. For an AI-vs-AI viewer, two-tier (dark everywhere outside vision / clear inside vision) is acceptable for MVP. Tracking "explored" state requires persisting a secondary grid across ticks client-side. |
+
+### TS-4: Death / Destruction Animations
+
+| Aspect | Detail |
+|--------|--------|
+| **What** | When a unit dies, it plays a visible death sequence (collapse, dissolve, fade, etc.) rather than instantly vanishing. When a building is destroyed, debris appears. |
+| **Why Expected** | Unit death is a key moment in RTS. Instant vanishing makes combat feel weightless and makes it hard to track what happened. The current death particles (`deathBurst`) emit but the unit turns gray and disappears in the same frame -- there is no transition. |
+| **Complexity** | Medium |
+| **Server Impact** | None -- the viewer already detects `alive: true -> false` transitions in `gameStore.ts updateFromObservation()`. |
+| **Viewer Impact** | When a unit death is detected: (1) Keep rendering the unit mesh for 0.5-1.0 seconds after death. (2) During that time, apply a visual effect: scale-down + fade to transparent, or tip-over rotation, or dissolve shader. (3) Continue emitting death particles during the animation. The main challenge is that dead units are currently filtered out of rendering -- need to maintain a "dying units" list with timers in the viewer. |
+| **Dependencies** | Need to decouple unit rendering from the alive state in the snapshot. Currently `Units.tsx` renders whatever is in the snapshot; dead units get gray but stay at full scale. Need a "recently died" buffer that keeps rendering the mesh with an animation for ~1 second. |
+| **Notes** | Simplest effective approach: on death detection, clone the unit's last position/rotation into a "dying" list. Render dying units with a scale-down tween (1.0 -> 0.0 over 0.8s) plus team-colored particle burst. Remove from dying list after animation completes. Do NOT attempt ragdoll physics -- far too complex for InstancedMesh rendering and not expected in top-down RTS. |
 
 ## Differentiators
 
-Features that would make MoltBots' viewer stand out from typical AI competition viewers. Not expected, but add significant spectator value.
+Features that improve the experience beyond baseline expectations. Not required, but valuable.
 
-| Feature | Value Proposition | Complexity | Dependencies | Notes |
-|---------|-------------------|------------|--------------|-------|
-| **Army composition sidebar** | Show real-time breakdown of each team's army: unit counts by type, total supply, army resource value. SC2 observer's "Active Forces" tab equivalent. Lets developers see their AI's strategy unfolding. | Medium | Data already in gameStore -- count units by type per team from `units` record. Display as HTML overlay. | Format: Two columns (Team A / Team B), rows per unit type with count and icon. Show supply: "45/100". This is the #1 feature AI developers want -- "what did my bot build?" |
-| **Resource/economy overlay** | Show minerals, gas, supply for both teams. In replay mode, the data exists in observations but is currently hardcoded to 0 in ReplayPlayer.ts. | Medium | Replay JSON export needs to include per-team resource data. Currently `ExportSnapshot` does not include minerals/gas/supply. Server observation has this data but export strips it (spectator perspective limitation). | Requires: (1) update replay export to include per-team economy data, (2) add HUD panel. High value for AI developers analyzing economic play. |
-| **Production tab overlay** | Show what each team is currently producing. SC2 observer's "Production" tab. Developers want to see "my bot queued 3 Marines at tick 450". | Low | `productionQueues` already in gameStore. ProductionIndicators.tsx renders in-world indicators. Add HTML overlay panel that lists all production per team. | Already have the data and in-world indicators. Just need a clean 2D panel. |
-| **Particle effects for abilities** | Stim Pack activation (red flash), Siege Mode deploy (dust cloud), Cloak (shimmer), Disruption Nova (AoE blast). Visual feedback for special abilities. | High | Need to track ability events. `AbilityActivated`, `SiegeModeToggled` are LOD0 events. Need events in replay JSON and viewer event consumption pipeline. | Start with the most visible: Siege Mode (dust cloud on deploy) and Disruption Nova (expanding ring). Stim = red tint on unit. Cloak = transparency. |
-| **Match timeline with event markers** | Enhanced scrubber showing key events (first attack, building destroyed, major battles) as markers on the timeline. Click to jump. | Medium | Need event data in replay. Currently `events: []` in replay playback. Would parse events from replay JSON and render markers on the scrubber bar. | SC2 replay scrubber shows army value graph. Simpler version: colored dots on the timeline (red = unit death cluster, yellow = building destroyed). |
-| **Camera auto-follow combat** | Automatic camera that tracks to where combat is happening. When units engage, camera smoothly pans to the action. "Director mode" for lazy spectating. | Medium | Detect combat: units with decreasing HP, or combat events. Move camera target to centroid of active combat. | Useful for AI competitions where you want to watch without manual camera control. Toggle on/off. Smooth LERP camera movement to avoid jarring cuts. |
-| **Post-match statistics screen** | End-of-match summary: units produced, units lost, buildings destroyed, resources gathered, army value over time. | High | Need comprehensive event log data. Current replay export has frames (per-tick actions) but not aggregated stats. Would need to compute stats from event stream or add stats to replay metadata. | SC2 shows army graph, income graph, spending chart at end of replay. Even a simple table of totals would be valuable for AI developers analyzing performance. |
-| **Fog of war visualization** | Visual darkening/graying of areas not visible to a selected team. Currently FogOfWar toggle exists but only filters data for live mode, not replay. | High | Replay always shows full view. Per-team fog would require either: (1) per-team replay exports, or (2) client-side vision calculation from unit positions + vision radii. | Option 2 is feasible since unit positions and vision radii are known. Render as semi-transparent dark overlay on terrain. Marked as differentiator because it requires significant new rendering code. |
-| **Smooth unit rotation/facing** | Units currently face no particular direction (static meshes). Adding facing direction based on movement or attack target makes units feel alive. | Medium | Track previous position, compute facing angle, apply rotation to instanced mesh matrices. | `tempMatrix` in Units.tsx already sets position. Add rotation based on delta between current and previous position. For attacking units, face the target. |
-| **Screen shake on large events** | Brief camera shake when buildings explode or large battles occur. Adds weight to important moments. | Low | Apply small random offset to camera target for a few frames. Trigger on BuildingDestroyed events or when many units die in short timespan. | Very cheap to implement, high impact on "feel". Keep subtle -- 0.1-0.3 unit displacement for 200ms. |
-| **Kill feed / event log overlay** | Scrolling text log of key events: "Team A Marine killed by Team B Firebat", "Team A Barracks destroyed". SC2 has this in observer mode. | Low | Consume LOD1 events: `UnitDied`, `BuildingDestroyed`, `BuildingComplete`, `UpgradeComplete`. Display as scrolling text in corner of screen. | Low complexity, high information density. Developers love seeing exactly what happened. 5-8 recent events, auto-scroll, color-coded by team. |
-| **Upgrade indicators on HUD** | Show which upgrades each team has researched. Weapons 1/2/3, Armor 1/2/3, tech unlocks. | Low | `upgrades` array in gameStore (currently `[]` in replay). Need upgrades in replay data. Display as icons/badges on team panel. | SC2 observer shows upgrade icons per player. Simple icon grid. |
+### D-1: Unit Collision / Spacing
 
----
+| Aspect | Detail |
+|--------|--------|
+| **What** | Units cannot stack on the same position. Moving units push apart or route around occupied tiles. |
+| **Why Valuable** | Prevents the unrealistic "unit ball" where 20 units pile onto a single tile. Makes formations and positioning matter visually. Improves the feeling that units are physical objects. |
+| **Complexity** | HIGH |
+| **Server Impact** | MAJOR. This changes the simulation's movement system fundamentally. Current A* pathfinding treats all walkable tiles as passable regardless of unit occupancy. Adding collision requires: (1) An occupancy grid tracking which tiles have units. (2) Collision resolution when two units try to move to the same tile. (3) Handling of unit blocking during pathfinding (dynamic obstacles). (4) Push/nudge mechanics for stationary units in the way. |
+| **Viewer Impact** | None -- viewer just renders positions the server provides. |
+| **Dependencies** | Requires significant changes to `movement_system`, `chase_target_system`, and pathfinding. Must preserve determinism. |
+| **Notes** | This is the most complex feature in this list by a wide margin. It touches the core simulation loop. **Implementation tiers:** (Tier 1) Soft collision: units occupy space on an occupancy grid and pathfinding avoids occupied tiles, but no push mechanics. Units that end up on the same tile due to race conditions just coexist until one moves. (Tier 2) Hard collision with push: if a unit is blocking a tile, the blocking unit is nudged to an adjacent tile. (Tier 3) Full steering behaviors with separation forces. **Recommendation:** Tier 1 (occupancy-aware pathfinding) is sufficient for an AI-vs-AI game and dramatically reduces unit stacking. Tier 2+ is overkill for this project. The existing `GameMap.walkable` grid can be extended with a parallel `occupied` grid that is updated each tick from unit positions. A* can then treat occupied tiles as high-cost (not impassable) so units path around clusters but can still push through if needed. |
+
+### D-2: Auto-Attack / Threat Response
+
+| Aspect | Detail |
+|--------|--------|
+| **What** | Idle units in range of an enemy automatically acquire and attack the nearest visible threat without needing an explicit Attack command from the AI agent. |
+| **Why Valuable** | Currently, units stand idle while enemies walk past them unless the AI agent explicitly commands each unit to attack. This makes combat feel lifeless -- a Marine watching an enemy walk by 2 tiles away without firing. Auto-attack creates emergent combat that feels more natural. |
+| **Complexity** | Medium |
+| **Server Impact** | Moderate. Add a new `auto_attack_system` that runs after `chase_target_system`. For each alive unit that has no `AttackTarget` and no `MovementTarget` (i.e., idle), scan for the nearest visible enemy within attack range. If found, insert an `AttackTarget::Unit` component so the existing combat system handles the rest. Must respect fog of war (only attack visible enemies). |
+| **Viewer Impact** | None -- viewer just sees the resulting attacks via existing events. |
+| **Dependencies** | Depends on the existing `combat_system`, `chase_target_system`, and fog of war systems. Does NOT depend on unit collision. |
+| **Notes** | **Critical design decision:** Should auto-attacking units stay in place (hold position + attack) or chase the target? In StarCraft, idle units auto-attack AND chase. In this game, since AI agents control strategy, a "hold-fire" auto-attack (attack in range, but do not chase) may be better -- it prevents units from wandering off due to auto-behavior and gives the AI agent full control over positioning. The AI already has a `Hold` command; auto-attack should complement Hold by firing at targets in range without moving. **Targeting priority:** Nearest enemy first. Do not implement complex threat assessment -- keep it simple. Units with `AttackTarget` already set (explicitly commanded by agent) should NOT be overridden by auto-attack. **Gameplay impact on AI agents:** Currently agents must micromanage every single attack command. With auto-attack, agents can focus on positioning and macro. This is a significant quality-of-life improvement for LLM agents that struggle with high-frequency micro commands. |
+
+### D-3: Turret Rotation (Tank-specific)
+
+| Aspect | Detail |
+|--------|--------|
+| **What** | The Tank unit type's turret (upper cylinder + barrel) independently rotates to face the attack target, while the tank body faces the movement direction. |
+| **Why Valuable** | StarCraft's Siege Tank is iconic for its turret behavior. The current Tank geometry already has a distinct turret+barrel section. Making it rotate adds mechanical believability. |
+| **Complexity** | Medium-High |
+| **Server Impact** | None |
+| **Viewer Impact** | Significant. Currently Tank uses a single merged BufferGeometry rendered as one InstancedMesh. To rotate the turret independently, you would need to split the Tank into two InstancedMeshes (body + turret) with separate transform matrices. The turret mesh would need its own rotation derived from attack target direction. |
+| **Dependencies** | Requires TS-1 (unit facing) to be implemented first. Also requires knowing the attack target position for each Tank, which means either tracking `unit_under_attack` events or adding attack target data to the protocol. |
+| **Notes** | Consider deferring this. It requires restructuring Tank rendering from 1 InstancedMesh to 2, which complicates the rendering pipeline. The visual payoff is good but the implementation cost is high for a single unit type. A simpler visual cue: make the entire Tank mesh face the attack target when firing (already covered by TS-1). |
+
+### D-4: Movement Trail / Dust Effects
+
+| Aspect | Detail |
+|--------|--------|
+| **What** | Units leave a faint dust trail when moving, especially heavier units like Tanks and Marauders. |
+| **Why Valuable** | Adds visual weight to unit movement. Helps the viewer see where units have been and infer direction of travel. |
+| **Complexity** | Low |
+| **Server Impact** | None |
+| **Viewer Impact** | Use the existing wawa-vfx particle system. When a unit's interpolated position changes between frames, emit a small dust puff at the previous position. Scale particle count and size by unit type (Tank = more dust, Scout = less). |
+| **Dependencies** | None -- piggybacks on existing VFX infrastructure. |
+| **Notes** | Keep particle count low to avoid GPU pressure. 1-2 particles per moving unit per frame is sufficient. Could share the existing `deathBurst` emitter with different parameters or create a dedicated `moveDust` VFXParticles definition. |
 
 ## Anti-Features
 
-Features to explicitly NOT build. Common mistakes when building game viewers, or features that don't serve this product's audience.
+Features to explicitly NOT build. Common mistakes in this domain.
+
+### AF-1: Full Physics-Based Collision (Steering Behaviors / Boids)
 
 | Anti-Feature | Why Avoid | What to Do Instead |
 |--------------|-----------|-------------------|
-| **Map editor / terrain editor** | The map is server-defined (96x96 with fixed terrain from setup.rs). A map editor adds massive complexity for zero value -- the viewer is read-only. | Terrain is rendered from hardcoded positions matching the server. If maps change, update Terrain.tsx. |
-| **Live streaming / broadcast mode** | The product is local-only, developer-facing. Building OBS integration, stream overlays, or multi-viewer sync is premature. | Focus on single-user replay viewing. If broadcasting is needed later, use screen capture. |
-| **3D model importing / GLTF loading** | External 3D models add asset pipeline complexity (modeling, texturing, format conversion, loading). The viewer's aesthetic is procedural geometry -- keep it. | Use composed Three.js primitives (boxes, cylinders, spheres, cones). Distinct silhouettes from geometry composition, not imported meshes. |
-| **Sound effects / music** | Audio adds significant complexity (asset creation, loading, mixing, user preferences, browser autoplay policies). The viewer is primarily a visual analysis tool. | Skip audio entirely for v4.0. If desired later, add as a separate enhancement. Screen shake and visual effects communicate impact without sound. |
-| **Unit selection / click-to-inspect** | This is a replay viewer, not an interactive game client. Click-to-select implies interactivity that doesn't exist. Raycasting against instanced meshes is also complex. | Use hover tooltips or a persistent info panel showing data for the unit under cursor. Or skip entirely -- the army composition sidebar provides unit-level data. |
-| **Real-time performance profiler overlay** | FPS counters, draw call stats, memory usage. Developer tools, not spectator features. | Use browser DevTools or Three.js built-in stats (already available via drei Stats component if needed for debugging, but don't ship it in the UI). |
-| **Chat / commentary system** | No multiplayer spectator mode exists. Chat implies real-time multi-user viewing. | Skip entirely. This is a single-user replay tool. |
-| **Slow-motion below 0.5x** | Current speeds are [0.5, 1, 2, 4]. Going below 0.5x (e.g., 0.25x, 0.1x) creates the illusion of frame-by-frame analysis but the replay data is snapshot-based (one snapshot per ~100 ticks), so sub-0.5x just freezes between snapshots. | Keep 0.5x as minimum. If frame-by-frame is needed, implement tick-stepping (advance one snapshot at a time via arrow keys) instead of slower speed. |
-| **Picture-in-picture second camera** | Multiple 3D viewports split GPU resources and complicate the UI. The minimap (2D orthographic) serves the spatial awareness need. | Use a 2D minimap overlay instead of a second 3D viewport. |
-| **Fog of war per-team replay export** | Generating separate replay files per team doubles storage and export complexity. | Calculate fog client-side from unit positions + vision radii if fog visualization is desired. |
+| Implementing Reynolds-style steering behaviors (separation, alignment, cohesion) or continuous physics collision with forces, impulses, and overlap resolution | Massively complex to make deterministic at 10Hz fixed tick. Steering behaviors create oscillation and jittering at low tick rates. Would require rewriting the entire movement system. Boids-style flocking is designed for continuous-time simulation, not discrete grid-based movement. Performance risk with O(n^2) neighbor queries every tick for potentially 50+ units per team. | Use simple occupancy-grid collision (D-1 Tier 1). Mark tiles as occupied, make A* treat occupied tiles as high-cost. Accept that some stacking will occur at chokepoints. |
 
----
+### AF-2: Client-Side Fog of War Computation from Scratch
+
+| Anti-Feature | Why Avoid | What to Do Instead |
+|--------------|-----------|-------------------|
+| Having the viewer independently compute fog of war by running its own visibility grid and raycasting | The server already computes fog of war authoritatively. Duplicating this logic in the viewer creates divergence risk and doubles maintenance burden. The viewer does not have the full game state (only its team's observation). | Rely on the server's filtered observations for unit visibility. For the visual fog overlay on terrain, use the positions of visible friendly units + known vision radii to compute approximate visibility circles client-side. This is a visualization approximation, not a gameplay mechanic. |
+
+### AF-3: Ragdoll Death Physics
+
+| Anti-Feature | Why Avoid | What to Do Instead |
+|--------------|-----------|-------------------|
+| Implementing ragdoll or physics-driven death animations | Units are rendered as InstancedMesh with merged BufferGeometry. Ragdoll requires per-bone physics which is incompatible with instanced rendering. Would need to break out dying units into individual meshes with skeletal animation, which is a completely different rendering pipeline. CPU cost scales with simultaneous deaths. | Use procedural animation via transform tweens: scale-down, rotation (tip-over), fade-to-transparent. These work within the InstancedMesh paradigm by modifying the instance transform matrix over time. Combine with the existing particle burst for visual impact. |
+
+### AF-4: Complex Target Priority / Threat AI
+
+| Anti-Feature | Why Avoid | What to Do Instead |
+|--------------|-----------|-------------------|
+| Building a sophisticated threat assessment system with priority tags (focus fire, suppress, ignore), damage-per-second calculations, target switching heuristics | This is an AI-vs-AI game. The AI agents should make targeting decisions, not the simulation engine. Adding smart auto-targeting undermines the purpose of having AI agents compete. It also makes game balance harder to reason about. | Implement simple auto-attack (D-2) with "nearest visible enemy in range" targeting. No priority system. The AI agent can override auto-attack at any time with explicit Attack commands. Let the AI be smart, not the units. |
+
+### AF-5: Unit Animation (Walk Cycles, Attack Animations)
+
+| Anti-Feature | Why Avoid | What to Do Instead |
+|--------------|-----------|-------------------|
+| Adding skeletal animation / walk cycles / attack swing animations to units | Units are procedural geometry (merged BoxGeometry, SphereGeometry, CylinderGeometry). There are no skeletons, bones, or animation rigs. Adding them would require replacing the entire unit rendering system with GLTF models, skeletal animation, and AnimationMixer -- a multi-week effort that changes the visual identity of the game. | Use subtle procedural animation: bob up/down while moving (modify Y in transform), flash/scale-pulse on attack. These are cheap transforms on the instance matrix. The geometric art style is a deliberate choice, not a limitation to fix. |
 
 ## Feature Dependencies
 
 ```
-REMOVAL (must happen first):
-  Remove ControlPoints.tsx (component + store data)
-  Remove ResourceNodes.tsx (component + store data)
-  Remove VP display from Scoreboard.tsx
-  Remove VP from ReplayControls.tsx match info
-  └── Enables: Clean slate for new win condition display
+TS-1: Unit Facing (no deps)
+  |
+  +-- D-3: Turret Rotation (requires TS-1)
 
-DATA PIPELINE (enables visual features):
-  Update replay export (export.rs) to include:
-  ├── Per-team buildings in snapshots
-  ├── Per-team resources (minerals, gas, supply)
-  ├── Per-team upgrades
-  ├── LOD1 events (UnitDied, BuildingDestroyed, etc.)
-  └── Production queues
-  └── Enables: Economy overlay, army sidebar, event log, death effects
+TS-2: Selection Circles (no deps)
 
-VISUAL FOUNDATION (ground-up improvements):
-  Terrain visual upgrade
-  ├── Better vertex colors / texture
-  ├── Cliff rendering improvements
-  └── Ramp visualization
-  └── Enables: Everything else looks better on improved terrain
+TS-3: Fog Visualization (no deps, but benefits from knowing vision radii)
 
-  Distinct unit meshes (per type)
-  ├── Depends on: nothing (replace UNIT_GEOMETRIES)
-  └── Enables: Unit identification, rotation/facing
+TS-4: Death Animations (no deps)
 
-  Distinct building meshes (per type)
-  ├── Depends on: nothing (replace BUILDING_CONFIGS)
-  └── Enables: Building identification
+D-1: Unit Collision (no deps, but delays TS-1 if done first due to movement system changes)
 
-  Shadow tuning
-  ├── Depends on: terrain + mesh upgrades
-  └── Enables: Final visual polish
+D-2: Auto-Attack (no deps)
 
-COMBAT FEEDBACK (requires events pipeline):
-  Unit death effects
-  ├── Depends on: events in replay data
-  └── Enables: Kill feed, timeline markers
-
-  Attack visualization (lines/projectiles)
-  ├── Depends on: events in replay data OR proximity inference
-  └── Enables: Combat readability
-
-  Building destruction effects
-  ├── Depends on: events in replay data
-  └── Enables: Win condition clarity
-
-HUD & OVERLAY (independent of 3D scene):
-  Win condition display (building counts)
-  ├── Depends on: buildings in gameStore (already exists)
-  └── Replaces: VP scoreboard
-
-  Army composition sidebar
-  ├── Depends on: units in gameStore (already exists)
-  └── New component
-
-  Minimap
-  ├── Depends on: units + buildings in gameStore
-  └── New component (HTML Canvas or R3F View)
-
-  Kill feed / event log
-  ├── Depends on: events in replay data
-  └── New component
-
-  Camera keyboard shortcuts
-  ├── Depends on: nothing
-  └── Enhance existing OrbitControls
+D-4: Movement Trails (no deps)
 ```
 
----
+Key insight: Most features are independent. The only hard dependency is D-3 (Turret Rotation) requiring TS-1 (Unit Facing). Everything else can be parallelized or ordered by value.
 
 ## MVP Recommendation
 
-For the v4.0 visual overhaul, prioritize in this order:
+For MVP (first pass of this milestone), prioritize in this order:
 
-### Tier 1: Removal + Data Foundation (do first)
-1. **Remove VP/ControlPoints/ResourceNodes** -- clean slate
-2. **Update replay JSON export** -- include buildings, events, per-team resources
-3. **Win condition display** -- building counts replacing VP
+1. **TS-1: Unit Facing** -- Lowest effort, highest visual impact. Transforms units from "sliding chess pieces" to "moving game units." Pure viewer change, zero server risk.
 
-**Why first:** Removing legacy mechanics and fixing the data pipeline unblocks everything else. Without events in replay data, combat feedback features cannot work.
+2. **TS-2: Selection Circles** -- Low effort, high readability improvement. Pure viewer change. Makes team battles comprehensible.
 
-### Tier 2: Core Visual Polish (do second)
-4. **Distinct unit meshes** -- unit identification is fundamental
-5. **Distinct building meshes** -- building identification is fundamental
-6. **Terrain visual upgrade** -- the ground plane is 90% of screen area
-7. **Shadow tuning** -- makes everything look grounded
-8. **Team-colored base rings** -- unit ownership clarity
+3. **TS-4: Death Animations** -- Medium effort, solves the biggest visual gap (units vanishing). Pure viewer change. The particle system already exists, just needs a timed mesh fadeout.
 
-**Why second:** These are the highest-impact visual changes. After this tier, the viewer looks like a finished product rather than a prototype.
+4. **D-2: Auto-Attack** -- Medium effort, but dramatic gameplay improvement. Requires server change but the scope is contained (new system, no existing system changes). Makes matches far more interesting to watch.
 
-### Tier 3: Combat Readability (do third)
-9. **Unit death effects** -- flash + fade on death
-10. **Building destruction effects** -- collapse animation
-11. **Attack visualization** -- lines between combatants
-12. **Screen shake on destruction** -- weight and impact
+5. **TS-3: Fog Visualization** -- Medium-high effort. Important for completeness but functional without it (the toggle exists, units are already filtered server-side). The visual overlay is the missing piece.
 
-**Why third:** Combat is the core action. Making it visible transforms the viewer from "watch HP bars change" to "watch a battle".
+**Defer to post-MVP:**
+- **D-1: Unit Collision** -- HIGH complexity, touches the core movement system. Risk of breaking determinism. Significant testing burden. Should be its own milestone.
+- **D-3: Turret Rotation** -- Nice-to-have but requires restructuring Tank rendering. Low priority relative to effort.
+- **D-4: Movement Trails** -- Easy addition but lowest visual priority. Can be added any time.
 
-### Tier 4: Information Overlays (do fourth)
-13. **Army composition sidebar** -- what did my AI build?
-14. **Kill feed / event log** -- what just happened?
-15. **Camera keyboard shortcuts** -- navigation quality of life
-16. **Minimap** -- spatial awareness
+## Complexity Summary
 
-**Why fourth:** These are spectator quality-of-life features. They make the viewer informative, not just pretty.
+| Feature | Server | Viewer | Total | Risk |
+|---------|--------|--------|-------|------|
+| TS-1: Unit Facing | None | Low | **Low** | None |
+| TS-2: Selection Circles | None | Low-Med | **Low-Med** | None |
+| TS-3: Fog Visualization | Low | Med-High | **Medium-High** | Shader complexity |
+| TS-4: Death Animations | None | Medium | **Medium** | Timing/state management |
+| D-1: Unit Collision | HIGH | None | **HIGH** | Determinism, pathfinding regression |
+| D-2: Auto-Attack | Medium | None | **Medium** | Balance impact, agent interaction |
+| D-3: Turret Rotation | None | Med-High | **Med-High** | InstancedMesh restructuring |
+| D-4: Movement Trails | None | Low | **Low** | GPU particle budget |
 
-### Defer to post-v4.0:
-- **Particle effects for abilities** -- High complexity, diminishing returns
-- **Post-match statistics screen** -- Requires significant data aggregation work
-- **Fog of war visualization** -- Useful but computationally expensive
-- **Resource/economy overlay** -- Requires replay export changes that may be scoped out
-- **Camera auto-follow combat** -- Nice-to-have, not critical
-- **Smooth unit rotation/facing** -- Polish, not readability
-- **Match timeline with event markers** -- Requires solid event pipeline first
-- **Upgrade indicators** -- Low priority if army sidebar covers it
+## Implementation Notes by Feature
 
-### v4.0 Success Criteria:
-- Viewer looks polished (not like a debug tool)
-- Units and buildings are visually distinguishable by type
-- Combat is visible (you can see who is fighting whom)
-- Building destruction is dramatic (it's the win condition)
-- VP/control points are fully removed
-- Replays load seamlessly from JSON
-- Developer can understand their AI's strategy by watching the replay
+### TS-1: Unit Facing -- Key Implementation Detail
 
----
+The InterpolationBuffer (`viewer/src/systems/Interpolator.ts`) already computes `from` and `to` positions per unit. The facing angle is:
 
-## Current State Audit
+```typescript
+// In Units.tsx useFrame():
+const prev = interpolationBuffer.getPreviousPosition(key); // need to expose this
+const curr = interpolationBuffer.getInterpolatedPositions().get(key);
+if (prev && curr) {
+  const dx = curr.x - prev.x;
+  const dy = curr.y - prev.y;
+  if (dx * dx + dy * dy > 0.001) { // threshold to avoid jitter
+    lastFacing.set(key, Math.atan2(dx, dy)); // note: atan2(dx, dy) for Three.js Y-up rotation
+  }
+}
+const angle = lastFacing.get(key) ?? 0;
+tempMatrix.makeRotationY(angle);
+tempMatrix.setPosition(pos.x, 0.25, pos.y);
+tempScale.makeScale(UNIT_SCALE, UNIT_SCALE, UNIT_SCALE);
+tempMatrix.multiply(tempScale);
+```
 
-What exists today and its quality:
+### TS-4: Death Animations -- Key Implementation Detail
 
-| Component | Current State | v4.0 Target |
-|-----------|---------------|-------------|
-| Units.tsx | Box/sphere primitives, instanced rendering, interpolation works | Distinct per-type meshes, death effects, team rings |
-| Buildings.tsx | Box/cylinder/cone primitives, construction animation (scale+glow) | Distinct per-type meshes, destruction effects |
-| Terrain.tsx | PlaneGeometry with vertex colors (3 colors: low, high, obstacle) | Richer palette, subtle variation, better cliff visualization |
-| HealthBars.tsx | HTML overlay per entity, color-coded by HP% | Keep as-is (functional) |
-| Scoreboard.tsx | VP display (legacy) | Replace with building counts |
-| HUD.tsx | Scoreboard + fog toggle wrapper | Add army sidebar, kill feed |
-| ReplayControls.tsx | Play/pause, speed, scrub, match info with VP | Remove VP references, add event markers (stretch) |
-| ControlPoints.tsx | Rendered cylinders + rings | DELETE entirely |
-| ResourceNodes.tsx | Rendered cones + rings | DELETE entirely |
-| ProductionIndicators.tsx | HTML overlay with progress bar | Keep as-is (functional) |
-| MineralPatches.tsx | Static mineral cones + gas cylinders | Keep as-is (good visual quality) |
-| Viewer.tsx | Canvas with lighting, grid, orbit controls | Add keyboard controls, shadow tuning |
-| Battlefield.tsx | Groups all 3D components | Remove ControlPoints, ResourceNodes |
-| ReplayPlayer.ts | Loads JSON, feeds snapshots, events=[] | Feed events to viewer, include in replays |
-| Interpolator.ts | Smooth position interpolation | Keep as-is (works well) |
-| gameStore.ts | Full game state with units/buildings/etc | Remove VP/controlPoints, add event handling |
+Need a `dyingUnits` Map outside the React render cycle:
 
----
+```typescript
+// Separate from gameStore to avoid re-renders
+const dyingUnits = new Map<string, {
+  position: [number, number, number];
+  rotation: number;
+  unitType: string;
+  team: number;
+  startTime: number;
+  duration: number; // 0.8 seconds
+}>();
+```
 
-## Confidence Assessment
+In `useFrame()`, render dying units with:
+- Scale: lerp from 1.0 to 0.0 over duration
+- Y position: lerp downward (collapse effect)
+- Color: fade to dark
 
-| Area | Confidence | Reason |
-|------|------------|--------|
-| Table stakes features | HIGH | Based on SC2 observer mode (industry gold standard), cross-validated with AoE, LoL, CS2 spectator features. Every competitive game has these. |
-| Differentiators | MEDIUM | Based on SC2 observer tabs + inference about AI developer needs. No direct comparable product (AI RTS viewer) to validate against. |
-| Anti-features | HIGH | Based on understanding of product scope (local-only, developer audience, replay-focused) and codebase constraints (no model pipeline, no audio system). |
-| Complexity estimates | MEDIUM | Based on codebase analysis (existing Three.js/R3F patterns, existing component structure). Actual complexity depends on edge cases in instanced rendering and event pipeline changes. |
-| MVP ordering | HIGH | Based on dependency analysis (removals unblock, data pipeline enables, visual first then informational). |
+### D-2: Auto-Attack -- Key Implementation Detail
 
----
+New system in Rust (`src/systems/auto_attack.rs`):
+
+```rust
+// Runs after chase_target_system, before combat_system
+pub fn auto_attack_system(
+    mut commands: Commands,
+    idle_units: Query<(Entity, &Unit, &FixedPos), (With<Alive>, Without<AttackTarget>, Without<MovementTarget>)>,
+    potential_targets: Query<(Entity, &Unit, &FixedPos), With<Alive>>,
+    visibility: Res<TeamVisibility>,
+) {
+    // For each idle unit, find nearest visible enemy in attack range
+    // Insert AttackTarget::Unit if found
+    // Sort actions by entity bits for determinism
+}
+```
 
 ## Sources
 
-### Primary (HIGH confidence)
-- [Replay Features - Liquipedia SC2](https://liquipedia.net/starcraft2/Replay_Features) -- SC2 replay/observer feature list (production tab, army value, upgrades, units lost)
-- [StarCraft 2 Viewer Guide - Esportsvikings](https://www.esportsvikings.com/starcraft2/guides/sc2-viewer-guide) -- Observer UI tabs and hotkeys
-- [Custom Observer & Replay UI - TeamLiquid](https://tl.net/forum/starcraft-2/407771-custom-observer-and-replay-ui) -- Community observer mod features
-- [League of Legends Spectator Mode - Wiki](https://wiki.leagueoflegends.com/en-us/Spectator_Mode) -- Minimap, camera controls, team switching
-- [CS2 Replay Controls - Swap.gg](https://swap.gg/blog/cs2-replay-controls) -- Keyboard shortcuts, speed controls, free camera
-
-### Secondary (MEDIUM confidence)
-- [How to Create a Minimap in Three.js with R3F - Wawa Sensei](https://wawasensei.dev/tuto/how-to-build-a-minimap-with-threejs) -- Drei View component for multiple viewports
-- [Particles with React Three Fiber - Maxime Heckel](https://blog.maximeheckel.com/posts/the-magical-world-of-particles-with-react-three-fiber-and-shaders/) -- Particle system implementation in R3F
-- [Shadows in React Three Fiber - sbcode.net](https://sbcode.net/react-three-fiber/shadows/) -- Shadow implementation patterns
-- [UI Strategy Game Design - Game Developer](https://www.gamedeveloper.com/design/ui-strategy-game-design-dos-and-don-ts) -- RTS UI layout best practices
-
-### Codebase analysis (HIGH confidence)
-- Direct analysis of all viewer/src/components/*.tsx, viewer/src/store/*.ts, viewer/src/systems/*.ts
-- Direct analysis of src/types/event.rs (event system with LOD levels)
-- Direct analysis of src/cli/export.rs (replay JSON export format)
-- Direct analysis of src/server/observation.rs (observation data available to viewer)
+- [How to RTS: Avoidance Behaviours](https://howtorts.github.io/2014/01/14/avoidance-behaviours.html) -- comprehensive overview of RTS collision patterns
+- [Group Pathfinding & Movement in RTS Style Games](https://www.gamedeveloper.com/programming/group-pathfinding-movement-in-rts-style-games) -- flow fields and group movement
+- [Implementing Fog of War for RTS games](https://blog.gemserk.com/2018/08/27/implementing-fog-of-war-for-rts-games-in-unity-1-2/) -- shader-based fog overlay technique
+- [Fog of War Research](https://petermcp.github.io/FOW-research/) -- three-tier fog (unexplored/explored/visible)
+- [SC2 Turret Data](https://sc2mapster.fandom.com/wiki/Data/Turrets) -- StarCraft II turret rotation mechanics
+- [Grid-Based Collision](https://www.gamedev.net/forums/topic/504958-collision-detection-collision-avoidance-for-rts-games/4293386/) -- occupancy grid approaches
+- [Three.js Instanced Rendering](https://waelyasmina.net/articles/instanced-rendering-in-three-js/) -- InstancedMesh patterns
+- [RTS Game Design Fundamentals](https://gamedesignskills.com/game-design/real-time-strategy/) -- auto-attack and threat response conventions

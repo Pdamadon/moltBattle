@@ -1,821 +1,492 @@
-# Architecture Patterns: v4.0 Visual Overhaul, VP/CP Removal, Auto-Export
+# Architecture Patterns: v5.0 Game Fidelity Features
 
-**Domain:** Three.js viewer visual overhaul, Rust server dead code removal, replay auto-export
-**Researched:** 2026-02-20
-**Confidence:** HIGH (verified against existing codebase + official library docs)
+**Domain:** RTS game fidelity (unit collision, auto-attack, fog viz, death animations, selection circles)
+**Researched:** 2026-02-22
+**Confidence:** HIGH (based on direct codebase analysis + domain patterns)
 
-## Executive Summary
+## Current Architecture Summary
 
-v4.0 touches three architectural domains that are largely independent but share data contract boundaries. The viewer visual overhaul restructures how Three.js materials, shaders, lighting, and post-processing are organized in the React Three Fiber app. The server VP/CP removal strips dead systems and components from the Bevy ECS while preserving backward compatibility for existing replay files and protocol consumers. Auto-export JSON replays hooks into the match lifecycle orchestrator to eliminate the manual CLI step.
+The system has two distinct halves:
 
-**Key finding:** The viewer is architecturally well-structured for a visual overhaul. It already uses InstancedMesh for units (good), Zustand for state (good), and component separation for scene elements (good). The main gap is: all materials are inline `<meshStandardMaterial />` with no shared material system, no post-processing pipeline, and no custom shaders. The overhaul adds these layers without restructuring the component hierarchy.
+**Server (Rust/Bevy ECS):** Deterministic 10Hz tick simulation. Systems run in explicit order via `.before()`/`.after()` chains in a single-threaded `Schedule`. State lives in ECS components (`FixedPos`, `Health`, `Alive`, `AttackTarget`, `MovementTarget`, `AttackState`, `FixedVel`) and resources (`GameMap`, `TeamVisibility`, `EventLog`, `SimRng`). The `GameMap` has a flat `walkable: Vec<bool>` grid with A\* pathfinding. `TeamVisibility` holds per-team `VisibilityGrid` with `reveal_circle()`/`hide_circle()`. Events use a 3-tier LOD system (LOD0=fine-grained, LOD1=viewer, LOD2=summary).
 
-**Key finding:** VP/CP removal is straightforward because VP is already vestigial -- `WinReason::VpThreshold` is marked as "Legacy -- no longer triggered (kept for replay compat)" in `game_state.rs`. The primary win condition is already Elimination. Removal requires careful serde handling in snapshot deserialization for old replays.
+**Viewer (React + R3F + Three.js):** Receives `ObserveMessage` snapshots (via WebSocket or ReplayPlayer). `gameStore` (Zustand) holds current state. `InterpolationBuffer` stores last 5 snapshots with 150ms render delay for smooth position interpolation at 60fps. Units render via `InstancedMesh` per unit type, updating positions each frame from interpolated data. VFX events flow through `vfxStore` (push/drain pattern) to `CombatVFX` which emits particles via `wawa-vfx`. `AttackLines` renders flash-lines from attacker to target. `HealthBars` uses `@react-three/drei` `Html` components for DOM-based HP bars.
 
-## Recommended Architecture
-
-### Overall Architecture (After v4.0)
-
-```
-Viewer (TypeScript/React)
-  Canvas (R3F)
-    Lighting (dedicated component)
-    Battlefield
-      Terrain (custom shader material)
-      MineralPatches (shared emissive material)
-      Buildings (instanced, team-colored material)
-      Units (instanced, custom shader material per type)
-      ResourceNodes (shared material)
-      HealthBars (Html overlay, unchanged)
-      ProductionIndicators (Html overlay, unchanged)
-    EffectComposer (post-processing)
-      Bloom
-      ToneMapping
-    OrbitControls
-
-Server (Rust/Bevy ECS)
-  Systems: 24 -> 22 (capture_system and vp_generation_system removed)
-  Components: ControlPoint removed, ResourceNode preserved
-  Resources: MatchState.vp/owned_objectives zeroed but kept in struct
-  Protocol: control_points/vp fields emit empty/zero (backward compat)
-  Replay: snapshot deserialization uses #[serde(default)] for removed fields
-  Auto-export: orchestrator.run() writes JSON alongside .mbreplay
-```
-
-### Component Boundaries
-
-| Component | Responsibility | Communicates With |
-|-----------|---------------|-------------------|
-| `Viewer.tsx` | Canvas, lighting, camera, post-processing | Battlefield, EffectComposer |
-| `Battlefield.tsx` | Scene graph root for game entities | All entity components |
-| `Units.tsx` | Instanced rendering of all unit types | gameStore (positions), materials lib |
-| `Buildings.tsx` | Per-building mesh rendering | gameStore (building state), materials lib |
-| `Terrain.tsx` | Ground plane with custom shader | None (static after init) |
-| `materials/` (NEW) | Shared material definitions | All renderable components |
-| `shaders/` (NEW) | GLSL shader source files | materials/ |
-| `MatchOrchestrator` (Rust) | Match lifecycle, auto-export trigger | ReplayRecorder, JSON exporter |
-| `observation.rs` (Rust) | Protocol message construction | Reads from ECS world |
-| `snapshot.rs` (Rust) | Replay snapshot serialization | WorldStateData (serde) |
-
-### Data Flow
-
-**Viewer rendering pipeline (current):**
-```
-gameStore.units -> Units.tsx -> InstancedMesh(meshStandardMaterial) -> WebGL
-```
-
-**Viewer rendering pipeline (v4.0):**
-```
-gameStore.units -> Units.tsx -> InstancedMesh(unitShaderMaterial) -> WebGL
-                                                                      |
-                                                              EffectComposer
-                                                                      |
-                                                            Bloom + ToneMapping
-                                                                      |
-                                                                   Screen
-```
-
-**Auto-export data flow:**
-```
-MatchOrchestrator.run()
-  -> match ends
-  -> ReplayRecorder.finish() -> .mbreplay file (existing)
-  -> export_replay_to_json() -> .json file (NEW: automatic)
-```
-
-## Pattern 1: Material Library for Reusability
-
-### What
-Centralize material definitions into a `viewer/src/materials/` directory with shared, memoized material instances. Replace inline `<meshStandardMaterial />` declarations with imported material references.
-
-### Why
-Currently every component creates its own materials inline. This causes:
-- Duplicate material objects on the GPU (8 unit types each create their own `meshStandardMaterial`)
-- No consistent visual language (team colors defined in 4 different files)
-- Impossible to add shader effects without touching every component
-- No material reuse across component boundaries
-
-### Structure
-
-```
-viewer/src/materials/
-  index.ts           -- Re-exports all materials
-  teamColors.ts      -- Canonical team color definitions
-  unitMaterials.ts   -- Per-unit-type materials (MeshStandardMaterial or custom)
-  buildingMaterials.ts  -- Building materials with construction state support
-  terrainMaterial.ts    -- Custom shader material for terrain
-  resourceMaterials.ts  -- Mineral, gas, resource node materials
-```
-
-### Implementation
-
-```typescript
-// materials/teamColors.ts
-import * as THREE from 'three';
-
-export const TEAM_COLORS = {
-  0: new THREE.Color(0x3b82f6),  // Blue
-  1: new THREE.Color(0xef4444),  // Red
-} as const;
-
-export const DEAD_COLOR = new THREE.Color(0x666666);
-
-// materials/unitMaterials.ts
-import * as THREE from 'three';
-
-// Shared across all unit InstancedMesh instances
-// One material per unit type allows per-type visual differentiation
-export const unitMaterial = new THREE.MeshStandardMaterial({
-  roughness: 0.4,
-  metalness: 0.6,
-  // Per-instance color set via instanceColor attribute
-});
-
-// For emissive glow on special units (Disruptor, energy units)
-export const emissiveUnitMaterial = new THREE.MeshStandardMaterial({
-  roughness: 0.3,
-  metalness: 0.7,
-  emissive: new THREE.Color(0x6366f1),
-  emissiveIntensity: 0.5,
-});
-```
-
-### Migration Path
-1. Create `materials/teamColors.ts` -- extract team color constants from Units.tsx, Buildings.tsx, ControlPoints.tsx, ResourceNodes.tsx
-2. Create `materials/unitMaterials.ts` -- replace inline `<meshStandardMaterial />` in Units.tsx
-3. Create `materials/buildingMaterials.ts` -- replace inline materials in Buildings.tsx
-4. Create `materials/resourceMaterials.ts` -- replace inline materials in MineralPatches.tsx, ResourceNodes.tsx
-5. Each component imports from materials/ instead of defining inline
-
-### Performance Consideration
-Shared material instances mean the GPU uploads one material object that multiple meshes reference. This is already partially happening with InstancedMesh (which shares material across instances), but currently each UnitTypeGroup creates a new `meshStandardMaterial` on render. Memoized materials fix this.
-
-## Pattern 2: Post-Processing Pipeline
-
-### What
-Add `@react-three/postprocessing` EffectComposer with Bloom and ToneMapping effects to the existing Canvas without disrupting the current render pipeline.
-
-### Why
-The viewer currently renders with flat lighting and no post-processing effects. Adding bloom creates visual feedback for:
-- Emissive mineral patches (already have emissiveIntensity but no bloom to amplify it)
-- Construction glow on buildings (yellow emissive during construction)
-- Combat effects (damage, abilities) in future iterations
-- Overall scene polish (tone mapping for better color)
-
-### Integration Point
-
-Post-processing wraps around existing scene content inside the Canvas. It does NOT require restructuring any existing components.
-
-```typescript
-// Viewer.tsx (modified)
-import { EffectComposer, Bloom, ToneMapping } from '@react-three/postprocessing';
-import { ToneMappingMode } from 'postprocessing';
-
-export default function Viewer() {
-  return (
-    <Canvas camera={{ position: [48, 70, 85], fov: 50 }} shadows>
-      {/* Lighting -- extracted to dedicated section */}
-      <SceneLighting />
-
-      {/* Grid overlay (unchanged) */}
-      <Grid ... />
-
-      {/* Game entities (unchanged) */}
-      <Battlefield />
-
-      {/* Post-processing (NEW) */}
-      <EffectComposer>
-        <Bloom
-          luminanceThreshold={1}    // Only bloom materials with color > 1.0
-          luminanceSmoothing={0.9}
-          intensity={0.5}
-          mipmapBlur
-        />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      </EffectComposer>
-
-      {/* Camera controls (unchanged) */}
-      <OrbitControls ... />
-    </Canvas>
-  );
-}
-```
-
-### How Bloom Is Selective
-
-Bloom with `luminanceThreshold={1}` is selective by default. Only materials with color values exceeding 1.0 (HDR range) will glow. This is controlled per-material by setting `emissiveIntensity > 1` on materials that should bloom:
-
-```typescript
-// Mineral patches glow
-<meshStandardMaterial
-  color="#60a5fa"
-  emissive="#3b82f6"
-  emissiveIntensity={2.0}   // > 1.0 = will bloom
-/>
-
-// Buildings during construction glow
-<meshStandardMaterial
-  emissive="#fbbf24"
-  emissiveIntensity={isConstructing ? 2.0 : 0}
-/>
-
-// Normal units do NOT glow
-<meshStandardMaterial
-  roughness={0.4}
-  metalness={0.6}
-  // No emissive or emissiveIntensity < 1 = no bloom
-/>
-```
-
-### Package Requirements
-
-```bash
-npm install @react-three/postprocessing postprocessing
-```
-
-Current Three.js version is `^0.171.0`. `@react-three/postprocessing` v3.x is compatible with Three.js r150+. Version pinning recommended:
-
-```json
-"@react-three/postprocessing": "^3.0.0",
-"postprocessing": "^6.37.0"
-```
-
-### Performance Impact
-EffectComposer adds one additional render pass. With Bloom using `mipmapBlur`, the performance cost is approximately 1-2ms per frame at 1080p. For a scene with ~100 entities (most instanced), this is negligible. The `flat` prop on Canvas should be removed when adding tone mapping (they conflict).
-
-## Pattern 3: Lighting Architecture
-
-### What
-Extract lighting into a dedicated component and enhance from the current basic setup (ambient + single directional) to a more polished configuration.
-
-### Current State
-
-```typescript
-// Viewer.tsx (current)
-<ambientLight intensity={0.6} />
-<directionalLight
-  position={[60, 80, 60]}
-  intensity={0.8}
-  castShadow
-  shadow-mapSize-width={2048}
-  shadow-mapSize-height={2048}
-/>
-```
-
-### Recommended Architecture
-
-```typescript
-// components/SceneLighting.tsx (NEW)
-export default function SceneLighting() {
-  return (
-    <>
-      {/* Ambient fill -- slightly blue for depth */}
-      <ambientLight intensity={0.3} color="#b4c6e7" />
-
-      {/* Primary directional -- warm sun */}
-      <directionalLight
-        position={[60, 80, 40]}
-        intensity={1.2}
-        color="#fff5e6"
-        castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-        shadow-camera-left={-60}
-        shadow-camera-right={60}
-        shadow-camera-top={60}
-        shadow-camera-bottom={-60}
-        shadow-bias={-0.001}
-      />
-
-      {/* Fill light from opposite side -- cool blue */}
-      <directionalLight
-        position={[-40, 40, -30]}
-        intensity={0.3}
-        color="#7aa2d6"
-      />
-
-      {/* Rim/back light for unit silhouettes */}
-      <directionalLight
-        position={[0, 20, -60]}
-        intensity={0.2}
-        color="#ffffff"
-      />
-    </>
-  );
-}
-```
-
-### Rationale
-- Three-point lighting (key, fill, rim) creates depth and visual separation between units and terrain
-- Warm key + cool fill creates natural color contrast
-- Shadow bias prevents shadow acne on terrain plane
-- Ambient reduced from 0.6 to 0.3 (post-processing tone mapping compensates)
-- `flat` prop removed from Canvas to enable proper tone mapping
-
-## Pattern 4: Scene Graph for 100+ Entity Performance
-
-### What
-Maintain the existing instanced rendering pattern for units while ensuring new visual features do not create per-entity draw calls.
-
-### Current Performance Profile
-
-The viewer already uses good patterns:
-- **Units:** InstancedMesh per unit type (8 instances max, ~22 units total = 8 draw calls)
-- **Buildings:** Individual meshes per building (up to ~20 buildings = 20 draw calls)
-- **Terrain:** Single PlaneGeometry (1 draw call)
-- **Mineral patches:** Individual meshes (36 = 36 draw calls)
-- **Health bars:** Html overlay via drei (DOM, not WebGL)
-
-**Total draw calls estimate:** ~70 (well under the 200-300 performance budget for 60fps)
-
-### Optimization Opportunities for v4.0
-
-**Buildings -- switch to InstancedMesh:**
-Currently Buildings.tsx renders each building as an individual `<mesh>`. With 8 building types and up to 20+ buildings per team, this could reach 40+ draw calls. Switch to instanced rendering grouped by building type (same pattern as Units.tsx):
-
-```typescript
-// Buildings.tsx (v4.0 pattern)
-function BuildingTypeGroup({ buildingType, buildings }) {
-  const meshRef = useRef<THREE.InstancedMesh>(null);
-  const tempMatrix = useMemo(() => new THREE.Matrix4(), []);
-
-  useFrame(() => {
-    buildings.forEach((building, i) => {
-      tempMatrix.makeScale(1, building.construction_progress / 100, 1);
-      tempMatrix.setPosition(centerX, heightOffset, centerY);
-      meshRef.current.setMatrixAt(i, tempMatrix);
-      meshRef.current.setColorAt(i, teamColor);
-    });
-    meshRef.current.instanceMatrix.needsUpdate = true;
-  });
-
-  return (
-    <instancedMesh ref={meshRef} args={[geometry, material, buildings.length]}>
-      {/* material from materials/ library */}
-    </instancedMesh>
-  );
-}
-```
-
-**Mineral patches -- switch to InstancedMesh:**
-36 identical cone meshes can be one instanced draw call. Static positions mean instance matrix only needs to be set once on mount, not per frame.
-
-### Draw Call Budget (v4.0)
-
-| Entity Type | Current | v4.0 | Draw Calls |
-|-------------|---------|------|-----------|
-| Terrain | Mesh | Mesh | 1 |
-| Grid | Mesh | Mesh | 1 |
-| Units (8 types) | Instanced | Instanced | 8 |
-| Buildings (8 types) | Individual | Instanced | 8 |
-| Mineral patches | Individual | Instanced | 1 |
-| Gas geysers | Individual | Instanced | 1 |
-| Resource nodes | Individual | Individual | ~4 |
-| Health bars | DOM overlay | DOM overlay | 0 |
-| Post-processing | n/a | EffectComposer | +1 pass |
-| **Total** | **~70** | **~25** | **Significant reduction** |
-
-## Pattern 5: Removing VP/ControlPoints from Bevy ECS
-
-### What
-Remove the capture_system, vp_generation_system, ControlPoint component, and related event types from the server while maintaining backward compatibility for:
-1. Existing `.mbreplay` files (binary, postcard-serialized)
-2. Existing JSON replay exports
-3. Protocol messages consumed by viewer and agents
-
-### Removal Scope
-
-**Files to delete entirely:**
-- `src/systems/objectives.rs` -- capture_system, vp_generation_system, spawn_control_points
-
-**Components to remove:**
-- `src/components/objective.rs` -- Remove `ControlPoint` struct (keep `ResourceNode`, `Channeling`)
-
-**Types to remove from active use (keep for serde compat):**
-- `src/types/event.rs` -- Keep `ObjectiveCaptured`, `ObjectiveNeutralized`, `CaptureProgressChanged` enum variants but they will never be emitted
-- `src/resources/game_state.rs` -- Keep `WinReason::VpThreshold` variant (already marked legacy)
-
-### Serde Backward Compatibility Strategy
-
-**The critical constraint:** `WorldStateData` in `snapshot.rs` includes `control_points: Vec<ControlPointData>`. Old replays have serialized control point data. If we remove `ControlPointData` from the struct, deserialization of old replays will fail.
-
-**Pattern: Keep struct, emit empty:**
-
-```rust
-// snapshot.rs -- KEEP the struct for deserialization
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ControlPointData {
-    pub id: u8,
-    pub position: (usize, usize),
-    pub owner: Option<u8>,
-    pub capture_progress: i32,
-    pub vp_accumulator: u32,
-}
-
-// WorldStateData -- KEEP the field
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WorldStateData {
-    pub tick: u64,
-    pub match_state: MatchStateData,
-    pub units: Vec<UnitStateData>,
-    pub control_points: Vec<ControlPointData>,  // Always empty in v4.0+
-    pub resource_nodes: Vec<ResourceNodeData>,
-}
-
-// serialize_world_state -- CHANGE: skip the ControlPoint query
-pub fn serialize_world_state(world: &mut World) -> WorldStateData {
-    // ... units, match_state, resource_nodes as before ...
-
-    WorldStateData {
-        tick,
-        match_state,
-        units,
-        control_points: vec![],  // Always empty now
-        resource_nodes,
-    }
-}
-```
-
-**Why this works:**
-- Old replays with `control_points: [...]` deserialize fine (struct still exists)
-- New replays with `control_points: []` serialize fine (empty vec is valid)
-- postcard handles Vec length naturally (0-length = no bytes for elements)
-- No version flag needed in the replay format
-
-### MatchState Backward Compatibility
-
-```rust
-// game_state.rs
-#[derive(Resource, Debug, Clone)]
-pub struct MatchState {
-    pub phase: MatchPhase,
-    pub vp: [u32; 2],                    // KEEP: zeroed, used for TimeLimit tiebreaker display
-    pub winner: Option<u8>,
-    pub win_reason: Option<WinReason>,
-    pub owned_objectives: [u8; 2],       // KEEP: always [0, 0], serde compat
-}
-```
-
-**vp field**: Keep but always `[0, 0]`. The `check_time_limit_with_tiebreaker` function uses resource value tiebreaker, not VP. The VP field is still sent in protocol `MatchEnd.final_vp` and replay metadata. Changing it to `[0, 0]` is correct behavior since no VP is generated.
-
-**owned_objectives field**: Keep but always `[0, 0]`. Same rationale.
-
-### Protocol Backward Compatibility
-
-```rust
-// protocol.rs ServerMessage::Observe
-Observe {
-    // ...existing fields...
-    control_points: Vec<ControlPointSnapshot>,  // KEEP: always empty vec
-    vp: [u32; 2],                               // KEEP: always [0, 0]
-    // ...
-}
-```
-
-**Viewer impact:**
-- `gameStore.ts` still has `controlPoints` and `vp` fields -- they receive empty/zero values
-- `ControlPoints.tsx` renders nothing when `controlPoints` is empty (already handles this)
-- `Scoreboard.tsx` shows `vp: [0, 0]` -- remove VP display in v4.0 viewer update
-
-**Agent impact:**
-- Agents receive `control_points: []` and `vp: [0, 0]` -- benign
-- No agent code change required (empty arrays are valid)
-
-### System Ordering After Removal
-
-**Current (24 systems, 2 add_systems blocks):**
-```rust
-schedule.add_systems((
-    fog_system,
-    chase_target_system.after(fog_system),
-    movement_system.after(chase_target_system),
-    combat_system.after(movement_system),
-    unit_vs_building_combat_system.after(combat_system),
-    death_system.after(unit_vs_building_combat_system),
-    capture_system.after(death_system),              // REMOVE
-    vp_generation_system.after(capture_system),      // REMOVE
-    channeling_system.after(vp_generation_system),   // FIX: .after(death_system)
-    resource_respawn_system.after(channeling_system),
-    buff_tick_system.after(resource_respawn_system),
-    cooldown_tick_system.after(buff_tick_system),
-));
-```
-
-**After removal (22 systems):**
-```rust
-schedule.add_systems((
-    fog_system,
-    chase_target_system.after(fog_system),
-    movement_system.after(chase_target_system),
-    combat_system.after(movement_system),
-    unit_vs_building_combat_system.after(combat_system),
-    death_system.after(unit_vs_building_combat_system),
-    channeling_system.after(death_system),           // Chain reconnected
-    resource_respawn_system.after(channeling_system),
-    buff_tick_system.after(resource_respawn_system),
-    cooldown_tick_system.after(buff_tick_system),
-));
-```
-
-**Critical:** The `.after()` chain must be reconnected. `channeling_system` currently depends on `vp_generation_system` which depends on `capture_system` which depends on `death_system`. After removal, `channeling_system.after(death_system)` closes the gap.
-
-### Event Type Cleanup
-
-In `src/types/event.rs`, the following variants reference objectives:
-- `CaptureProgressChanged` (LOD0)
-- `ObjectiveCaptured` (LOD1)
-- `ObjectiveNeutralized` (LOD1)
-- `VpMilestone` (LOD2)
-
-**Keep all variants in the enum.** They are `#[derive(Serialize, Deserialize)]` and removing them would break deserialization of old event logs. They simply will never be emitted by new code.
-
-In `observation.rs`, remove the match arms that handle `ObjectiveCaptured` and `ObjectiveNeutralized` in the event filtering, or leave them as unreachable dead code (compiler will warn but not error since match is non-exhaustive via `_ => false`).
-
-### Observation Builder Cleanup
-
-In `src/server/observation.rs`, the control point query block:
-
-```rust
-// Query control points -- SIMPLIFY
-let control_points: Vec<ControlPointSnapshot> = vec![];
-// Remove the entire cp_query block
-```
-
-Remove the `use crate::components::objective::ControlPoint` import (keep ResourceNode, Channeling).
-
-### CLI Export Cleanup
-
-In `src/cli/export.rs`, the `ExportControlPoint` struct and conversion logic should produce empty arrays for new replays but still handle old replay data that contains control point snapshots. The existing code already handles this correctly since it reads from `world_data.control_points` which will be empty for new replays.
-
-## Pattern 6: Auto-Export JSON Replays
-
-### What
-After a match completes and the `.mbreplay` binary is saved, automatically run the JSON export and save the `.json` file alongside it.
-
-### Integration Point
-
-The match lifecycle in `orchestrator.rs` already has the exact hook point:
-
-```rust
-// orchestrator.rs, MatchOrchestrator::run(), lines 164-178
-// Finish recording and save replay file
-if let Some(recorder) = self.recorder.take() {
-    match recorder.finish(self.sim.world_mut()) {
-        Ok(Some(path)) => {
-            tracing::info!("Replay saved to {:?}", path);
-            // NEW: Auto-export JSON
-            let json_path = path.with_extension("json");
-            match crate::cli::export::export_replay_to_json_file(&path, &json_path) {
-                Ok(()) => tracing::info!("JSON replay exported to {:?}", json_path),
-                Err(e) => tracing::error!("Failed to export JSON replay: {}", e),
-            }
-        }
-        Ok(None) => { /* no path, no auto-export */ }
-        Err(e) => tracing::error!("Failed to save replay: {}", e);
-    }
-}
-```
-
-### Required Change to export.rs
-
-Currently `export_replay_to_json` writes to stdout. Add a file-output variant:
-
-```rust
-// cli/export.rs
-/// Export replay file to JSON file on disk
-pub fn export_replay_to_json_file(
-    replay_path: &Path,
-    output_path: &Path,
-) -> Result<(), Box<dyn Error>> {
-    let replay = ReplayFile::load(replay_path)?;
-    let export = build_export(&replay)?;
-    let file = std::fs::File::create(output_path)?;
-    serde_json::to_writer(file, &export)?;
-    Ok(())
-}
-
-/// Export replay file to JSON on stdout (existing behavior)
-pub fn export_replay_to_json(path: &Path) -> Result<(), Box<dyn Error>> {
-    let replay = ReplayFile::load(path)?;
-    let export = build_export(&replay)?;
-    serde_json::to_writer_pretty(std::io::stdout(), &export)?;
-    println!();
-    Ok(())
-}
-
-/// Build export structure from replay (shared logic)
-fn build_export(replay: &ReplayFile) -> Result<ReplayExport, Box<dyn Error>> {
-    // ... existing conversion logic extracted here ...
-}
-```
-
-### Export Format Update
-
-The current export in `export.rs` has a bug in unit type mapping (maps to old v1.0 types):
-
-```rust
-// CURRENT (wrong for v2.0+)
-let unit_type = match u.unit_type {
-    0 => "tank",
-    1 => "skirmisher",  // Wrong: should be "marine"
-    2 => "disruptor",   // Wrong: should be "marauder"
-    3 => "scout",       // Wrong: should be "tank"
-    _ => "unknown",
-};
-```
-
-The correct mapping matches `UnitStateData.unit_type` to the v2.0 unit type enum:
-
-```rust
-// CORRECT (v2.0+)
-let unit_type = match u.unit_type {
-    0 => "worker",
-    1 => "marine",
-    2 => "marauder",
-    3 => "tank",
-    4 => "firebat",
-    5 => "scout",
-    6 => "disruptor",
-    7 => "sniper",
-    _ => "unknown",
-};
-```
-
-This must be fixed as part of auto-export, otherwise the viewer receives wrong unit types from exported JSON.
-
-### Export Snapshot Enhancement for Buildings
-
-The current `ExportSnapshot` struct does not include buildings. The viewer's `ReplayPlayer.ts` already handles `snapshot.buildings` as optional (`snapshot.buildings || []`). Add building export:
-
-```rust
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct ExportSnapshot {
-    tick: u64,
-    units: Vec<ExportUnit>,
-    control_points: Vec<ExportControlPoint>,  // Empty for v4.0+
-    resource_nodes: Vec<ExportResourceNode>,
-    vp: [u32; 2],                             // [0, 0] for v4.0+
-    buildings: Vec<ExportBuilding>,           // NEW
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct ExportBuilding {
-    building_id: u16,
-    building_type: String,
-    x: usize,
-    y: usize,
-    hp: i32,
-    max_hp: i32,
-    team: u8,
-    is_constructing: bool,
-    construction_progress: u8,
-}
-```
-
-**Note:** The snapshot `WorldStateData` does not currently include building data. This is a known limitation -- the snapshot system was designed pre-RTS expansion. For v4.0, building data could be added to `WorldStateData` (requires replay format version bump) OR building state could be reconstructed by replaying actions from the initial snapshot (complex). Recommend: add building data to `WorldStateData` and bump `CURRENT_FORMAT_VERSION` to 2, with loader supporting both v1 and v2.
-
-## Anti-Patterns to Avoid
-
-### Anti-Pattern 1: Shader Per Entity
-**What:** Creating a custom ShaderMaterial instance for each unit/building
-**Why bad:** Defeats instancing, causes hundreds of material compilations, kills performance
-**Instead:** Use one shared material per entity type. Set per-instance variation via instanceColor or instanced buffer attributes. For custom shaders, use `drei`'s `shaderMaterial` helper which creates a single material class.
-
-### Anti-Pattern 2: React State for Frame-Rate Updates
-**What:** Using `useState` or Zustand state updates inside `useFrame` callbacks
-**Why bad:** React re-renders are expensive (~16ms) and should not happen every frame. The current `HealthBars.tsx` already has this problem (calls `setInterpolatedUnits` inside `useFrame`).
-**Instead:** Use `useRef` for per-frame mutable data. Only trigger React re-renders when game state changes (new Observe message), not every frame. Interpolation data should live in refs, not state.
-
-### Anti-Pattern 3: Removing Serde Fields from Serialized Structs
-**What:** Deleting fields from `ControlPointData`, `ControlPointSnapshot`, or `WorldStateData` to "clean up"
-**Why bad:** Breaks deserialization of all existing replays. postcard is not self-describing -- it relies on field order and count matching exactly.
-**Instead:** Keep fields in structs, emit empty/default values. Mark with comments as deprecated. Only remove after a replay format version bump with explicit migration.
-
-### Anti-Pattern 4: Removing Enum Variants from Serde Enums
-**What:** Removing `WinReason::VpThreshold`, `GameEvent::ObjectiveCaptured` etc. from enums
-**Why bad:** serde(rename_all) and serde(tag) encode variant names/indices. Removing variants changes the deserialization mapping for all variants after the removed one (in tag-based enums, variant order matters for some formats).
-**Instead:** Keep variants, add `#[allow(dead_code)]` if needed. They are never constructed but must remain for deserialization of old data.
-
-### Anti-Pattern 5: Post-Processing Without Tone Mapping
-**What:** Adding Bloom without ToneMapping
-**Why bad:** HDR values above 1.0 (used to control bloom) will clip to white without tone mapping. Scene looks washed out.
-**Instead:** Always pair Bloom with ToneMapping (ACES_FILMIC recommended). Remove `flat` prop from Canvas which forces linear color space and conflicts with tone mapping.
-
-## Scalability Considerations
-
-| Concern | Current (100 entities) | Future (200+ entities) |
-|---------|----------------------|----------------------|
-| Draw calls | ~70 (adequate) | ~25 with instancing (excellent) |
-| GPU materials | ~20 duplicates | ~10 shared (material library) |
-| DOM health bars | ~50 Html overlays | Performance risk at 200+; consider WebGL billboards |
-| Shadow map | 2048x2048 (adequate) | May need 4096x4096 or CSM for larger maps |
-| Post-processing | ~2ms (negligible) | ~3ms with more effects (still acceptable) |
-| State updates | Every tick (10Hz) | Every tick (10Hz) -- Zustand batch updates help |
-
-**Performance threshold to watch:** Html-based health bars (via drei `<Html>`) create DOM elements per entity. At 100 entities this is fine. At 200+ entities, consider switching to WebGL billboards rendered as textured quads in a single instanced draw call. This is a v5.0+ concern, not v4.0.
-
-## Viewer Component Removal: ControlPoints.tsx
-
-### What
-Remove `ControlPoints.tsx` from the scene and clean up related state.
-
-### Changes Required
-
-1. **Delete** `viewer/src/components/ControlPoints.tsx`
-2. **Modify** `viewer/src/components/Battlefield.tsx` -- Remove ControlPoints import and `<ControlPoints />`
-3. **Modify** `viewer/src/store/gameStore.ts` -- Keep `controlPoints` field in state (protocol still sends it as empty), but it can be removed from the interface if we want to be aggressive. Safer: keep field, remove from UI.
-4. **Modify** `viewer/src/types/protocol.ts` -- Keep `ControlPointSnapshot` interface (protocol backward compat), but mark deprecated
-5. **Modify** `viewer/src/components/Scoreboard.tsx` -- Remove VP display. Show tick and winner only. The VP numbers will always be 0.
-6. **Modify** `viewer/src/systems/ReplayPlayer.ts` -- Keep `control_points` handling for old replay compat (already handles `|| []`)
-
-### Scoreboard Redesign
-
-Replace VP-centric scoreboard with army/economy summary:
-
-```typescript
-// Current: "Team A: 150 VP | Tick 5432 | 230 VP: Team B"
-// v4.0:   "Team A | Tick 5432 | Team B"
-//         (VP display removed since it's always 0)
-```
-
-## Suggested Build Order
-
-Based on dependency analysis:
-
-```
-Phase 1: Server VP/CP Removal (Rust)
-  - Remove capture_system, vp_generation_system from tick.rs schedule
-  - Delete systems/objectives.rs
-  - Remove ControlPoint from components/objective.rs (keep ResourceNode)
-  - Remove spawn_control_points call from setup
-  - Fix system ordering chain (channeling_system.after(death_system))
-  - Zero out vp/owned_objectives in MatchState
-  - Empty control_points in observation builder
-  - Keep all serde structs for backward compat
-  - Run existing tests (fix expectations for empty CP data)
-  Dependencies: None (standalone server change)
-  Risk: LOW (VP already vestigial)
-
-Phase 2: Auto-Export JSON Replays (Rust)
-  - Refactor export.rs: extract build_export(), add export_replay_to_json_file()
-  - Fix unit type mapping bug in export.rs
-  - Hook auto-export into orchestrator.run() after replay save
-  - Add building data to exports (from WorldStateData if available)
-  Dependencies: Phase 1 (exports should reflect removed CP data)
-  Risk: LOW (additive change to existing flow)
-
-Phase 3: Viewer Dead Code Removal (TypeScript)
-  - Delete ControlPoints.tsx
-  - Remove from Battlefield.tsx
-  - Update Scoreboard.tsx (remove VP display)
-  - Clean up gameStore types (mark deprecated)
-  Dependencies: Phase 1 (server sends empty CP data)
-  Risk: LOW (removing unused UI)
-
-Phase 4: Material Library (TypeScript)
-  - Create materials/ directory with shared materials
-  - Extract team colors, unit materials, building materials
-  - Refactor Units.tsx to use shared materials
-  - Refactor Buildings.tsx to use shared materials
-  - Refactor MineralPatches.tsx, ResourceNodes.tsx
-  Dependencies: None (refactor, no behavior change)
-  Risk: LOW (pure refactor)
-
-Phase 5: Lighting and Post-Processing (TypeScript)
-  - Install @react-three/postprocessing
-  - Extract SceneLighting component
-  - Add EffectComposer with Bloom + ToneMapping
-  - Remove `flat` prop from Canvas
-  - Tune emissive values on materials for bloom
-  Dependencies: Phase 4 (materials exist to tune emissive on)
-  Risk: MEDIUM (visual changes, needs manual QA)
-
-Phase 6: Instanced Buildings and Resources (TypeScript)
-  - Refactor Buildings.tsx to use InstancedMesh pattern
-  - Refactor MineralPatches.tsx to use InstancedMesh
-  - Performance testing with full match replay
-  Dependencies: Phase 4 (shared materials), Phase 5 (post-processing doesn't break instancing)
-  Risk: MEDIUM (InstancedMesh + construction progress animation requires per-instance matrix updates)
-```
-
-**Phase ordering rationale:**
-- Server changes (1-2) first because they are independent and unblock viewer cleanup
-- Viewer dead code removal (3) before visual work to reduce surface area
-- Material library (4) before post-processing (5) because bloom tuning requires materials to exist
-- Instanced refactors (6) last because they are optimization, not visual change
-
-## Research Sources
-
-- [React Postprocessing Docs](https://docs.pmnd.rs/react-postprocessing) -- EffectComposer, Bloom, ToneMapping setup (HIGH confidence)
-- [React Postprocessing Bloom](https://react-postprocessing.docs.pmnd.rs/effects/bloom) -- Selective bloom via material emissive (HIGH confidence)
-- [React Three Fiber Performance](https://docs.pmnd.rs/react-three-fiber/advanced/scaling-performance) -- Instancing, useFrame patterns (HIGH confidence)
-- [THREE-CustomShaderMaterial](https://github.com/FarazzShaikh/THREE-CustomShaderMaterial) -- Extending standard materials with custom shaders (MEDIUM confidence)
-- [drei ShaderMaterial](https://drei.docs.pmnd.rs/shaders/shader-material) -- shaderMaterial helper for R3F (HIGH confidence)
-- [Serde Field Attributes](https://serde.rs/field-attrs.html) -- #[serde(default)] for backward compat (HIGH confidence)
-- [pmndrs/react-postprocessing GitHub](https://github.com/pmndrs/react-postprocessing) -- Package compatibility info (HIGH confidence)
+**Data flow:** Server -> `build_observation()` (fog-filters per team) -> `ObserveMessage` JSON -> WebSocket/Replay -> Viewer stores -> R3F components.
 
 ---
 
-*Architecture research completed: 2026-02-20*
-*Verified against existing codebase at commit 5589af7*
-*All file paths and code references verified against actual source*
+## Feature-by-Feature Architecture Analysis
+
+### 1. Unit Collision / Spacing
+
+**Integration point:** `movement_system` in `src/systems/movement.rs`
+
+**Current behavior:** Units move along A\* path waypoints independently. Each unit checks its own path, moves toward next waypoint by `speed` per tick. No awareness of other unit positions. Multiple units can (and do) stack on the same tile.
+
+**What needs to change -- SERVER SIDE:**
+
+A new `collision_system` should run AFTER `movement_system` in the tick schedule. This is a post-movement separation pass, not pathfinding-level collision. The reason: modifying A\* pathfinding itself to account for dynamic unit positions would be extremely expensive (re-pathing every tick for every unit) and would break the deterministic invariant if not carefully ordered. A separation pass is the standard RTS approach (StarCraft 2 uses "nudge" separation).
+
+**New component:**
+```rust
+#[derive(Component)]
+pub struct CollisionRadius {
+    pub radius: Pos, // fixed-point, e.g. 0.4 for most units
+}
+```
+
+**New system: `collision_separation_system`**
+- Runs AFTER `movement_system`, BEFORE `combat_system`
+- For every pair of alive units within `radius_a + radius_b` distance, apply equal-and-opposite separation vectors
+- Use spatial hashing (divide 96x96 map into ~6x6 cells) for O(n) pair detection instead of O(n^2)
+- Cap separation displacement at 0.5 per tick to prevent jitter
+- Only separate units that are BOTH alive (dead units ignored)
+- Units in SiegeMode are immovable anchors (push the other unit only)
+
+**Tick schedule insertion:**
+```
+fog_system
+-> chase_target_system
+-> movement_system
+-> collision_separation_system  // NEW
+-> combat_system
+-> ...
+```
+
+**Determinism constraint:** Separation must iterate units in deterministic order. Use `Entity::to_bits()` sorting (already used by `chase_target_system`). Spatial hash buckets must be iterated in fixed order.
+
+**Viewer impact:** NONE. The viewer already interpolates positions from snapshots. Separated positions will simply produce better-looking movement with no code changes needed.
+
+**Data flow change:** `UnitSnapshot` already contains `x, y` -- separated positions will just be different values. No protocol change needed.
+
+**Confidence:** HIGH. The existing `movement_system` is a clean insertion point. The spatial hash pattern is well-established for RTS games and the 96x96 map with ~50-100 units is a trivially small problem space. Fixed-point math is already in use.
+
+---
+
+### 2. Auto-Attack (Idle Units Engage Nearby Enemies)
+
+**Integration point:** `chase_target_system` in `src/systems/chase.rs` and `combat_system` in `src/systems/combat.rs`
+
+**Current behavior:** Units only attack targets explicitly assigned via `AttackTarget` component (from agent commands). Idle units with no `AttackTarget` do nothing, even if enemies are adjacent.
+
+**What needs to change -- SERVER SIDE:**
+
+A new `auto_attack_system` runs BEFORE `chase_target_system`. It scans alive units that have NO `AttackTarget` component and finds the nearest visible enemy within attack range (using `TeamVisibility`). If found, it inserts an `AttackTarget::Unit { target_entity, target_unit_id }` component.
+
+**System design:**
+```rust
+pub fn auto_attack_system(
+    mut commands: Commands,
+    idle_units: Query<(Entity, &Unit, &FixedPos, &AttackState), (With<Alive>, Without<AttackTarget>)>,
+    potential_targets: Query<(Entity, &Unit, &FixedPos), With<Alive>>,
+    visibility: Res<TeamVisibility>,
+) {
+    // For each idle unit:
+    //   1. Skip workers (workers don't auto-attack)
+    //   2. Find nearest visible enemy within vision_radius (NOT attack_range -- vision triggers pursuit)
+    //   3. Insert AttackTarget::Unit
+    //   4. chase_target_system will then handle pathfinding to target
+}
+```
+
+**Tick schedule insertion:**
+```
+fog_system
+-> auto_attack_system            // NEW -- assign targets to idle units
+-> chase_target_system           // existing -- pathfinds to assigned targets
+-> movement_system
+-> collision_separation_system
+-> combat_system
+-> ...
+```
+
+**Key design decisions:**
+- **Detection range = vision_radius, not attack_range.** Units should begin pursuing enemies they can see, not wait until enemies are in attack range. This matches SC2/WC3 behavior ("aggro range" = sight range).
+- **Workers skip auto-attack.** Workers should never auto-engage; they have economic tasks.
+- **Priority: nearest enemy.** Simple distance-based targeting. No threat/priority logic (that would be "coded automation" which is out of scope per PROJECT.md).
+- **Re-acquire every N ticks, not every tick.** Check idle units every 5 ticks (0.5s) to avoid excessive entity scanning. Use `TickCounter.current % 5 == 0` guard.
+- **Respect existing AttackTarget.** Only act on units WITHOUT `AttackTarget`. If an agent explicitly commands a unit, that command takes priority.
+
+**New event:** `GameEvent::AutoAttackEngaged { unit_id, target_id }` (LOD0) for debugging/replay. Optional.
+
+**Determinism constraint:** Sort idle units by entity bits before processing. First-found target for each unit is deterministic if potential targets are iterated in entity order.
+
+**Viewer impact:** NONE. The viewer already shows attack lines and combat VFX when units attack. Auto-attack just means more units will have `AttackTarget` -- existing visualization handles it.
+
+**Agent impact:** MEDIUM. Agents currently control all targeting. Auto-attack means idle units will engage without commands. This is a gameplay change that benefits all agents equally. The observation already shows unit activity as "attacking"/"moving" -- auto-engaged units will show these states.
+
+**Confidence:** HIGH. The `AttackTarget` / `chase_target_system` / `combat_system` pipeline is clean. Auto-attack is just "insert AttackTarget on idle units" -- the rest of the pipeline handles it.
+
+---
+
+### 3. Fog of War Visualization (3D Viewer)
+
+**Integration point:** `Terrain.tsx` (shader), `gameStore.ts` (state), `ObserveMessage` (data)
+
+**Current behavior:** Fog of war is enforced SERVER-SIDE. The `build_observation()` function in `observation.rs` filters units/buildings by `TeamVisibility` before sending `ObserveMessage`. The viewer receives only fog-visible entities. However, the 3D terrain itself shows no fog overlay -- the full map is always visible. The `FogOfWar.tsx` component is just a toggle button that switches perspective (full/team_0/team_1) by reconnecting the WebSocket. There is no visual darkening of unseen terrain.
+
+**What needs to change -- VIEWER SIDE ONLY:**
+
+This is a purely client-side feature. The server already fog-filters entities. We need to darken the terrain in areas the selected team cannot see.
+
+**Approach: Visibility texture + terrain shader overlay**
+
+1. **Expand `ObserveMessage`** to include a `visibility_grid: number[]` field (or a compact bitfield). The server's `build_observation()` already has access to `TeamVisibility.grids[team]`. Serialize the grid's `visible: Vec<bool>` as a flat `Vec<u8>` (0 or 1 per cell). For a 96x96 map this is 9,216 bytes -- trivially small.
+
+2. **Alternative: compute visibility client-side.** Since the viewer knows all visible unit positions and their vision radii, it could reconstruct the visibility grid locally. This avoids protocol changes but requires unit vision radius data in the snapshot. The server approach is more accurate (matches server fog exactly) and simpler.
+
+**Recommended: Server-side visibility grid in observation.**
+
+3. **New viewer component: `FogOverlay.tsx`** (or extend `Terrain.tsx`)
+   - Receives visibility data from `gameStore`
+   - Creates a `THREE.DataTexture` (96x96, LuminanceFormat or RedFormat) from the visibility grid
+   - Updates texture each tick when new observation arrives
+   - Applies texture as a darkening factor in the terrain shader
+
+4. **Terrain shader modification:**
+   - Add uniform `sampler2D uFogTexture` to the existing CSM fragment shader in `Terrain.tsx`
+   - Sample fog texture using world-position UVs: `float fogVal = texture2D(uFogTexture, vWorldPos / 96.0).r;`
+   - Apply: darken unseen areas to ~20% brightness, add slight blue tint
+   - Smooth transitions using bilinear texture filtering (set `THREE.LinearFilter` on DataTexture)
+
+5. **Unit/building hiding:** Already handled by server-side fog filtering. Entities not in fog are simply absent from `ObserveMessage.units`.
+
+**Protocol change:**
+```typescript
+// In ObserveMessage:
+visibility_grid?: number[]; // 96*96 flat array, 0=hidden, 1=visible
+```
+
+**Server change (observation.rs):**
+```rust
+// In build_observation():
+let visibility_data: Vec<u8> = if full_view {
+    vec![1u8; 96 * 96] // All visible
+} else {
+    team_grid.to_flat_u8() // New method on VisibilityGrid
+};
+```
+
+**Replay impact:** Replay snapshots currently show full view (team=255). For per-team fog in replays, the replay export would need to include both team grids. This is a nice-to-have, not required for v5.0. Initial implementation can show fog only in live mode.
+
+**Confidence:** HIGH for the shader approach. The existing `Terrain.tsx` already uses a custom fragment shader with `CustomShaderMaterial` (CSM). Adding a fog texture uniform is a well-understood extension. The Medium article by Alex Goldring describes exactly this pattern for Three.js.
+
+---
+
+### 4. Selection Circles / Base Rings
+
+**Integration point:** `Units.tsx` (viewer), `Battlefield.tsx` (scene graph)
+
+**Current behavior:** Units are rendered as `InstancedMesh` groups per unit type. No visual indicator of unit ownership beyond team color on the mesh itself.
+
+**What needs to change -- VIEWER SIDE ONLY:**
+
+**New component: `SelectionCircles.tsx`**
+- Renders a flat, team-colored ring on the ground beneath each alive unit
+- Uses `InstancedMesh` with a `RingGeometry` (or `CircleGeometry` with center cut out)
+- One instanced mesh per team (blue rings, red rings)
+- Updates positions each frame from `interpolationBuffer.getInterpolatedPositions()` (same pattern as `Units.tsx`)
+- Material: `MeshBasicMaterial` with `transparent: true`, `opacity: 0.4`, `side: DoubleSide`, `depthWrite: false`
+- Position Y offset: 0.02 (just above ground to avoid z-fighting)
+
+**Sizing by unit type:**
+```typescript
+const CIRCLE_RADII: Record<string, number> = {
+  worker: 0.3,
+  marine: 0.35,
+  marauder: 0.45,
+  tank: 0.55,
+  firebat: 0.4,
+  scout: 0.3,
+  disruptor: 0.5,
+  sniper: 0.35,
+};
+```
+
+**Data needed:** Unit type, team, position, alive status -- all already in `UnitSnapshot` and `interpolationBuffer`.
+
+**Server impact:** NONE. Purely viewer-side.
+
+**Scene graph insertion:**
+```tsx
+// In Battlefield.tsx:
+<Terrain />
+<SelectionCircles />  // NEW -- render before units so rings are below
+<Units />
+...
+```
+
+**Confidence:** HIGH. This is a standard instanced rendering pattern already used by `Units.tsx`. No new data or systems needed.
+
+---
+
+### 5. Death Animations / Destruction Effects
+
+**Integration point:** `CombatVFX.tsx`, `vfxStore.ts`, `gameStore.ts` (death detection), `DeathEffects.tsx`
+
+**Current behavior:** Death is already detected in `gameStore.ts::updateFromObservation()` via alive-state diff. `CombatVFXEvent` of type `unit_died` is pushed to `vfxStore`. `CombatVFX.tsx` drains events and emits 8 particles per death via `wawa-vfx`. Building destruction has 15-particle debris. Screen shake on mass casualties and building destruction.
+
+**What to enhance:**
+
+**a) Death fade-out:** Currently dead units turn gray but remain visible (they stay in the `UnitSnapshot` data). Add a fade-out animation:
+- In `Units.tsx`, track "recently died" units with a timer
+- Over 1-2 seconds, scale the dead unit mesh down to 0 and fade alpha
+- Requires changing `MeshStandardMaterial` to support per-instance alpha, OR use a separate instanced mesh for dying units with a transparent material
+- Simpler approach: just scale dead units to 0 over ~20 frames in `useFrame`. The gray color already signals death; the scale-down makes them disappear.
+
+**b) Enhanced death burst:** Increase particle count for larger units (Tank death = 15 particles, Marine = 8). Team-colored particles already exist. Add a brief flash of light at death position using a `PointLight` that decays over 0.2s.
+
+**c) Building destruction improvements:** The existing 15-particle debris is good. Add a smoke column effect (persistent particle emitter for ~3 seconds at destruction site).
+
+**Server impact:** NONE for death animations. The server already emits `UnitDied` events and keeps dead units in snapshots briefly.
+
+**One consideration:** Dead units are currently included in observations (`alive: false`). For the fade-out to work, dead units must persist in the observation for at least ~1-2 seconds (10-20 ticks). Verify the server keeps dead entities for sufficient ticks before despawning. Check `death_system`:
+
+Looking at the existing `death_system` in `combat.rs` (imported as `death_system`), and the unit snapshot includes `alive: false` -- dead units stay in the ECS world. The viewer already handles the alive-state transition. The enhancement is purely visual timing on the viewer side.
+
+**Confidence:** HIGH. Existing VFX pipeline handles death events. Enhancements are incremental.
+
+---
+
+### 6. Unit Facing Direction
+
+**Integration point:** `movement_system` (server), `Units.tsx` (viewer)
+
+**Current behavior:** Server computes `FixedVel` (dx, dy) each tick in `movement_system`. `combat_system` already derives facing from velocity for cone-attack calculations (see `derive_facing()`). However, velocity is NOT included in `ObserveMessage` or `UnitSnapshot`. The viewer has no facing data.
+
+**What needs to change:**
+
+**Option A: Add velocity to UnitSnapshot (recommended)**
+```rust
+// In UnitSnapshot:
+pub vx: f32, // or i16 for compactness
+pub vy: f32,
+```
+```typescript
+// In UnitSnapshot:
+vx?: number;
+vy?: number;
+```
+
+The viewer can then:
+1. Compute facing angle: `Math.atan2(vy, vx)`
+2. Apply Y-axis rotation to each unit's instance matrix in `Units.tsx`
+3. When velocity is zero, maintain last facing direction (store per-unit last angle)
+
+**Option B: Derive facing from position deltas in viewer**
+Use interpolation buffer's previous and current positions to compute direction. Less accurate (quantized to snapshot rate) but zero protocol change.
+
+**Recommended: Option A.** The server already has precise velocity. Adding two floats per unit to the snapshot is negligible bandwidth.
+
+**Instance matrix update in Units.tsx:**
+```typescript
+// Current:
+tempMatrix.setPosition(pos.x, 0.25, pos.y);
+tempMatrix.multiply(tempScale);
+
+// New:
+const angle = pos.vx !== 0 || pos.vy !== 0
+  ? Math.atan2(pos.vy, pos.vx)
+  : lastFacing.get(key) ?? 0;
+lastFacing.set(key, angle);
+tempMatrix.makeRotationY(-angle);
+tempMatrix.setPosition(pos.x, 0.25, pos.y);
+tempMatrix.premultiply(tempScale);
+```
+
+**Confidence:** HIGH. `FixedVel` is already computed. Adding it to the snapshot is trivial.
+
+---
+
+### 7. Movement Smoothing
+
+**Integration point:** `Interpolator.ts` (viewer)
+
+**Current behavior:** `InterpolationBuffer` already provides linear interpolation between snapshots with 150ms render delay. This already produces smooth movement at 60fps from 10Hz data.
+
+**What could be enhanced:**
+- **Cubic interpolation** instead of linear: Smoother acceleration/deceleration at path waypoints. Requires storing 3-4 snapshots instead of 2 for the interpolation window.
+- **Velocity-based interpolation:** If velocity is added to snapshots (feature 6), use it for Hermite/cubic interpolation instead of pure positional lerp. This produces natural curves instead of straight-line segments.
+
+**This is low priority.** The current linear interpolation is already good. Cubic would be a polish item.
+
+**Confidence:** MEDIUM. The interpolation buffer is well-structured for enhancement, but cubic interpolation with velocity requires more testing to avoid overshooting.
+
+---
+
+## Component Map: New vs Modified
+
+### New Server Components
+| Component/System | File | Purpose |
+|---|---|---|
+| `CollisionRadius` | `src/components/unit.rs` | Per-unit collision size |
+| `collision_separation_system` | `src/systems/collision.rs` (NEW) | Post-movement unit separation |
+| `auto_attack_system` | `src/systems/auto_attack.rs` (NEW) | Idle unit enemy detection |
+| `VisibilityGrid::to_flat_u8()` | `src/resources/visibility.rs` | Serialize fog grid for viewer |
+
+### Modified Server Files
+| File | Change |
+|---|---|
+| `src/simulation/tick.rs` | Add `collision_separation_system` and `auto_attack_system` to schedule |
+| `src/server/protocol.rs` | Add `visibility_grid` to `Observe`, add `vx`/`vy` to `UnitSnapshot` |
+| `src/server/observation.rs` | Include visibility grid and velocity in observation building |
+| `src/replay/snapshot.rs` | Include velocity in snapshot serialization |
+
+### New Viewer Components
+| Component | File | Purpose |
+|---|---|---|
+| `SelectionCircles` | `viewer/src/components/SelectionCircles.tsx` (NEW) | Team-colored ground rings |
+| `FogOverlay` | `viewer/src/components/FogOverlay.tsx` (NEW) OR extend `Terrain.tsx` | Fog darkening shader |
+
+### Modified Viewer Files
+| File | Change |
+|---|---|
+| `viewer/src/types/protocol.ts` | Add `visibility_grid`, `vx`, `vy` to types |
+| `viewer/src/components/Battlefield.tsx` | Add `SelectionCircles` and `FogOverlay` to scene |
+| `viewer/src/components/Units.tsx` | Apply rotation from velocity for unit facing |
+| `viewer/src/components/CombatVFX.tsx` | Enhanced death particles (scale by unit type) |
+| `viewer/src/systems/Interpolator.ts` | Store velocity data alongside positions |
+| `viewer/src/store/gameStore.ts` | Store `visibility_grid` from observation |
+| `viewer/src/components/Terrain.tsx` | Add fog texture uniform to shader |
+
+---
+
+## Data Flow Changes
+
+### Current Data Flow
+```
+Server ECS World
+  -> build_observation(world, team, tick)
+  -> ServerMessage::Observe { units, buildings, events, ... }
+  -> WebSocket JSON
+  -> Viewer gameStore.updateFromObservation()
+  -> InterpolationBuffer.addSnapshot()
+  -> useFrame() reads interpolated positions
+  -> InstancedMesh updates
+```
+
+### New Data Flow (additions marked with +)
+```
+Server ECS World
+  -> build_observation(world, team, tick)
+  -> ServerMessage::Observe {
+       units (+ vx, vy per unit),      // unit facing
+       visibility_grid: Vec<u8>,        // fog viz
+       ...existing fields...
+     }
+  -> WebSocket JSON
+  -> Viewer gameStore.updateFromObservation()
+       + stores visibility_grid
+  -> InterpolationBuffer.addSnapshot()
+       + stores velocity per unit
+  -> useFrame() reads interpolated positions + velocity
+  -> InstancedMesh updates (+ rotation from velocity)
+  -> SelectionCircles reads same positions
+  -> FogOverlay reads visibility_grid, updates DataTexture
+  -> Terrain shader samples fog texture
+```
+
+### Collision has NO data flow change
+Collision separation happens server-side within the tick. The viewer sees the result as different (non-stacked) positions -- no protocol change.
+
+### Auto-attack has NO data flow change
+Auto-attack inserts `AttackTarget` components server-side. The observation already reports unit activity and attack events. No protocol change.
+
+---
+
+## Suggested Build Order
+
+Based on dependency analysis and risk:
+
+### Phase 1: Server-Side Simulation Features
+**Build:** `collision_separation_system`, `auto_attack_system`
+
+Rationale: These are the only features that modify the simulation. They must be built first because:
+1. They change game behavior (affects balance testing)
+2. They require determinism verification (unit tests)
+3. All other features are viewer-only and can be developed independently
+
+**Order within phase:**
+1. `auto_attack_system` first (simpler, fewer interactions)
+2. `collision_separation_system` second (spatial hashing, more complex)
+3. Both added to tick schedule, tests pass
+
+**Dependencies:** None -- these build on existing components.
+
+### Phase 2: Protocol Extensions
+**Build:** Add `vx`/`vy` to `UnitSnapshot`, add `visibility_grid` to `Observe`
+
+Rationale: Multiple viewer features depend on this data. Ship the protocol changes together so viewer work is unblocked.
+
+**Dependencies:** Phase 1 (collision changes positions, velocity is meaningful).
+
+### Phase 3: Viewer Visual Features (parallelizable)
+These have no dependencies on each other and could be built in any order:
+
+**3a: Selection Circles** -- simplest, highest visual impact, viewer-only
+**3b: Unit Facing** -- uses velocity from Phase 2
+**3c: Fog of War Overlay** -- uses visibility_grid from Phase 2, shader work
+**3d: Death Animation Enhancement** -- extends existing VFX pipeline
+
+**Dependencies:** Phase 2 (protocol data for facing and fog).
+
+### Phase 4: Polish
+**Build:** Movement smoothing (cubic interpolation), fog in replays, any remaining polish
+
+**Dependencies:** Phase 3 complete.
+
+---
+
+## Anti-Patterns to Avoid
+
+### Anti-Pattern 1: Collision via Pathfinding
+**What:** Making the A\* pathfinder treat unit positions as dynamic obstacles.
+**Why bad:** Re-pathing every unit every tick is O(n * map_size * log(map_size)). With 100 units on a 96x96 map, this would dominate tick time. Also causes oscillation (unit A avoids B, B avoids A, both re-path, infinite loop).
+**Instead:** Post-movement separation pass. Separation is O(n) with spatial hashing and produces stable, visually pleasing results.
+
+### Anti-Pattern 2: Client-Side Fog Reconstruction Without Server Data
+**What:** Having the viewer reconstruct fog of war by computing visibility circles from unit positions and vision radii.
+**Why bad:** The viewer doesn't know about smoke clouds, scan buffs, building vision, construction vision reduction, or cloaked units. The reconstruction would diverge from server truth.
+**Instead:** Send the authoritative visibility grid from the server.
+
+### Anti-Pattern 3: Per-Unit Mesh for Selection Circles
+**What:** Creating a separate `THREE.Mesh` for each unit's selection circle.
+**Why bad:** 100 units = 100 draw calls. GPU performance scales with draw calls, not vertices.
+**Instead:** `InstancedMesh` with one draw call per team (2 total). Same pattern as `Units.tsx`.
+
+### Anti-Pattern 4: Auto-Attack Checking Every Tick
+**What:** Running the nearest-enemy scan for all idle units every tick.
+**Why bad:** With 50 idle units and 50 enemies, that is 2500 distance comparisons per tick. At 10Hz, acceptable but wasteful.
+**Instead:** Check every 5 ticks (0.5s delay before engaging), which is also more realistic reaction time. Use spatial hashing from collision system if available.
+
+### Anti-Pattern 5: Fog Texture at Full Resolution
+**What:** Creating a visibility texture at world resolution (96x96) and applying without filtering.
+**Why bad:** 96x96 means each fog cell is exactly 1 world unit. The boundary between visible and hidden is a hard pixel edge, which looks terrible.
+**Instead:** Use `THREE.LinearFilter` on the `DataTexture` for free bilinear interpolation, producing smooth fog edges. Optionally blur the grid before uploading.
+
+---
+
+## Scalability Considerations
+
+| Concern | Current (50 units) | At 200 units | Mitigation |
+|---|---|---|---|
+| Collision pairs | ~100 checks/tick | ~1,600 checks/tick | Spatial hash keeps it O(n) |
+| Auto-attack scan | ~250 comparisons/5 ticks | ~4,000 comparisons/5 ticks | Spatial hash from collision, or skip if acceptable |
+| Visibility grid | 9,216 bytes/tick | Same (map size, not unit count) | Trivial |
+| Instance count (viewer) | 50 instances | 200 instances | InstancedMesh handles thousands |
+| Fog texture updates | 1 texture upload/tick | Same | 96x96 texture is trivial for GPU |
+
+The 96x96 map and ~100 unit count mean all proposed features are well within performance budget. No optimization concerns.
+
+---
+
+## Sources
+
+- Direct codebase analysis (all files referenced above)
+- [RTS Unit Group Movement: Deterrence - Gamedeveloper.com](https://www.gamedeveloper.com/game-platforms/rts-unit-group-movement-deterrence---video-devlog-5) -- collision/separation patterns
+- [Group Pathfinding and Movement in RTS Style Games](https://www.gamedeveloper.com/programming/group-pathfinding-movement-in-rts-style-games) -- separation vs pathfinding-level collision
+- [Fog of War in Three.js - Alex Goldring](https://medium.com/@travnick/fog-of-war-282c8335a355) -- DataTexture approach for Three.js fog
+- [3D Fog of War in Unity](https://lorenzomorini.dev/blog/2/post.html) -- shader-based fog overlay pattern
+- [Implementing Dynamic Fog of War in Unity for RTS Games 2025](https://successknocks.com/implementing-dynamic-fog-of-war-in-unity-for-rts/) -- render texture approach
+- [GameDev.net: RTS Unit Aggro Range](https://www.gamedev.net/forums/topic/673951-rts-unit-34agro34-range-auto-attack-help/5267057/) -- auto-attack range patterns

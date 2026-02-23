@@ -1,612 +1,398 @@
-# Domain Pitfalls: v4.0 Viewer Visual Overhaul, VP/Control Point Removal, Auto-Export
+# Domain Pitfalls: Game Fidelity Features for MoltBots Battleground
 
-**Domain:** Removing game mechanics from deterministic simulation, adding visual polish to Three.js RTS viewer, auto-exporting JSON replays
-**Project:** MoltBots Battleground v4.0
-**Context:** SUBSEQUENT MILESTONE -- Visual polish of existing Three.js viewer, removing VP/control points from Rust server, and auto-exporting JSON replays after every match
-**Researched:** 2026-02-20
-**Confidence:** HIGH (based on codebase analysis + Three.js/postcard documentation research)
-
-## Executive Summary
-
-This milestone combines three distinct risk domains: **removing established mechanics** from a deterministic engine with backward-compatible replays, **visual polish** to a Three.js/R3F viewer rendering 100+ entities at 60fps, and **auto-export** of replay files. Each domain has unique failure modes, but they intersect dangerously:
-
-1. **Postcard deserialization breaks on field removal** -- Postcard is not self-describing. Removing `ControlPointData` from `WorldStateData` or `final_vp` from `ReplayMetadata` will make ALL existing v1.0-v3.0 replays unloadable unless the deserialization format is version-gated. This is the single highest-risk pitfall.
-
-2. **HTML overlay health bars kill 60fps** -- The current `HealthBars.tsx` renders one `<Html>` component per alive entity using drei's `Html` overlay. With 100+ entities this creates 100+ DOM elements updated every frame via `useState` inside `useFrame`, which is a documented anti-pattern that will destroy frame rate during visual polish work.
-
-3. **Shadow map misconfiguration tanks performance silently** -- The current shadow frustum covers 120x120 units (`-60` to `+60`) with a 2048x2048 shadow map. Adding more shadow-casting objects (particles, new visual effects) without tightening the frustum will cause shadow acne and peter-panning that look like bugs rather than configuration issues.
-
-These pitfalls are all **preventable with specific techniques** documented below. The key theme: **test backward compatibility before removing anything, measure frame time before adding anything visual.**
+**Domain:** Adding unit collision, auto-attack, fog of war visualization, death animations, and selection circles to an existing deterministic AI-vs-AI RTS game
+**Researched:** 2026-02-22
+**Confidence:** HIGH (based on direct codebase analysis + domain research)
 
 ---
 
 ## Critical Pitfalls
 
-Mistakes that cause data loss, broken replays, or require rewrites.
-
-### Pitfall 1: Postcard Deserialization Failure on Struct Field Removal
-
-**What goes wrong:**
-Postcard is a positional (non-self-describing) binary format. It deserializes fields by position, not by name. If you remove `control_points: Vec<ControlPointData>` from `WorldStateData` in `src/replay/snapshot.rs`, the byte stream from old replays will be parsed with the wrong field offsets. Every field after the removed one will deserialize from wrong bytes, producing corrupted data or a hard crash.
-
-```rust
-// CURRENT (v3.0) -- replay bytes are serialized in this field order
-pub struct WorldStateData {
-    pub tick: u64,
-    pub match_state: MatchStateData,
-    pub units: Vec<UnitStateData>,
-    pub control_points: Vec<ControlPointData>,  // <-- removing this
-    pub resource_nodes: Vec<ResourceNodeData>,
-}
-
-// BROKEN: If you simply delete control_points field
-// Old replay bytes: [tick][match_state][units][control_points_bytes][resource_nodes]
-// New struct expects: [tick][match_state][units][resource_nodes]
-// Result: resource_nodes parses control_points bytes --> CRASH or corrupt data
-```
-
-**Why it happens:**
-- Developer removes the field from the struct thinking serde handles it
-- Tests pass because tests use current-version data, not old replay files
-- The crash only surfaces when someone loads a v1.0-v3.0 replay after deployment
-- Postcard does not support `#[serde(default)]` for missing fields the way JSON does
-
-**Consequences:**
-- ALL existing replays become unloadable (v1.0 through v3.0)
-- If replays are shared/stored, this is permanent data loss
-- Cannot be fixed retroactively without the old code to re-export
-- Recovery requires maintaining two struct versions or migrating all stored replays
-
-**Prevention:**
-1. **Version-gated deserialization** -- Keep `CURRENT_FORMAT_VERSION` and increment it. In `ReplayFile::load()`, branch on version:
-   ```rust
-   match version {
-       1 => {
-           // Deserialize with V1WorldStateData (includes control_points)
-           // Then convert to current WorldStateData, dropping control_points
-       }
-       2 => {
-           // Deserialize with current WorldStateData (no control_points)
-       }
-   }
-   ```
-2. **Keep old struct definitions** -- Create `WorldStateDataV1` in a `legacy.rs` module. Never delete it.
-3. **Golden replay test files** -- Store binary `.mbreplay` files from v1.0, v2.0, v3.0 in `tests/fixtures/`. Add integration test that loads each one successfully.
-4. **Bump `CURRENT_FORMAT_VERSION` to 2** when writing new replays. Old replays stay at version 1, new replays use version 2.
-
-**Detection:**
-- Add CI test: `cargo test --test replay_compat` that loads every golden replay file
-- If any load fails, the test catches it before merge
-- Test both `ReplayFile::load()` AND `deserialize_world_state()` paths
-
-**Recovery cost if missed:** HIGH -- 2-3 days to implement version-gated deserialization after the fact, plus potential data loss for any replays that users tried to load with the broken version.
-
-**Which phase should address it:** FIRST phase of VP removal -- before any struct fields are deleted, create the legacy structs, version-gating logic, and golden test files.
+Mistakes that cause rewrites, broken determinism, or fundamental system failures.
 
 ---
 
-### Pitfall 2: Removing VP Fields Breaks ReplayMetadata and MatchState Serialization
+### Pitfall 1: Collision Resolution Breaks Determinism
 
-**What goes wrong:**
-`ReplayMetadata` contains `final_vp: [u32; 2]` and `MatchStateData` contains `vp: [u32; 2]` and `owned_objectives: [u8; 2]`. These are serialized inside the replay binary. Simply removing them has the same positional-deserialization problem as Pitfall 1, but across multiple structs simultaneously.
+**What goes wrong:** Adding unit collision to the tile grid introduces non-deterministic ordering. When two units try to move to the same tile in the same tick, the resolution depends on which unit is processed first. If iteration order changes (e.g., ECS entity order varies between runs), replays diverge from original matches.
 
-Additionally, `WinReason::VpThreshold` (variant 0) is already annotated as "Legacy -- no longer triggered (kept for replay compat)" in `game_state.rs`. If you remove this enum variant, the numeric encoding of all subsequent variants shifts:
-```rust
-// CURRENT: VpThreshold=0, TimeLimit=1, Forfeit=2, Elimination=3, Surrender=4
-// If you remove VpThreshold: TimeLimit becomes 0, Forfeit=1, Elimination=2, Surrender=3
-// Old replays with reason=3 (Elimination) now deserialize as Surrender --> WRONG DATA
-```
+**Why it happens:** The current `movement_system` iterates `query.iter_mut()` over all alive units. Bevy ECS does not guarantee iteration order across runs. The system currently gets away with this because units don't interact with each other during movement -- they just follow their A* paths independently. The moment collision is introduced, unit A blocking unit B creates an order dependency.
 
-**Why it happens:**
-- Enum variant ordering matters in postcard (and most binary formats)
-- Developer sees "Legacy" comment and removes the variant
-- Old replays now have wrong win reasons, wrong VP values, or crash
+**Why it's specific to this codebase:** The simulation already has a determinism discipline (seeded `SimRng`, fixed-point `I20F12` math, explicit `.after()` system ordering). But the movement system itself lacks internal entity ordering. The `combat_system` already solved this: it collects attackers and sorts by `UnitId` (line 136: `attacker_list.sort_by_key(...)`). The movement system does not.
 
 **Consequences:**
-- Replays show wrong win conditions (Elimination showing as Surrender)
-- Match history becomes unreliable
-- Subtler than a crash -- may go unnoticed for weeks
+- Replay verification (`replay/verify.rs`) fails -- state hashes diverge
+- Competitive integrity destroyed -- same seed produces different outcomes
+- Bug is intermittent and extremely hard to reproduce
+
+**Warning signs:**
+- Replay verification test starts failing sporadically
+- Same match seed produces different outcomes in CI
+- "Works on my machine" when running locally vs. server
 
 **Prevention:**
-1. **Never remove enum variants from serialized enums** -- Keep `VpThreshold` forever with `#[deprecated]` annotation
-2. **For struct fields being removed from new replays, use `Option<T>` wrapping:**
-   ```rust
-   // In new format: make VP optional so new replays can omit it
-   pub final_vp: Option<[u32; 2]>,  // None in v4.0+ replays
-   ```
-   But this STILL breaks postcard positional encoding for old replays. The version-gated approach from Pitfall 1 is the only safe path.
-3. **For the live server protocol** (WebSocket JSON messages): JSON is self-describing, so removing fields from `ObserveMessage` is safe as long as the viewer uses optional access with defaults. The viewer already does this pattern in `ReplayPlayer.ts` line 196: `buildings: snapshot.buildings || []`
+1. Before adding any collision logic, sort units by `UnitId` at the start of `movement_system`, exactly as `combat_system` already does
+2. Use a deterministic collision resolution rule: lower `UnitId` gets priority (moves first, claims the tile)
+3. Add a regression test: run the same match twice with the same seed, assert identical state hashes at every tick
+4. Never use `HashMap` iteration for collision resolution -- use `BTreeMap` or sorted `Vec`
 
-**Detection:**
-- Unit test that serializes `WinReason::Elimination` and deserializes it, checking the value matches
-- Golden replay test that verifies `winner` and `win_reason` fields of old replays
+**Phase impact:** Must be addressed in the very first collision implementation. Cannot be "fixed later."
 
-**Recovery cost if missed:** MEDIUM -- win reasons silently wrong is hard to detect; replays might look "mostly right" but have wrong metadata.
-
-**Which phase should address it:** Same phase as Pitfall 1 -- these must be addressed together as a single backward-compat migration.
+**Confidence:** HIGH -- verified by reading `movement_system` (no sort) vs. `combat_system` (has sort)
 
 ---
 
-### Pitfall 3: useState Inside useFrame Causes React Re-renders at 60fps
+### Pitfall 2: Occupancy Grid vs. Fixed-Point Position Mismatch
 
-**What goes wrong:**
-The current `HealthBars.tsx` (line 21-62) calls `setInterpolatedUnits(updated)` inside `useFrame()`. This triggers a React re-render 60 times per second, which is a [documented anti-pattern](https://r3f.docs.pmnd.rs/advanced/pitfalls) in react-three-fiber. During visual overhaul work, adding more `<Html>` overlays (damage numbers, status effects, unit labels) will compound this problem exponentially.
+**What goes wrong:** The current movement system uses `FixedPos` (fixed-point `I20F12`) which allows sub-tile positions. Units move at fractional speeds like 0.2 tiles/tick (Marine) or 0.375 tiles/tick (Scout). But an occupancy grid for collision operates on integer tile coordinates. This creates a mismatch: a unit at position (3.7, 5.2) occupies tile (3, 5) but is visually almost at (4, 5). Two units can appear to be on different tiles while the occupancy grid says they're on the same one, or vice versa.
 
-```tsx
-// CURRENT ANTI-PATTERN in HealthBars.tsx
-useFrame(() => {
-    // ...builds updated array...
-    setInterpolatedUnits(updated);  // <-- triggers React re-render at 60fps
-});
-```
+**Why it happens:** The map's `walkable` grid and A* pathfinding operate on integer `(usize, usize)` coordinates. The fog system converts `FixedPos` to grid coords via `pos.x.to_num::<i32>()` (integer truncation). But movement happens in continuous fixed-point space. A collision system that only checks integer tile occupancy will have edge cases at tile boundaries where units flicker between "colliding" and "not colliding" as their sub-tile position crosses the truncation boundary.
 
-With 100+ entities, this means:
-- 60 React re-renders per second
-- Each re-render diffs 100+ `<Html>` DOM elements
-- Each `<Html>` component does `updateWorldMatrix()` calls
-- Result: 15-25fps instead of 60fps
-
-**Why it happens:**
-- Initial implementation with 10-20 entities worked fine
-- Performance degrades gradually as entity count increases
-- Developer adding visual effects copies the pattern from existing code
-- The Three.js render loop and React's reconciler fight each other
+**Why it's specific to this codebase:** Most RTS collision tutorials assume either pure tile-based movement (snap to tiles) or pure continuous movement (circle-circle collision). This codebase is a hybrid: pathfinding is tile-based but movement is continuous within tiles. The 10Hz tick rate (100ms timesteps) makes this worse because units can travel up to 0.375 tiles per tick, meaning they traverse tile boundaries frequently.
 
 **Consequences:**
-- Viewer drops below 60fps during intense battles (many alive units)
-- Adding ANY new visual overlay makes it worse
-- Users with lower-end hardware see stuttering
-- Fix requires restructuring the health bar system
+- Units jitter at tile boundaries as collision detection oscillates
+- Units "phase through" each other when both are at sub-tile positions that map to different integer tiles but are physically adjacent
+- Pathfinding finds a valid path through occupied tiles because A* sees integer tiles, not actual unit positions
+
+**Warning signs:**
+- Units visually overlapping despite collision being "enabled"
+- Units stuttering/oscillating when near tile boundaries
+- Collision works perfectly for stationary units but fails for moving ones
 
 **Prevention:**
-1. **Use refs, not state, for per-frame updates** -- Store positions in a `useRef` and update DOM elements directly:
-   ```tsx
-   const containerRef = useRef<HTMLDivElement>(null);
-   useFrame(() => {
-       // Directly mutate DOM elements via refs, zero React re-renders
-       containerRef.current?.children.forEach(...)
-   });
-   ```
-2. **Pool HTML elements** -- Pre-allocate a fixed pool of DOM elements (e.g., 30 health bars) and bind them to the closest/most important entities. Not every entity needs a health bar visible at all times.
-3. **Replace Html with billboard sprites** -- For simple elements like health bars, use a `Sprite` with a `CanvasTexture` instead of DOM elements. Draw the health bar on a 2D canvas, update the texture. Zero DOM overhead.
-4. **Use drei's `Billboard` + `Text` sparingly** -- For text labels, drei's `Text` component renders via SDF in WebGL, avoiding DOM entirely.
-5. **Distance-based culling** -- Only show health bars for entities within N units of camera center. At zoom levels showing the full map, individual health bars are illegible anyway.
+1. **Choose one model and commit:** Either make collision purely tile-based (units snap to tile centers when stopped, claim tiles along their path) or purely distance-based (circle-circle collision using `FixedPos.distance_squared()`, ignoring the tile grid entirely for collision). Do not mix.
+2. **Recommendation: tile-reservation model.** When a unit begins moving toward a tile, it "reserves" that tile. Other units' pathfinding treats reserved tiles as blocked. This is compatible with the existing A* system and avoids continuous collision math entirely.
+3. If using tile-reservation, the reservation must be cleared when the unit arrives or changes path. Track reservations in a `HashMap<(usize, usize), Entity>` resource.
+4. At 10Hz with max speed 0.375 tiles/tick, a unit takes ~2.7 ticks to cross a tile. Reservation windows are manageable.
 
-**Detection:**
-- Performance monitor (drei's `<Stats />` or `<Perf />`) showing >16ms frame time
-- React DevTools Profiler showing `HealthBars` re-rendering every frame
-- Chrome Performance tab showing "Recalculate Style" and "Layout" events at 60Hz
+**Phase impact:** Architecture decision needed before coding begins. Affects pathfinding, movement system, and building placement.
 
-**Recovery cost if missed:** MEDIUM -- 1-2 days to restructure health bar rendering, but touches every visual overlay component.
+**Confidence:** HIGH -- verified unit speeds from `unit.rs` stats and movement math from `movement_system`
 
-**Which phase should address it:** BEFORE adding new visual effects. Fix the health bar anti-pattern first, then add particles/effects on a solid foundation.
+---
+
+### Pitfall 3: InstancedMesh Count Changes Cause Full Remount
+
+**What goes wrong:** In the viewer, `Units.tsx` creates one `<instancedMesh>` per unit type, with `args={[geometry, undefined, units.length]}`. When a unit dies and is removed from the units array (or a new unit is produced), `units.length` changes, which changes the `args` prop. React Three Fiber treats `args` changes as requiring a full remount of the Three.js object. The entire `InstancedMesh` is destroyed and recreated, causing a visible frame glitch and losing any in-progress animations.
+
+**Why it happens:** Three.js `InstancedMesh` takes `count` as a constructor parameter. It cannot be changed after creation -- the internal buffer is allocated at construction time. React Three Fiber respects this by remounting when `args` change. This is correct behavior from Three.js's perspective, but devastating for a game viewer where unit counts change every time something dies or is produced.
+
+**Why it's specific to this codebase:** Currently, death immediately despawns entities (`commands.entity(entity).despawn()` in `death_system`). The viewer detects death by diffing `alive` flags between observations. But dead units still appear in the observation data (the observation query does not filter on `Alive`). So currently, `units.length` stays stable because dead units are included with `alive: false`. However, adding death animations that "remove" dead units from the instanced array, or production that adds new units, WILL change the count and trigger remount.
+
+**Consequences:**
+- Visible frame stutter every time a unit dies or is produced
+- All instance matrices reset, causing a single frame where all units flash to origin
+- If death animations are in progress, they are aborted by the remount
+- With ~100 units per team and frequent deaths in combat, this could happen multiple times per second
+
+**Warning signs:**
+- Units briefly flash to wrong positions when another unit of the same type dies
+- Performance dip visible in frame time graphs during combat
+- Console shows Three.js geometry disposal warnings
+
+**Prevention:**
+1. **Allocate InstancedMesh with a fixed maximum count, not current count.** Set `count` to the maximum possible units of each type (e.g., supply cap worth). Use `instancedMesh.count` (the render count property) or `geometry.setDrawRange()` to control how many are actually rendered. This avoids ever changing the `args`.
+2. **Keep dead units in the instance buffer.** Instead of removing dead units, scale them to zero (`tempMatrix.makeScale(0, 0, 0)`) or move them far off-screen. This maintains stable indices.
+3. For death animations: animate the instance in-place (shrink, fade via custom shader attribute, or sink below ground), then set scale to zero when done. Never remove from the array.
+4. For newly produced units: pre-allocate slots. Assign new units to the first zero-scaled slot.
+
+**Phase impact:** Must be decided before implementing death animations or production visualization. Affects the entire `Units.tsx` architecture.
+
+**Confidence:** HIGH -- verified current `Units.tsx` code uses `units.length` in `args`, and confirmed Three.js InstancedMesh constructor behavior via docs.
+
+---
+
+### Pitfall 4: Collision Changes A* Pathfinding Costs Without Updating Paths
+
+**What goes wrong:** After adding collision, units occupy tiles. If unit A is standing on a tile that's on unit B's pre-computed A* path, unit B walks into unit A and gets stuck. The path was computed before unit A arrived, so it doesn't account for the obstacle.
+
+**Why it happens:** The current `assign_movement_target` function computes a path once and stores it in `MovementTarget`. The movement system blindly follows `target.path[target.path_index]` each tick. There is no re-pathing when the world changes. Currently this works because units can occupy the same tile (no collision). Once collision is added, stored paths become stale the moment any unit moves.
+
+**Why it's specific to this codebase:** The A* path is stored as `Vec<(usize, usize)>` in the `MovementTarget` component. The path could be 20+ waypoints long. At 0.2 tiles/tick for a Marine, a 20-tile path takes 100 ticks (10 seconds). A lot changes in 10 seconds of an RTS game. The `chase_target_system` already re-paths every tick for attack-move, but regular move commands do not.
+
+**Consequences:**
+- Units get stuck behind other units that moved into their path after path computation
+- Groups of units create deadlocks: A waits for B, B waits for C, C waits for A
+- Units appear "dumb" -- they have a valid destination but refuse to walk around an obvious obstacle
+
+**Warning signs:**
+- Units stop moving and appear idle despite having a `MovementTarget`
+- Groups of units clump at chokepoints instead of flowing through
+- `path_index` stops advancing even though unit is alive and not in combat
+
+**Prevention:**
+1. **Add re-pathing on collision.** When a unit encounters an occupied tile on its path, re-compute A* from its current position. Add a cooldown on re-pathing (e.g., every 5 ticks) to avoid O(n^2) pathfinding every tick.
+2. **Better: use tile reservation + cooperative pathfinding.** Units reserve their next 2-3 tiles. A*'s `neighbors()` function checks reservations in addition to `walkable`. This prevents conflicts before they happen.
+3. **Add a "stuck" detector.** If a unit has a `MovementTarget` but its position hasn't changed for N ticks, trigger re-path. This catches edge cases the reservation system misses.
+4. Be careful with re-pathing determinism: re-pathing must use the same A* algorithm, and the decision to re-path must be deterministic (not based on frame timing).
+
+**Phase impact:** Collision and re-pathing should be designed together. Adding collision without re-pathing produces visibly broken behavior.
+
+**Confidence:** HIGH -- verified `MovementTarget` stores static path, and `movement_system` does not re-path.
 
 ---
 
 ## Moderate Pitfalls
 
-Mistakes that cause performance regression, technical debt, or delayed timelines.
-
-### Pitfall 4: Shadow Map Resolution vs Frustum Size Mismatch
-
-**What goes wrong:**
-The current `Viewer.tsx` configures a directional light with shadow frustum spanning 120 world units (-60 to +60) with a 2048x2048 shadow map. This gives ~17 pixels per world unit for shadows. Adding shadow-casting particles, effect meshes, or additional geometry without adjusting the shadow configuration causes:
-- **Shadow acne** (self-shadowing artifacts) because shadow map texels are too large
-- **Peter-panning** (shadows detached from objects) if bias is increased to fix acne
-- **Performance regression** if shadow map is simply increased to 4096x4096 (4x GPU memory, 4x rendering cost)
-
-```tsx
-// CURRENT in Viewer.tsx
-<directionalLight
-    shadow-mapSize-width={2048}
-    shadow-mapSize-height={2048}
-    shadow-camera-left={-60}
-    shadow-camera-right={60}     // 120 unit span
-    shadow-camera-top={60}
-    shadow-camera-bottom={-60}   // 120 unit span
-/>
-// Shadow texel density: 2048/120 = ~17 pixels per world unit
-// A 0.5-unit-wide marine gets ~8.5 shadow pixels --> blocky shadows
-```
-
-**Why it happens:**
-- Developer adds visual effects and notices shadows look bad on small objects
-- Increases shadow map to 4096x4096 as "quick fix" without measuring GPU cost
-- Or adjusts shadow bias, which fixes acne but causes peter-panning
-- Neither addresses the root cause: frustum is too large for the shadow map resolution
-
-**Prevention:**
-1. **Use Cascaded Shadow Maps (CSM)** -- drei provides `<AccumulativeShadows>` or use `three-csm` for cascaded shadows that give high resolution near camera, lower resolution far away. Perfect for RTS top-down views.
-2. **Tighten shadow frustum to visible area** -- The map is 96x96 but the camera view usually covers ~60x60. Dynamically adjust shadow camera bounds to match the camera's view frustum.
-3. **Selective shadow casting** -- Not everything needs `castShadow`. Buildings and terrain: yes. Particles, health bars, small debris: no. Current code already does this well for units (`castShadow` on `instancedMesh`), but new visual additions must follow the same discipline.
-4. **Shadow map budget** -- Set a hard rule: shadow map stays at 2048x2048. If shadows look bad, fix the frustum, not the resolution.
-5. **Use `renderer.shadowMap.autoUpdate = false`** -- For an RTS where the light direction is fixed, only update shadow maps when entities move significantly (every 3-5 frames instead of every frame). This cuts shadow rendering cost by 60-80%.
-
-**Detection:**
-- Visual inspection: blocky shadows on unit edges, shadows floating above ground
-- GPU profiler: shadow pass taking >4ms per frame
-- `renderer.info.render.calls` increasing unexpectedly
-
-**Recovery cost if missed:** LOW-MEDIUM -- Shadow configuration changes are localized, but visual artifacts may have been shipped to users.
-
-**Which phase should address it:** During visual polish phase, before adding new visual effects. Establish the shadow strategy first.
+Mistakes that cause significant visual bugs, performance issues, or technical debt.
 
 ---
 
-### Pitfall 5: Particle Systems Cause Overdraw and Transparency Sorting Artifacts
+### Pitfall 5: Fog of War Visualization Showing Stale Data
 
-**What goes wrong:**
-Adding particle effects (explosions, projectile trails, death effects, capture auras) to the RTS viewer introduces transparency overdraw. Transparent particles cannot be depth-sorted correctly by Three.js's built-in sorting, causing visual artifacts where particles render in wrong order (background particles appearing in front of foreground ones).
+**What goes wrong:** The viewer currently receives ALL units via the spectator WebSocket (full view mode). Adding fog of war visualization means either: (a) the server filters observations by team visibility, or (b) the viewer hides units client-side. If option (a), units that leave fog should retain their "last seen" position and state -- but the server stops sending updates for them. If option (b), the viewer needs the visibility grid data which is not currently in the `ObserveMessage` protocol.
 
-Additionally, each transparent particle increases GPU fill rate usage. With 20+ simultaneous combat events producing particles, overdraw can exceed 10x (each pixel rendered 10+ times), dropping frame rate from 60fps to 20fps.
+**Why it happens:** The current `FogOfWarToggle` component only switches the spectator's `perspective` field, which changes what team's fog the server uses for filtering. But the `ObserveMessage` protocol does not include the visibility grid itself -- it only includes units that pass the fog filter. The viewer has no way to know WHICH tiles are visible vs. fogged for rendering a fog overlay.
 
-**Why it happens:**
-- Developer adds particle effects that look great in isolation (1 explosion)
-- In real gameplay, 20+ units fighting simultaneously creates 20+ particle emitters
-- Three.js sorts transparent objects by distance to camera, but particles within a system are not individually sorted
-- Additive blending hides sorting issues but doubles GPU fill rate
-- No performance budget was set for particle count
+**Why it's specific to this codebase:** The server-side fog system (`fog_system`) computes per-team `VisibilityGrid` (a `Vec<bool>` of size `width * height`). This grid is 96x96 = 9,216 booleans = ~1.2 KB per tick. It's feasible to send, but it's not in the protocol. The viewer's `FogOfWar.tsx` is currently just a toggle button -- there is no 3D fog rendering at all.
+
+**Consequences:**
+- Without visibility grid data, the viewer cannot render fog overlay (dark areas on the map)
+- If units are fog-filtered server-side, enemy units vanish instantly instead of fading (looks broken)
+- "Last seen" ghost positions require the viewer to cache unit positions, which conflicts with the current pattern of fully replacing `units` state each observation
+- Replays in team perspective mode show nothing in fogged areas (no "last seen" ghosts)
+
+**Warning signs:**
+- Fog mode shows empty areas where enemy units should have "last seen" silhouettes
+- Switching perspectives causes jarring pop-in/pop-out of units
+- The fog overlay doesn't match actual fog boundaries because viewer is guessing
 
 **Prevention:**
-1. **Set a hard particle budget** -- Maximum 500 active particles at any time. Use an object pool, oldest particles get recycled when budget is exceeded.
-2. **Use additive blending for small particles** -- Additive blending (`THREE.AdditiveBlending`) is order-independent, eliminating sorting artifacts. Works well for glows, sparks, trails.
-3. **Use instanced particles, not individual meshes** -- One `InstancedMesh` with a quad geometry and a particle texture. Update instance matrices per frame. This is what the current `Units.tsx` does correctly for unit rendering.
-4. **Limit particle emitters per frame** -- Process max 5 new particle effects per frame. Queue excess effects for next frame. Users won't notice 16ms delay on explosion particles.
-5. **Distance-based particle LOD** -- Full particles within 30 units of camera, reduced count at 30-60, none beyond 60. At full map zoom, individual particles are sub-pixel anyway.
-6. **Avoid `depthWrite: false` + `depthTest: true` on large particles** -- This combination causes large transparent quads to overdraw everything behind them without being culled by depth buffer.
+1. **Add visibility grid to the observation protocol.** Send the `VisibilityGrid` as a packed bitfield (96x96 = 1,152 bytes) in each `ObserveMessage`. This is small enough for 10Hz WebSocket.
+2. **Maintain a "last seen" cache in the viewer.** When a unit disappears from observations, store its last known position and state in a separate store. Render these as dimmed/silhouetted instances.
+3. **For the 3D fog overlay:** Use a ground-plane mesh with a data texture. Each texel maps to a tile. Visible = transparent, fogged = dark semi-transparent. Update the texture each tick from the visibility grid. This is GPU-efficient and avoids per-tile mesh objects.
+4. **Design the protocol extension before building the viewer feature.** The viewer can only render what the server sends.
 
-**Detection:**
-- FPS counter drops during combat with many simultaneous engagements
-- Visual artifacts: particles flickering or appearing in wrong order
-- `renderer.info.render.triangles` spiking during combat
+**Phase impact:** Protocol change must come before viewer fog implementation. Design them together.
 
-**Recovery cost if missed:** MEDIUM -- Particle system needs budget limits added retroactively, possible visual rework.
-
-**Which phase should address it:** During particle effect implementation. Set budget before writing the first particle emitter.
+**Confidence:** HIGH -- verified `ObserveMessage` in `protocol.ts` lacks visibility grid, and `observation.rs` does not send it.
 
 ---
 
-### Pitfall 6: Viewer Component Restructuring Breaks Interpolation Pipeline
+### Pitfall 6: Auto-Attack Targeting Dead Units for One Tick
 
-**What goes wrong:**
-The current interpolation system (`Interpolator.ts`) is a singleton that expects `addSnapshot()` to be called from the WebSocket client, and `getInterpolatedPositions()` to be called from `useFrame()` in `Units.tsx` and `HealthBars.tsx`. During visual overhaul, restructuring components (splitting `Battlefield.tsx`, adding new entity layers, changing component hierarchy) can break the interpolation pipeline in subtle ways:
+**What goes wrong:** In the current system schedule, `combat_system` runs before `death_system`. A unit can deal lethal damage to a target in tick N, but the target is not despawned until `death_system` runs later in the same tick. Other units that also targeted this unit will "see" it as alive (it still has the `Alive` component) and attack it, wasting their cooldown on a unit that's already dead.
 
-- New components calling `getInterpolatedPositions()` at different points in the frame cause stale data
-- Removing/renaming the `Units` component breaks the interpolation consumer
-- Adding a new rendering layer that needs interpolation but uses raw store data instead creates "jitter" where some entities interpolate smoothly and others snap between ticks
+**Why it happens:** The system schedule is: `combat_system` -> `unit_vs_building_combat_system` -> `death_system`. Within `combat_system`, attackers are processed in sorted `UnitId` order. If attacker A kills target T, attacker B (with a higher UnitId) still sees T as alive because `death_system` hasn't run yet. The `Health` component is updated immediately (via mutable query), but the `Alive` component is not removed until `death_system`.
 
-**Why it happens:**
-- Interpolation is a cross-cutting concern consumed by multiple components
-- The singleton pattern (`export const interpolationBuffer = new InterpolationBuffer()`) makes it invisible in the component tree
-- New developers (or refactoring sessions) don't realize which components depend on interpolation vs direct store access
-- The 150ms render delay is non-obvious and causes debugging confusion
+**Why it's specific to this codebase:** The current combat system does NOT check `health.current <= 0` when selecting targets -- it only checks `With<Alive>`. So within a single tick, multiple units can attack the same target even after it's been reduced to 0 HP by the first attacker. This is technically correct (the target IS still alive according to the ECS), but it means adding auto-attack (units automatically engaging nearby enemies) will cause multiple units to "pile on" a target that's already dead, wasting their attack cooldown.
+
+**Consequences:**
+- Units waste attack cooldowns on already-dead targets, reducing effective DPS
+- In large battles, this can cause a snowball effect where one side wastes many attacks on overkill
+- Players/observers see attack lines going to units that are about to die, which looks wrong
+- AI agents that target based on HP will not account for pending damage from earlier attackers in the same tick
+
+**Warning signs:**
+- Combat logs show multiple "UnitDied" events with `killer_id: None` (the overkill attacks)
+- Units appear to "skip" their next attack because cooldown was consumed on a dead target
+- Large battles feel slower than expected because effective DPS is lower than theoretical DPS
 
 **Prevention:**
-1. **Document the interpolation contract** -- Add a comment block to `Interpolator.ts` listing all consumers. When adding a new entity rendering component, check if it needs interpolation.
-2. **Create a `useInterpolatedPosition(entityKey)` hook** -- Centralize interpolation access into a custom hook that components call. This makes the dependency explicit:
-   ```tsx
-   function useInterpolatedPosition(key: string) {
-       const posRef = useRef({ x: 0, y: 0 });
-       useFrame(() => {
-           const pos = interpolationBuffer.getInterpolatedPositions().get(key);
-           if (pos) { posRef.current = pos; }
-       });
-       return posRef;
-   }
-   ```
-3. **Never mix interpolated and non-interpolated rendering for the same entity type** -- If units use interpolation, ALL unit-related visuals (health bars, status effects, selection rings) must also use interpolation. Otherwise they lag behind by 150ms.
-4. **Add a visual debugging mode** -- Toggle that shows interpolation state: raw position (red dot) vs interpolated position (green dot). Makes desync immediately visible during development.
+1. **Add an HP-based early-out in target selection.** When the combat system selects targets, skip units with `health.current <= 0` even if they still have the `Alive` component. This is a one-line check that prevents overkill within the same tick.
+2. For auto-attack specifically: when a unit's auto-attack target dies (HP <= 0), immediately select a new target in the same tick rather than waiting for the next tick.
+3. Consider adding a `PendingDeath` marker component instead of relying on HP check. This makes the pattern explicit.
+4. Do NOT try to solve this by running `death_system` between each attacker's processing -- that would break the deferred command pattern and cause Bevy panics.
 
-**Detection:**
-- Entities "snapping" between positions instead of smooth movement
-- Health bars or labels offset from their units during movement
-- 150ms lag between unit position and associated visual effects
+**Phase impact:** Should be addressed when implementing auto-attack. Small change but high impact on combat feel.
 
-**Recovery cost if missed:** LOW -- Once identified, fixing is straightforward (wire up interpolation), but the jitter bug can be hard to diagnose.
-
-**Which phase should address it:** Before restructuring any components. Extract the `useInterpolatedPosition` hook first, then refactor components to use it.
+**Confidence:** HIGH -- verified the system schedule ordering in `tick.rs` and the combat query filters in `combat.rs`.
 
 ---
 
-### Pitfall 7: ControlPoints.tsx Removal Breaks Battlefield Component Tree
+### Pitfall 7: Selection Circles Z-Fighting with Terrain
 
-**What goes wrong:**
-`ControlPoints.tsx` is imported and rendered in `Battlefield.tsx` (line 5, line 17). Simply deleting the file causes a build error. But the subtler issue is that the game store still has `controlPoints` state, the protocol still has `ControlPointSnapshot`, and the replay format still includes control point data. A partial removal that deletes the viewer component but leaves stale types/state creates confusion about whether control points still exist in the system.
+**What goes wrong:** Selection circles rendered as flat planes at ground level will z-fight with the terrain mesh. Because the terrain has elevation changes (the `elevation` grid with values 0-2), a flat circle at Y=0 will clip into high-ground terrain and hover above low-ground terrain.
 
-Additionally, the `Scoreboard.tsx` component likely references VP display. The `ObserveMessage` protocol still sends `control_points` and `vp` fields from the server. The `gameStore.ts` maintains `controlPoints` and `vp` state. This is a distributed removal across 10+ files in two languages.
+**Why it happens:** Three.js renders coplanar surfaces with depth buffer artifacts (z-fighting). The terrain in this game uses the elevation grid to create height variations. A selection circle placed at a unit's Y position (currently hardcoded to 0.25 in `Units.tsx`) will not conform to the terrain surface.
 
-**Why it happens:**
-- Developer removes the visible component but forgets the state, types, and protocol fields
-- OR developer removes everything and breaks backward compatibility with old replays/spectators
-- The removal touches Rust server, TypeScript viewer, protocol types, store state, and replay export
+**Why it's specific to this codebase:** The current viewer places all units at Y=0.25 regardless of terrain elevation. The terrain component uses the elevation grid to create mesh height. There's a mismatch between where units stand (Y=0.25) and actual terrain height. Selection circles need to be at the terrain surface, not at the unit's Y position.
+
+**Consequences:**
+- Visible flickering/shimmer where selection circle overlaps terrain
+- On elevated terrain, circles appear to float or cut through the ground
+- Circles disappear entirely when terrain is higher than the circle's Y position
+
+**Warning signs:**
+- Circles shimmer or flicker when camera moves (classic z-fighting)
+- Circles visible on flat areas but invisible on hills
+- Circles clip through ramps between elevation levels
 
 **Prevention:**
-1. **Create a removal checklist** before deleting anything:
-   - [ ] `viewer/src/components/ControlPoints.tsx` -- delete
-   - [ ] `viewer/src/components/Battlefield.tsx` -- remove import and `<ControlPoints />`
-   - [ ] `viewer/src/store/gameStore.ts` -- keep `controlPoints` and `vp` state (needed for replay compat)
-   - [ ] `viewer/src/types/protocol.ts` -- keep `ControlPointSnapshot` type (needed for replay compat)
-   - [ ] `src/systems/objectives.rs` -- remove `capture_system`, `vp_generation_system`, `spawn_control_points`
-   - [ ] `src/simulation/tick.rs` -- remove objective systems from schedule
-   - [ ] `src/components/objective.rs` -- keep `ControlPoint` struct for replay deserialization
-   - [ ] `src/replay/snapshot.rs` -- keep `ControlPointData` in legacy struct
-   - [ ] `src/resources/game_state.rs` -- keep `vp` and `owned_objectives` fields for replay compat
-   - [ ] `src/cli/export.rs` -- keep `ExportControlPoint` for old replay export
-   - [ ] `src/server/observation.rs` -- stop sending control point data for new matches
-   - [ ] `src/server/protocol.rs` -- keep `control_points` in protocol (can be empty array)
-2. **Phase the removal:**
-   - Phase A: Stop spawning control points in new matches, send empty array
-   - Phase B: Remove viewer rendering component
-   - Phase C: Remove simulation systems from tick schedule
-   - Phase D: Clean up dead code, keeping only backward-compat structs
+1. **Use `polygonOffset` on the selection circle material.** `polygonOffsetFactor: -1, polygonOffsetUnits: -1` pushes the circle slightly toward the camera in depth buffer, eliminating z-fighting. This is the standard Three.js solution for decals on surfaces.
+2. **Place circles at terrain height + small offset.** Query the terrain elevation at the unit's tile position and set circle Y accordingly. Add 0.01-0.05 offset above terrain.
+3. **Alternative: render circles as a screen-space post-processing effect.** Render unit positions to a buffer, then composite circles in screen space. This avoids all terrain interaction issues but is more complex.
+4. **For InstancedMesh circles:** Use a separate `InstancedMesh` for circles (one per team color). Each instance matrix positions the circle at the unit's ground position with terrain-appropriate Y. Update transforms in the same `useFrame` as unit positions.
 
-**Detection:**
-- Compilation errors (obvious)
-- Old replay loading fails (test catches this)
-- Viewer shows stale control point data or crashes on missing component
+**Phase impact:** Minor if addressed during implementation. Becomes annoying technical debt if not.
 
-**Recovery cost if missed:** LOW if caught at compile time, HIGH if backward compat is broken.
-
-**Which phase should address it:** VP removal phase. Use the checklist approach.
+**Confidence:** MEDIUM -- terrain rendering code not fully reviewed, but z-fighting with coplanar surfaces is a well-known Three.js issue.
 
 ---
 
-### Pitfall 8: Auto-Export Disk Space Exhaustion
+### Pitfall 8: Death Animations Conflict with Entity Despawn Timing
 
-**What goes wrong:**
-Auto-exporting a JSON replay after every match can consume significant disk space. The current binary replay format uses zstd compression (level 3). A typical match (12000 ticks, 22 units, 100 snapshots) produces a compressed `.mbreplay` file of roughly 50-200KB. The JSON export (`export.rs`) produces uncompressed JSON with `serde_json::to_writer_pretty`, which is 10-50x larger (2-10MB per replay).
+**What goes wrong:** Currently, `death_system` calls `commands.entity(entity).despawn()` immediately when HP <= 0. This permanently removes the entity from the ECS world. If you want a death animation in the viewer (e.g., unit falls over and fades out over 0.5 seconds), the entity is already gone from the next observation. The viewer has no data to animate.
 
-If the server runs continuous automated matches (e.g., ladder games, AI training), auto-exporting produces:
-- 100 matches/day * 5MB = 500MB/day
-- 3000 matches/month = 15GB/month
-- No cleanup mechanism = disk fills up
+**Why it happens:** The death pipeline is: combat deals damage -> `death_system` checks HP <= 0 -> immediate despawn. The observation is built after all systems run. By the time the observation is sent to the viewer, the dead unit's entity no longer exists. The viewer only knows a unit died because it was present in tick N but absent in tick N+1.
 
-**Why it happens:**
-- Auto-export is enabled by default with no size limit or rotation
-- JSON pretty-printing adds whitespace (2-3x overhead vs compact JSON)
-- No compression on JSON output
-- No maximum file count or age-based cleanup
+**Why it's specific to this codebase:** The viewer already detects deaths by diffing the `alive` flag between observations (see `gameStore.ts` lines 126-138). But this only gives a single tick of information: "unit was alive, now it's not." For a multi-tick death animation, the viewer needs either: (a) the dead unit to remain in observations for several ticks with death state data, or (b) the viewer to maintain its own death animation state independent of server data.
+
+**Consequences:**
+- Dead units vanish instantly (no animation) because the entity is despawned
+- If you delay despawn to allow animation, dead units still participate in systems (movement, fog vision) unless guarded
+- Dead unit corpses blocking tile occupancy if collision is added and despawn is delayed
+
+**Warning signs:**
+- Units pop out of existence instead of having a satisfying death animation
+- Delayed despawn causes dead units to still provide vision or block movement
+- The viewer's death VFX (particle burst) fires at the right position but there's no corpse fade
 
 **Prevention:**
-1. **Use compact JSON** -- `serde_json::to_writer()` instead of `to_writer_pretty()`. Saves 40-60% size.
-2. **Optional gzip compression** -- `.json.gz` output reduces size by 90%+. Viewer can load gzipped JSON natively via `fetch()` with `Content-Encoding: gzip`.
-3. **Replay retention policy** -- Configure max replay count (e.g., keep last 100) or max age (e.g., keep 7 days). Implement as a cleanup pass after each export.
-4. **Export only binary, not JSON** -- Auto-export the `.mbreplay` binary (already compressed). JSON export stays a manual CLI command (`moltbots replay-export`). The viewer can be taught to load binary format directly via WASM or a server-side conversion endpoint.
-5. **Configurable auto-export** -- CLI flag `--auto-export=none|binary|json` with default `binary`. Let users opt into JSON only when needed.
-6. **Size monitoring** -- Log file sizes after export. Alert if single file exceeds 10MB or replay directory exceeds 1GB.
+1. **Handle death animations entirely client-side.** When the viewer detects a death (alive flag change), spawn a local animation state in the viewer's VFX store. The animation plays independently of server data. This is what the current `DeathEffects.tsx` already does with particles -- extend it to include a corpse fade.
+2. **Do NOT delay server-side despawn for animation purposes.** The simulation should remain clean. Dead = gone from ECS. The viewer is a presentation layer and should manage its own animations.
+3. **For InstancedMesh corpse fade:** When a death is detected, instead of removing the instance, keep it in the buffer but transition its color to gray and scale it down over several frames. Use a local timer, not server ticks.
+4. **If corpse persistence is desired in simulation** (e.g., for gameplay like corpse-blocking), add a separate `Dead` marker component and remove `Alive` without despawning. Add `Without<Alive>` guards to movement, combat, and fog systems. But note: this increases observation payload size.
 
-**Detection:**
-- Disk usage growing linearly with match count
-- `du -sh replays/` showing unexpected size
-- Server failing with "no space left on device" after extended operation
+**Phase impact:** Client-side-only approach is lowest risk and avoids simulation changes. Decide before implementing.
 
-**Recovery cost if missed:** LOW -- Add cleanup logic retroactively, delete old files. No data corruption risk.
-
-**Which phase should address it:** Auto-export implementation phase. Include retention policy from day 1.
+**Confidence:** HIGH -- verified `death_system` despawns immediately, and viewer death detection is diff-based.
 
 ---
 
-### Pitfall 9: Instanced Mesh Shadow Rendering Artifacts
+### Pitfall 9: Interpolation Buffer Breaks with Fog-Filtered Observations
 
-**What goes wrong:**
-The current `Units.tsx` uses `InstancedMesh` with `castShadow` and `receiveShadow` (line 77-78). Three.js has a [known issue](https://github.com/mrdoob/three.js/issues/17656) where InstancedMesh shadows render incorrectly -- sometimes only showing shadows for the first instance, or shadows appearing at the origin instead of at each instance's position.
+**What goes wrong:** The viewer's `InterpolationBuffer` interpolates unit positions between two consecutive snapshots. When fog of war filtering is active, a unit can appear in snapshot A, disappear in snapshot B (it entered fog), and reappear in snapshot C (it re-entered vision). The interpolator will try to interpolate between the snapshot where the unit was last seen and the snapshot where it reappears, creating a "teleport" or a unit sliding across the map at impossible speed.
 
-During visual polish, if the developer adds custom materials (e.g., team-colored shaders, outline effects, glow materials), the shadow rendering requires `customDepthMaterial` and `customDistanceMaterial` to be set on the InstancedMesh. Missing these causes shadows to disappear or render incorrectly.
+**Why it happens:** The interpolation buffer (line 81-93 of `Interpolator.ts`) handles the case where a unit exists in `to` but not in `from` by using the `to` position directly (no interpolation). But it doesn't handle the reverse case: a unit exists in `from` but not in `to` (unit entered fog). The unit simply disappears from the interpolated output, causing a pop. When the unit reappears later, `from` has the very old position and `to` has the new position, creating a jarring slide.
 
-**Why it happens:**
-- Three.js shadow system uses depth/distance materials internally
-- Custom materials override the defaults but don't automatically include instancing support
-- The shadow looks correct for regular `Mesh` but breaks for `InstancedMesh`
-- Testing shadows requires specific camera angles; bugs may not be visible from default camera position
+**Consequences:**
+- Units pop in and out of existence at fog boundaries instead of smoothly appearing/disappearing
+- When a unit reappears from fog, it slides from its last-seen position to its current position over one interpolation window (150ms), creating a visual teleport
+- In team perspective mode, enemy units that dip in and out of vision boundaries will strobe
+
+**Warning signs:**
+- Units at fog boundaries flicker rapidly
+- Units appear to "slide" across the map when re-entering vision
+- Smooth movement becomes jerky near fog edges
 
 **Prevention:**
-1. **Test shadows from multiple camera angles** -- Add a "shadow debug" camera position that looks along the ground plane where shadow artifacts are most visible.
-2. **When adding custom materials to InstancedMesh, always set custom depth/distance materials:**
-   ```tsx
-   const customDepthMaterial = new THREE.MeshDepthMaterial({
-       depthPacking: THREE.RGBADepthPacking,
-   });
-   customDepthMaterial.onBeforeCompile = (shader) => {
-       // Add instancing support to depth material
-   };
-   meshRef.current.customDepthMaterial = customDepthMaterial;
-   ```
-3. **Use `meshStandardMaterial` for shadow-casting objects** -- The built-in standard material has instancing support for shadows. Custom shaders need explicit instancing support.
-4. **Consider disabling shadows on InstancedMesh for small units** -- At RTS zoom levels, individual unit shadows are barely visible. Building shadows (regular Mesh) provide sufficient grounding.
+1. **Add fog transition states to the interpolation buffer.** When a unit exists in `from` but not `to`, fade it out (reduce alpha) instead of popping it. When a unit exists in `to` but not `from`, fade it in from the `to` position instead of interpolating from an old position.
+2. **Set a maximum interpolation distance.** If the distance between `from` and `to` positions exceeds a threshold (e.g., 5 tiles), snap to `to` position instead of interpolating. This prevents the sliding teleport.
+3. **Maintain a "last known position" cache** separate from the interpolation buffer. When a unit disappears, keep its last position for ghost rendering. When it reappears, compare to last known position.
+4. This should be implemented alongside the fog visualization feature, not as a separate task.
 
-**Detection:**
-- Shadows appearing only for first instance in group
-- Shadow "blob" at world origin instead of at entity positions
-- Shadows disappearing when custom materials are applied
+**Phase impact:** Must be addressed when implementing team-perspective fog. Currently invisible because full-view mode is always used.
 
-**Recovery cost if missed:** LOW -- Material configuration fix, but debugging the root cause can take hours if unfamiliar with Three.js shadow internals.
-
-**Which phase should address it:** Visual polish phase, when adding custom materials or effects to units.
+**Confidence:** HIGH -- verified interpolation buffer logic in `Interpolator.ts`.
 
 ---
 
 ## Minor Pitfalls
 
-Mistakes that cause annoyance or cosmetic issues but are fixable without major rework.
-
-### Pitfall 10: Export Unit Type Mapping Out of Sync
-
-**What goes wrong:**
-The current `export.rs` (lines 133-139) has a hardcoded unit type mapping that is already out of date:
-```rust
-let unit_type = match u.unit_type {
-    0 => "tank",
-    1 => "skirmisher",   // <-- v1.0 name, should be "marine" for v2.0+
-    2 => "disruptor",
-    3 => "scout",
-    _ => "unknown",      // <-- misses Worker(0), Marauder(2), Firebat(4), Sniper(7)
-};
-```
-
-The `UnitStateData.unit_type` field uses numeric IDs: Worker=0, Marine=1, Marauder=2, Tank=3, Firebat=4, Scout=5, Disruptor=6, Sniper=7. But the export maps `0` to "tank" and `1` to "skirmisher", which are v1.0 names. This means auto-exported JSON replays show wrong unit types.
-
-**Prevention:**
-1. **Fix the mapping to match current `snapshot.rs` line 134-143:**
-   ```rust
-   let unit_type = match u.unit_type {
-       0 => "Worker", 1 => "Marine", 2 => "Marauder", 3 => "Tank",
-       4 => "Firebat", 5 => "Scout", 6 => "Disruptor", 7 => "Sniper",
-       _ => "Unknown",
-   };
-   ```
-2. **Share the mapping** -- Define unit type names as constants in `components/unit.rs` and use them in both `snapshot.rs` and `export.rs`.
-3. **Add a test** that exports a replay and checks that all unit types in the JSON match the known set.
-
-**Detection:** Viewer shows wrong unit types when playing exported replay. Units appear as generic boxes instead of type-specific geometry because the type string doesn't match `UNIT_GEOMETRIES` keys.
-
-**Recovery cost if missed:** LOW -- Single mapping fix.
-
-**Which phase should address it:** Auto-export implementation phase.
+Mistakes that cause annoyance, minor visual issues, or small amounts of rework.
 
 ---
 
-### Pitfall 11: Grid Overlay Z-Fighting with Terrain
+### Pitfall 10: Auto-Attack Acquisition Range Different from Attack Range
 
-**What goes wrong:**
-The current `Viewer.tsx` places the grid at `y=0.02` and terrain at `y=0`. During visual polish, adjusting terrain elevation, adding ground decals, or modifying terrain materials can cause z-fighting (flickering) between the grid and terrain surface. The 0.02 offset is barely sufficient and may not survive material changes.
+**What goes wrong:** When implementing auto-attack (units automatically engaging nearby enemies), using the same range for target acquisition as for attack range creates unintuitive behavior. A Sniper with 9-tile attack range auto-acquires targets 9 tiles away, which may cause it to attack unintended targets. Conversely, a Firebat with 2-tile range may never auto-acquire because enemies are usually further away.
+
+**Why it happens:** It's natural to reuse `attack_range` from `UnitStats` for auto-attack acquisition range. But attack range is balanced for deliberate targeting, not for automatic engagement. RTS games typically use a separate "acquisition range" or "aggro range" that's shorter than attack range for ranged units and slightly longer for melee units.
 
 **Prevention:**
-1. **Use `polygonOffset` on the grid material** instead of y-offset. This is the GPU-native solution to coplanar rendering.
-2. **Increase grid offset to 0.05** if using y-offset approach.
-3. **Make grid rendering order explicit** -- Set `renderOrder` on the grid mesh to ensure it always renders after terrain.
-4. **Test at different zoom levels** -- Z-fighting is often zoom-dependent due to depth buffer precision.
+1. Add a separate `aggro_range` field to `UnitStats`. Set it to ~60-70% of attack range for ranged units, and ~120% of attack range for melee/short-range units.
+2. Auto-attack only triggers when enemy enters aggro range, but once acquired, the unit attacks up to its full attack range.
+3. Add a "hold position" state where auto-attack is disabled. This prevents units from wandering off to chase auto-acquired targets.
 
-**Detection:** Flickering stripes on the terrain at certain camera angles or zoom levels.
+**Phase impact:** Easy to add at implementation time. Becomes a balance issue if not considered.
 
-**Recovery cost if missed:** LOW -- Material property adjustment.
-
-**Which phase should address it:** Visual polish phase.
+**Confidence:** MEDIUM -- based on RTS game design patterns, not codebase-specific.
 
 ---
 
-### Pitfall 12: Interpolation Buffer Starvation During Replay Seek
+### Pitfall 11: Selection Circle InstancedMesh Per-Unit Overhead
 
-**What goes wrong:**
-The `InterpolationBuffer` (Interpolator.ts) requires 2+ snapshots to interpolate. When the user seeks to a new position in replay playback (`replayPlayer.seekToTick()`), the buffer is not cleared -- it still contains snapshots from the pre-seek position. This causes a brief "warp" animation where entities interpolate from their old position to the new one instead of snapping instantly.
-
-Additionally, the current `ReplayPlayer.ts` feeds snapshots through the interpolation buffer (line 202: `interpolationBuffer.addSnapshot(observeMsg)`). After a seek, only one snapshot is added, so the buffer has < 2 snapshots at the new position and falls back to returning raw positions (line 47-52) instead of interpolating.
+**What goes wrong:** Creating individual mesh objects (planes or ring geometries) for each unit's selection circle defeats the purpose of InstancedMesh batching. If Units are rendered with 8 draw calls (one InstancedMesh per unit type), adding per-unit selection circles could add 200+ individual draw calls.
 
 **Prevention:**
-1. **Clear interpolation buffer on seek:**
-   ```typescript
-   seekToTick(targetTick: number): void {
-       interpolationBuffer.clear();  // <-- add this
-       // ... existing seek logic ...
-       this.feedSnapshot(idx);
-       // Feed TWO snapshots so interpolation can resume
-       if (idx + 1 < this.data.snapshots.length) {
-           this.feedSnapshot(idx + 1);
-       }
-   }
-   ```
-2. **Add a "snap" mode to interpolation** -- When buffer is cleared, first frame should use exact positions (no interpolation), then resume interpolation from second frame onward.
+1. Use one `InstancedMesh` per team for selection circles (2 draw calls total, not 200+).
+2. The circle geometry is a flat ring or plane with a transparent texture. All circles for a team share the same material (team color).
+3. Position each circle instance to match its corresponding unit's position in `useFrame`. Use the same interpolation buffer lookup as `Units.tsx`.
+4. For "selected" vs "not selected" state: either use per-instance color (set unselected to fully transparent) or maintain a separate InstancedMesh for selected units only.
 
-**Detection:** Entities briefly flying across the map when seeking in replay. Most visible when seeking from end of match back to beginning.
+**Phase impact:** Architecture decision. Low effort if planned upfront, rework if done wrong first.
 
-**Recovery cost if missed:** LOW -- Small code fix in seek handler.
-
-**Which phase should address it:** If replay controls are being polished in this milestone, address during that phase.
+**Confidence:** HIGH -- verified Units.tsx uses InstancedMesh pattern, and the same pattern should extend to selection circles.
 
 ---
 
-### Pitfall 13: Event System References to Removed Mechanics
+### Pitfall 12: Collision Breaking Existing Chase System
 
-**What goes wrong:**
-The `GameEvent` enum in `src/types/event.rs` contains multiple control-point-related events:
-- `CaptureProgressChanged { objective_id, team, progress }`
-- `ObjectiveCaptured { objective_id, team }`
-- `ObjectiveNeutralized { objective_id }`
-- `VpMilestone { team, vp }`
+**What goes wrong:** The `chase_target_system` re-paths toward attack targets every tick. With collision/tile reservation, the chase system may fail to find a path if the target is surrounded by other units (allies or enemies all reserving tiles around the target). The chaser gets stuck at the edge of the crowd, unable to reach attack range.
 
-These events are serialized with serde and have LOD classifications. Removing them from the enum changes the serialization encoding of all subsequent variants (same problem as `WinReason::VpThreshold` in Pitfall 2).
+**Why it happens:** The chase system calls `map.find_path()` to the target's current position. If all tiles around the target are reserved by other units, A* returns `None` (no valid path). The chaser removes its `MovementTarget` and stands idle, unable to attack.
 
 **Prevention:**
-1. **Never remove variants from serialized enums** -- Keep all existing variants. They simply won't be emitted in new matches.
-2. **Add `#[deprecated]` attributes** to clarify they are legacy:
-   ```rust
-   #[deprecated(note = "Control points removed in v4.0, kept for replay compat")]
-   ObjectiveCaptured { objective_id: u8, team: u8 },
-   ```
-3. **Remove from the `lod_level()` match only if certain no old events exist** -- If event log is streamed (not stored), removal is safe. If events are in replay files, keep classification.
+1. When chasing, pathfind to the nearest tile within attack range of the target, not to the target's tile itself. This allows the unit to stop at range and attack.
+2. If no path exists to any in-range tile, have the unit move toward the target via direct line (ignoring obstacles) but stop at the first blocked tile. This at least keeps it close.
+3. Consider exempting the target's own tile from the reservation system for the chasing unit's pathfinding query.
 
-**Detection:** Compiler warnings from `#[deprecated]` help audit usage. Deserialization failures in replay event playback.
+**Phase impact:** Must be tested after collision is added. The chase system is tightly coupled to pathfinding.
 
-**Recovery cost if missed:** LOW if events aren't stored in replays (they aren't in current format). MEDIUM if event streaming to viewer breaks.
+**Confidence:** HIGH -- verified `chase_target_system` calls `map.find_path()` to target position directly.
 
-**Which phase should address it:** VP/control point removal phase.
+---
+
+### Pitfall 13: Fog Overlay Texture Resolution vs. Map Size
+
+**What goes wrong:** A fog overlay texture with one texel per tile (96x96) looks pixelated and blocky on the 3D terrain. The fog boundary appears as hard-edged squares rather than smooth transitions.
+
+**Prevention:**
+1. Use a higher-resolution texture (e.g., 2x or 4x the tile grid: 192x192 or 384x384). Interpolate visibility values for sub-tile texels based on neighboring tile visibility.
+2. Apply Gaussian blur to the fog texture on the GPU (or CPU before upload). This smooths edges.
+3. Use `THREE.LinearFilter` (not `NearestFilter`) for the fog texture's `minFilter` and `magFilter`. This lets WebGL interpolate between texels automatically.
+4. A simple approach: render the 96x96 visibility grid to a texture, then apply a 3x3 blur kernel, then scale up with linear filtering. This produces smooth fog edges with minimal performance cost.
+
+**Phase impact:** Visual polish. Can be refined after initial implementation.
+
+**Confidence:** MEDIUM -- based on standard fog rendering techniques, not specific to this codebase.
 
 ---
 
 ## Phase-Specific Warnings
 
-| Phase Topic | Likely Pitfall | Mitigation | Severity |
-|---|---|---|---|
-| VP/Control Point Removal | Postcard struct field deletion breaks old replays | Version-gated deserialization with legacy structs (Pitfalls 1, 2) | CRITICAL |
-| VP/Control Point Removal | Enum variant removal shifts serialization IDs | Never remove variants from serialized enums (Pitfall 2, 13) | CRITICAL |
-| VP/Control Point Removal | Partial removal across Rust + TypeScript | Use removal checklist, phase the work (Pitfall 7) | MODERATE |
-| Visual Polish - Shadows | Shadow frustum too large for shadow map resolution | Budget shadow texel density, consider CSM (Pitfall 4) | MODERATE |
-| Visual Polish - Shadows | InstancedMesh shadow artifacts with custom materials | Set customDepthMaterial, test from multiple angles (Pitfall 9) | MODERATE |
-| Visual Polish - Health Bars | useState in useFrame causes 60fps React re-renders | Use refs/mutation, pool DOM elements, or use sprites (Pitfall 3) | CRITICAL for perf |
-| Visual Polish - Particles | Transparency overdraw tanks frame rate | Particle budget, additive blending, instanced particles (Pitfall 5) | MODERATE |
-| Visual Polish - Restructuring | Breaking interpolation pipeline when moving components | Extract useInterpolatedPosition hook first (Pitfall 6) | MODERATE |
-| Visual Polish - Terrain | Grid z-fighting with terrain modifications | Use polygonOffset or explicit renderOrder (Pitfall 11) | MINOR |
-| Auto-Export | Disk space exhaustion from uncompressed JSON | Compact JSON, gzip, retention policy (Pitfall 8) | MODERATE |
-| Auto-Export | Unit type mapping out of date in export.rs | Fix mapping to match v2.0+ types (Pitfall 10) | MINOR |
-| Replay Controls | Interpolation artifacts when seeking | Clear buffer on seek, feed 2 snapshots (Pitfall 12) | MINOR |
+| Phase Topic | Likely Pitfall | Mitigation |
+|-------------|---------------|------------|
+| Unit collision | Pitfall 1 (determinism), Pitfall 2 (grid mismatch), Pitfall 4 (stale paths) | Sort entities by UnitId before processing. Choose tile-reservation model. Add re-pathing. |
+| Auto-attack | Pitfall 6 (attacking dead units), Pitfall 10 (aggro range) | Check HP <= 0 in target selection. Add separate aggro range. |
+| Fog of war visualization | Pitfall 5 (missing visibility data), Pitfall 9 (interpolation), Pitfall 13 (texture quality) | Extend protocol with visibility grid. Add fog transition to interpolator. Use linear-filtered texture. |
+| Death animations | Pitfall 3 (InstancedMesh remount), Pitfall 8 (despawn timing) | Pre-allocate max instance count. Handle animations client-side only. |
+| Selection circles | Pitfall 7 (z-fighting), Pitfall 11 (draw calls) | Use polygonOffset. Use team-grouped InstancedMesh. |
+| Collision + chase interaction | Pitfall 12 (chase can't reach target) | Pathfind to in-range tile, not target tile. |
 
----
+## Ordering Recommendation
 
-## Recommended Testing Strategy
+Based on pitfall dependencies:
 
-### Before Any Code Changes
-1. **Create golden replay test files** -- Save `.mbreplay` files from current version in `tests/fixtures/replays/v3.0/`
-2. **Write backward compat test** -- `cargo test replay_backward_compat` loads every golden file and verifies metadata, frame count, snapshot deserialization
-3. **Capture baseline performance** -- Record frame time for current viewer with 100-entity replay at 1x speed. Store as benchmark.
-
-### During VP Removal
-4. **Run backward compat test after every struct change** -- This catches positional deserialization failures immediately
-5. **Test with v1.0 replays** that use "skirmisher" unit type and VP-threshold win conditions
-
-### During Visual Polish
-6. **Monitor frame time continuously** -- drei `<Stats />` component in dev mode. Any sustained drop below 55fps is a regression.
-7. **Test with worst-case scenario** -- 100 alive units, 30 buildings, all in camera view, max zoom out. This is when shadows, health bars, and overdraw hit hardest.
-
-### During Auto-Export
-8. **Run 10 consecutive exports** -- Check directory size, file sizes, and that all files load correctly in the viewer
-9. **Test export of old replays** -- Ensure v1.0-v3.0 replays export to valid JSON with correct unit types
-
----
+1. **Unit collision first** -- Pitfalls 1, 2, 4, 12 are the most architecturally impactful and affect every other feature. Getting the occupancy model wrong requires a rewrite.
+2. **Auto-attack second** -- Depends on collision (units need to stop and engage). Pitfall 6 is a quick fix but important for combat feel.
+3. **Death animations third** -- Depends on understanding the InstancedMesh pooling pattern (Pitfall 3). The client-side approach (Pitfall 8) makes this independent of simulation changes.
+4. **Fog visualization fourth** -- Requires protocol changes (Pitfall 5) which are independent of the other features. Can be done in parallel with death animations.
+5. **Selection circles last** -- Purely visual, no simulation impact, smallest pitfall set.
 
 ## Sources
 
-### Codebase (PRIMARY -- HIGH confidence)
-- `src/replay/format.rs` -- Replay format, postcard serialization, `ReplayFile` structure
-- `src/replay/snapshot.rs` -- `WorldStateData`, `ControlPointData`, `UnitStateData` structs
-- `src/replay/recorder.rs` -- Replay recording pipeline
-- `src/resources/game_state.rs` -- `MatchState`, `WinReason` enum, VP handling
-- `src/types/event.rs` -- `GameEvent` enum with LOD levels
-- `src/systems/objectives.rs` -- Control point capture and VP generation systems
-- `src/simulation/tick.rs` -- System schedule with explicit ordering
-- `src/cli/export.rs` -- JSON export with hardcoded unit type mapping
-- `viewer/src/components/Units.tsx` -- InstancedMesh rendering
-- `viewer/src/components/HealthBars.tsx` -- HTML overlay health bars (anti-pattern)
-- `viewer/src/components/Viewer.tsx` -- Shadow configuration
-- `viewer/src/systems/Interpolator.ts` -- Interpolation buffer singleton
-- `viewer/src/systems/ReplayPlayer.ts` -- Replay loading and seek
-
-### Official Documentation (HIGH confidence)
-- [React Three Fiber Performance Pitfalls](https://r3f.docs.pmnd.rs/advanced/pitfalls) -- useFrame/setState anti-pattern
-- [Three.js InstancedMesh Shadow Issue #17656](https://github.com/mrdoob/three.js/issues/17656) -- Shadow rendering artifacts
-- [Postcard Documentation](https://docs.rs/postcard/latest/postcard/) -- Non-self-describing format limitations
-- [Drei Html Component Discussion #3130](https://github.com/pmndrs/react-three-fiber/discussions/3130) -- HTML overlay performance limits
-
-### Web Research (MEDIUM confidence)
-- [Building Efficient Three.js Scenes (Codrops 2025)](https://tympanus.net/codrops/2025/02/11/building-efficient-three-js-scenes-optimize-performance-while-maintaining-quality/) -- General Three.js optimization
-- [Overdraw Issues in Three.js (Moldstud)](https://moldstud.com/articles/p-essential-tips-and-tricks-for-addressing-overdraw-issues-in-threejs-rendering) -- Particle overdraw strategies
-- [Deterministic Replay Backward Compatibility (GameDev.net)](https://www.gamedev.net/forums/topic/567626-deterministic-physics-replay/) -- Game replay versioning challenges
-- [Postbag (Postcard Fork)](https://github.com/surban/postbag) -- Forward/backward compatible binary serialization
+- Direct codebase analysis: `movement_system`, `combat_system`, `death_system`, `fog_system`, `chase_target_system`, `Units.tsx`, `Interpolator.ts`, `gameStore.ts`, `observation.rs`, `visibility.rs`
+- [RTS Movement and Collision - GameDev.net](https://www.gamedev.net/forums/topic/504958-collision-detection-collision-avoidance-for-rts-games/4293386/)
+- [Group Movement in RTS - Research](https://marclafr.github.io/Research-Group-Movement-RTS-/)
+- [Deterministic RTS Collision - HORU](https://www.moddb.com/games/horu/videos/deterministic-networked-rts-movement-and-collision)
+- [LockstepRTSEngine - GitHub](https://github.com/mrdav30/LockstepRTSEngine)
+- [InstancedMesh High Count Discussion - R3F](https://github.com/pmndrs/react-three-fiber/discussions/416)
+- [InstancedMesh Remount Issue - R3F](https://github.com/pmndrs/react-three-fiber/issues/571)
+- [Troubleshooting InstancedMesh - Medium](https://medium.com/@leannewerner/troubleshooting-instancedmesh-in-three-js-65e68b0a9753)
+- [Fog of War Visualization - Medium](https://medium.com/@travnick/fog-of-war-282c8335a355)
+- [Selection Circles in RTS - GameDev.net](https://gamedev.net/forums/topic/547589-rts-style-unit-selection-marker/4527552/)
+- [Bevy Determinism with Rapier - GitHub Issue](https://github.com/dimforge/bevy_rapier/issues/79)
+- [Bevy Fixed Timestep](https://bevy-cheatbook.github.io/fundamentals/fixed-timestep.html)
