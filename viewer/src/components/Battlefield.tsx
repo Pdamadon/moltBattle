@@ -6,6 +6,7 @@ import ResourceNodes from './ResourceNodes';
 import HealthBars from './HealthBars';
 import ProductionIndicators from './ProductionIndicators';
 import CombatVFX from './CombatVFX';
+import SelectionCircles from './SelectionCircles';
 
 export default function Battlefield() {
   return (
@@ -14,6 +15,7 @@ export default function Battlefield() {
       <MineralPatches />
       <Buildings />
       <Units />
+      <SelectionCircles />
       <ResourceNodes />
       <HealthBars />
       <ProductionIndicators />
