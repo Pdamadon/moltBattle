@@ -747,4 +747,121 @@ mod tests {
             panic!("Expected Observe message");
         }
     }
+
+    #[test]
+    fn test_observation_includes_velocity() {
+        use crate::math::position::FixedVel;
+
+        let mut world = setup_test_world();
+
+        // Spawn a unit for team 0
+        let mut commands = world.commands();
+        spawn_unit(
+            &mut commands,
+            UnitType::Marine,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Set non-zero velocity on the unit
+        let mut query = world.query::<(Entity, &Unit)>();
+        let entity = query.iter(&world)
+            .find(|(_, unit)| unit.id == UnitId::new(0, 0))
+            .map(|(e, _)| e)
+            .expect("Should find unit");
+
+        let vel = FixedVel {
+            dx: fixed::types::I20F12::from_num(3),
+            dy: fixed::types::I20F12::from_num(-2),
+        };
+        world.entity_mut(entity).insert(vel);
+
+        let obs = build_observation(&mut world, 0, 0);
+        if let ServerMessage::Observe { units, .. } = obs {
+            assert_eq!(units.len(), 1);
+            assert!((units[0].vx - 3.0).abs() < 0.01, "vx should be ~3.0, got {}", units[0].vx);
+            assert!((units[0].vy - (-2.0)).abs() < 0.01, "vy should be ~-2.0, got {}", units[0].vy);
+        } else {
+            panic!("Expected Observe message");
+        }
+    }
+
+    #[test]
+    fn test_dead_unit_velocity_zeroed() {
+        use crate::math::position::FixedVel;
+
+        let mut world = setup_test_world();
+
+        let mut commands = world.commands();
+        spawn_unit(
+            &mut commands,
+            UnitType::Marine,
+            UnitId::new(0, 0),
+            TeamId::new(0),
+            FixedPos::new(10, 10),
+        );
+        world.flush();
+
+        // Set velocity and remove Alive marker
+        let mut query = world.query::<(Entity, &Unit)>();
+        let entity = query.iter(&world)
+            .find(|(_, unit)| unit.id == UnitId::new(0, 0))
+            .map(|(e, _)| e)
+            .expect("Should find unit");
+
+        let vel = FixedVel {
+            dx: fixed::types::I20F12::from_num(5),
+            dy: fixed::types::I20F12::from_num(5),
+        };
+        world.entity_mut(entity).insert(vel);
+        world.entity_mut(entity).remove::<Alive>();
+
+        let obs = build_observation(&mut world, 0, 0);
+        if let ServerMessage::Observe { units, .. } = obs {
+            assert_eq!(units[0].alive, false);
+            assert_eq!(units[0].vx, 0.0, "Dead unit vx should be 0.0");
+            assert_eq!(units[0].vy, 0.0, "Dead unit vy should be 0.0");
+        } else {
+            panic!("Expected Observe message");
+        }
+    }
+
+    #[test]
+    fn test_observation_includes_visibility_grid() {
+        let mut world = setup_test_world();
+
+        // Reveal some cells for team 0
+        let mut visibility = world.get_resource_mut::<TeamVisibility>().unwrap();
+        visibility.grids[0].reveal_circle(10, 10, 3);
+        drop(visibility);
+
+        let obs = build_observation(&mut world, 0, 0);
+        if let ServerMessage::Observe { visibility_grid, .. } = obs {
+            // Test world uses 64x64 grids
+            assert_eq!(visibility_grid.len(), 64 * 64, "Grid should be 64x64 = 4096 elements");
+            // Check that at least the center is visible
+            let idx = 10 * 64 + 10; // y=10, x=10
+            assert_eq!(visibility_grid[idx], 1, "Revealed cell should be 1");
+            // Check that a far cell is hidden
+            let far_idx = 50 * 64 + 50; // y=50, x=50
+            assert_eq!(visibility_grid[far_idx], 0, "Hidden cell should be 0");
+        } else {
+            panic!("Expected Observe message");
+        }
+    }
+
+    #[test]
+    fn test_full_view_empty_visibility_grid() {
+        let mut world = setup_test_world();
+
+        // Full view (team=255) should have empty visibility_grid
+        let obs = build_observation(&mut world, 255, 0);
+        if let ServerMessage::Observe { visibility_grid, .. } = obs {
+            assert!(visibility_grid.is_empty(), "Full-view should have empty visibility_grid");
+        } else {
+            panic!("Expected Observe message");
+        }
+    }
 }

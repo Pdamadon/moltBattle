@@ -579,4 +579,44 @@ mod tests {
             _ => panic!("Wrong variant deserialized"),
         }
     }
+
+    #[test]
+    fn test_observe_backward_compat_missing_velocity_and_grid() {
+        // Simulate an old-format Observe message without vx, vy, visibility_grid
+        let json = r#"{
+            "type": "observe",
+            "tick": 42,
+            "units": [{
+                "unit_id": {"team": 0, "index": 1},
+                "unit_type": "tank",
+                "x": 10,
+                "y": 20,
+                "hp": 100,
+                "max_hp": 100,
+                "alive": true
+            }],
+            "resource_nodes": [],
+            "building_counts": [0, 0],
+            "energy": 0,
+            "events": [],
+            "minerals": 0,
+            "gas": 0,
+            "supply_used": 0,
+            "supply_cap": 0,
+            "buildings": [],
+            "upgrades": [],
+            "production_queues": [],
+            "can_afford": []
+        }"#;
+
+        let msg: ServerMessage = serde_json::from_str(json).unwrap();
+        match msg {
+            ServerMessage::Observe { units, visibility_grid, .. } => {
+                assert_eq!(units[0].vx, 0.0, "Missing vx should default to 0.0");
+                assert_eq!(units[0].vy, 0.0, "Missing vy should default to 0.0");
+                assert!(visibility_grid.is_empty(), "Missing visibility_grid should default to empty");
+            }
+            _ => panic!("Expected Observe variant"),
+        }
+    }
 }
