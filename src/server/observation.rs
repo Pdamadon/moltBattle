@@ -4,7 +4,7 @@ use crate::components::objective::{ResourceNode, Channeling};
 use crate::components::unit::{Alive, AttackState, Health, MovementTarget, Unit, UnitType};
 use crate::components::economy::HarvestState;
 use crate::components::building::{Building, ConstructionState, ProductionQueue};
-use crate::math::position::FixedPos;
+use crate::math::position::{FixedPos, FixedVel};
 use crate::resources::events::EventLog;
 use crate::resources::visibility::TeamVisibility;
 use crate::server::protocol::{EventSnapshot, ResourceNodeSnapshot, ServerMessage, UnitSnapshot, BuildingSnapshot, ProductionQueueSnapshot};
@@ -24,6 +24,12 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
         let visibility = world.get_resource::<TeamVisibility>()
             .expect("TeamVisibility resource should exist");
         visibility.grids[team_idx].clone()
+    };
+
+    let visibility_grid = if full_view {
+        vec![]
+    } else {
+        team_grid.as_u8_vec()
     };
 
     // Collect worker activity strings into a HashMap BEFORE the main unit query
@@ -48,11 +54,11 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
     // For full_view (team=255), include ALL units regardless of team or visibility
     let mut units = Vec::new();
     let mut query = world.query::<(
-        &Unit, &FixedPos, &Health, Option<&Alive>,
+        &Unit, &FixedPos, &FixedVel, &Health, Option<&Alive>,
         Option<&MovementTarget>, Option<&AttackState>,
     )>();
 
-    for (unit, pos, health, alive, movement_target, attack_state) in query.iter(world) {
+    for (unit, pos, vel, health, alive, movement_target, attack_state) in query.iter(world) {
         // Full view: include everything
         // Own team: always include all units
         // Enemy team: only include if fog-visible
@@ -67,6 +73,13 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
 
             // Alive status: Some(&Alive) = true, None = false
             let is_alive = alive.is_some();
+
+            // Zero out velocity for dead units to prevent stale data
+            let (vx, vy) = if is_alive {
+                (vel.dx.to_num::<f32>(), vel.dy.to_num::<f32>())
+            } else {
+                (0.0, 0.0)
+            };
 
             let unit_type_str = match unit.unit_type {
                 UnitType::Worker => "worker",
@@ -112,6 +125,8 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
                 alive: is_alive,
                 activity,
                 activity_target,
+                vx,
+                vy,
             });
         }
     }
@@ -453,6 +468,7 @@ pub fn build_observation(world: &mut World, team: u8, tick: u64) -> ServerMessag
         upgrades,
         production_queues,
         can_afford,
+        visibility_grid,
     }
 }
 
