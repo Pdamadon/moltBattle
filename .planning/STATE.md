@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 36 complete -- ready for Phase 37 (Viewer)
+**Current focus:** Phase 37 in progress -- Unit Visuals (viewer rotation, death anims, selection circles)
 
 ## Current Position
 
-Phase: 36 of 38 (Protocol Extensions)
-Plan: 01 of 01 (Velocity + Visibility Grid)
-Status: Phase complete
-Last activity: 2026-02-23 — Completed 36-01-PLAN.md (velocity + visibility grid protocol extension)
+Phase: 37 of 38 (Unit Visuals)
+Plan: 01 of 03 (Movement Facing)
+Status: In progress
+Last activity: 2026-02-23 — Completed 37-01-PLAN.md (movement facing with Matrix4.compose)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [████░░░░] 50%
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [█████░░░] 56%
 
 ## Performance Metrics
 
@@ -65,6 +65,10 @@ v5.0 decisions to track:
 - Dead units report vx=0.0, vy=0.0 (stale velocity prevention) -- IMPLEMENTED in 36-01
 - Full-view (team=255) returns empty visibility_grid vec -- IMPLEMENTED in 36-01
 - Protocol extension pattern: serde(default) on all new fields for backward compat -- ESTABLISHED in 36-01
+- Velocity passed through discretely (from 'to' snapshot), not interpolated between frames -- IMPLEMENTED in 37-01
+- Replay velocity = position delta / time delta at 10Hz; skipped when replay provides non-zero vx/vy -- IMPLEMENTED in 37-01
+- Per-unit animation state stored in useRef<Map> (not React state) to avoid re-renders -- ESTABLISHED in 37-01
+- Rotation speed table: scouts 12 rad/s to tanks 3.5 rad/s; snap >90 degrees -- IMPLEMENTED in 37-01
 
 ### Pending Todos
 
@@ -80,10 +84,10 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 36-01-PLAN.md (velocity + visibility grid protocol extension) -- Phase 36 complete
+Stopped at: Completed 37-01-PLAN.md (movement facing with Matrix4.compose)
 Resume file: None
-Next up: Phase 37 (Viewer)
+Next up: 37-02-PLAN.md (death animations)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-23 — Completed 36-01-PLAN.md (Phase 36 complete)*
+*Last updated: 2026-02-23 — Completed 37-01-PLAN.md (movement facing)*
