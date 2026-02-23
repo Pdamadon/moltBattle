@@ -77,7 +77,7 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
 
 **Milestone Goal:** Units behave with real spatial awareness (no stacking, auto-attack holds), the viewer reflects actual movement direction and team vision, and fog-of-war is a rendered visual layer — making matches meaningful to watch and fair to play.
 
-- [ ] **Phase 35: Server Simulation** - Spatial separation, A* cost avoidance, and auto-attack for idle units
+- [x] **Phase 35: Server Simulation** - Spatial separation, A* cost avoidance, and auto-attack for idle units
 - [ ] **Phase 36: Protocol Extensions** - Velocity and visibility grid added to observation messages
 - [ ] **Phase 37: Unit Visuals** - Facing rotation, selection circles, and death fade animation in the viewer
 - [ ] **Phase 38: Fog of War Visuals** - Terrain darkening and enemy filtering based on team visibility grid
@@ -95,9 +95,9 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
   4. An auto-attacking unit does not move to chase its target — it fires from its current position and stops attacking when the target leaves range
 **Plans:** 3 plans
 Plans:
-- [ ] 35-01-PLAN.md -- OccupancyGrid resource and collision separation system (SIM-01)
-- [ ] 35-02-PLAN.md -- Occupancy-aware A* pathfinding (SIM-02)
-- [ ] 35-03-PLAN.md -- Auto-attack system with hold-position behavior (SIM-03, SIM-04)
+- [x] 35-01-PLAN.md -- OccupancyGrid resource and collision separation system (SIM-01)
+- [x] 35-02-PLAN.md -- Occupancy-aware A* pathfinding (SIM-02)
+- [x] 35-03-PLAN.md -- Auto-attack system with hold-position behavior (SIM-03, SIM-04)
 
 ### Phase 36: Protocol Extensions
 **Goal**: Observation messages carry velocity and visibility data so the viewer can render facing direction and fog of war
@@ -138,10 +138,10 @@ Phases execute in numeric order: 35 → 36 → 37 → 38
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 35. Server Simulation | v5.0 | 0/3 | Planned | - |
+| 35. Server Simulation | v5.0 | 3/3 | Complete | 2026-02-22 |
 | 36. Protocol Extensions | v5.0 | 0/TBD | Not started | - |
 | 37. Unit Visuals | v5.0 | 0/TBD | Not started | - |
 | 38. Fog of War Visuals | v5.0 | 0/TBD | Not started | - |
 
 ---
-*Last updated: 2026-02-22 -- v5.0 roadmap created, Phases 35-38 defined*
+*Last updated: 2026-02-22 -- Phase 35 complete (3/3 plans executed, verified)*

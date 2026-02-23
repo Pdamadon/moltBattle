@@ -4,10 +4,10 @@
 
 ### Simulation
 
-- [ ] **SIM-01**: Units cannot stack on the same position — a spatial separation system nudges overlapping units apart each tick while preserving determinism
-- [ ] **SIM-02**: A* pathfinding treats occupied tiles as higher cost so units route around clusters
-- [ ] **SIM-03**: Idle units (no AttackTarget, no MovementTarget) automatically attack the nearest visible enemy within attack range
-- [ ] **SIM-04**: Auto-attacking units hold position (fire at targets in range but do not chase)
+- [x] **SIM-01**: Units cannot stack on the same position — a spatial separation system nudges overlapping units apart each tick while preserving determinism
+- [x] **SIM-02**: A* pathfinding treats occupied tiles as higher cost so units route around clusters
+- [x] **SIM-03**: Idle units (no AttackTarget, no MovementTarget) automatically attack the nearest visible enemy within attack range
+- [x] **SIM-04**: Auto-attacking units hold position (fire at targets in range but do not chase)
 
 ### Protocol
 
@@ -44,10 +44,10 @@
 
 | REQ-ID | Phase | Status |
 |--------|-------|--------|
-| SIM-01 | Phase 35 | Pending |
-| SIM-02 | Phase 35 | Pending |
-| SIM-03 | Phase 35 | Pending |
-| SIM-04 | Phase 35 | Pending |
+| SIM-01 | Phase 35 | Complete |
+| SIM-02 | Phase 35 | Complete |
+| SIM-03 | Phase 35 | Complete |
+| SIM-04 | Phase 35 | Complete |
 | PROTO-01 | Phase 36 | Pending |
 | PROTO-02 | Phase 36 | Pending |
 | VIS-01 | Phase 37 | Pending |
