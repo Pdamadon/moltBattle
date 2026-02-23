@@ -12,3 +12,4 @@ pub mod abilities;
 pub mod upgrades;
 pub mod chase;
 pub mod building_combat;
+pub mod auto_attack;

@@ -7,6 +7,7 @@ use crate::systems::abilities::{ability_cooldown_system, cloak_system, siege_mod
 use crate::systems::economy::{depletion_system, worker_reassignment_system};
 use crate::systems::fog::fog_system;
 use crate::systems::movement::movement_system;
+use crate::systems::auto_attack::auto_attack_system;
 use crate::systems::chase::chase_target_system;
 use crate::systems::collision::{rebuild_occupancy_grid_system, collision_separation_system};
 use crate::systems::combat::{combat_system, death_system};
@@ -149,7 +150,8 @@ impl Simulation {
             (
                 fog_system,
                 rebuild_occupancy_grid_system.after(fog_system),
-                chase_target_system.after(rebuild_occupancy_grid_system),
+                auto_attack_system.after(rebuild_occupancy_grid_system),
+                chase_target_system.after(auto_attack_system),
                 movement_system.after(chase_target_system),
                 collision_separation_system.after(movement_system),
                 combat_system.after(collision_separation_system),

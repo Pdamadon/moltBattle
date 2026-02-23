@@ -210,6 +210,13 @@ pub enum AttackTarget {
     },
 }
 
+/// Marker component for auto-attack hold-position behavior.
+/// When present, chase_target_system removes AttackTarget instead of
+/// pathfinding to chase when the target leaves attack range.
+/// Inserted by auto_attack_system. Removed by agent Attack commands.
+#[derive(Component)]
+pub struct HoldPosition;
+
 /// Alive marker component - removed on death
 #[derive(Component)]
 pub struct Alive;
