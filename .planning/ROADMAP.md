@@ -135,7 +135,10 @@ Plans:
   1. When viewing from a team perspective, terrain tiles outside the team's visibility grid are visually darkened compared to visible tiles
   2. Enemy units that are not in the viewing team's visibility grid do not appear in the 3D scene
   3. When switching to the observer (no-team) perspective, all units and full terrain are visible with no fog
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 38-01-PLAN.md -- Store visibility grid + terrain fog shader (VIS-06)
+- [ ] 38-02-PLAN.md -- Visual verification checkpoint (VIS-06, VIS-07)
 
 ## Progress
 
@@ -147,7 +150,7 @@ Phases execute in numeric order: 35 → 36 → 37 → 38
 | 35. Server Simulation | v5.0 | 3/3 | Complete | 2026-02-22 |
 | 36. Protocol Extensions | v5.0 | 1/1 | Complete | 2026-02-23 |
 | 37. Unit Visuals | v5.0 | 0/3 | Not started | - |
-| 38. Fog of War Visuals | v5.0 | 0/TBD | Not started | - |
+| 38. Fog of War Visuals | v5.0 | 0/2 | Not started | - |
 
 ---
 *Last updated: 2026-02-23 -- Phase 36 complete (1/1 plans executed, verified)*
