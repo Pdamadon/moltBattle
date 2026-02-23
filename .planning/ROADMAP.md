@@ -107,7 +107,9 @@ Plans:
   1. Each unit entry in the observation JSON includes vx and vy numeric fields on every tick
   2. Each observation message includes a flat 9216-element array (96x96) representing the team's current visibility grid
   3. Existing agent code that ignores the new fields continues to function without errors
-**Plans**: TBD
+**Plans:** 1 plan
+Plans:
+- [ ] 36-01-PLAN.md -- Velocity fields and visibility grid in observation protocol (PROTO-01, PROTO-02)
 
 ### Phase 37: Unit Visuals
 **Goal**: Units in the 3D viewer face the direction they are moving or attacking, display team-colored ground circles, and fade out on death
@@ -139,7 +141,7 @@ Phases execute in numeric order: 35 → 36 → 37 → 38
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 35. Server Simulation | v5.0 | 3/3 | Complete | 2026-02-22 |
-| 36. Protocol Extensions | v5.0 | 0/TBD | Not started | - |
+| 36. Protocol Extensions | v5.0 | 0/1 | Not started | - |
 | 37. Unit Visuals | v5.0 | 0/TBD | Not started | - |
 | 38. Fog of War Visuals | v5.0 | 0/TBD | Not started | - |
 
