@@ -44,16 +44,16 @@
 
 | REQ-ID | Phase | Status |
 |--------|-------|--------|
-| SIM-01 | — | Pending |
-| SIM-02 | — | Pending |
-| SIM-03 | — | Pending |
-| SIM-04 | — | Pending |
-| PROTO-01 | — | Pending |
-| PROTO-02 | — | Pending |
-| VIS-01 | — | Pending |
-| VIS-02 | — | Pending |
-| VIS-03 | — | Pending |
-| VIS-04 | — | Pending |
-| VIS-05 | — | Pending |
-| VIS-06 | — | Pending |
-| VIS-07 | — | Pending |
+| SIM-01 | Phase 35 | Pending |
+| SIM-02 | Phase 35 | Pending |
+| SIM-03 | Phase 35 | Pending |
+| SIM-04 | Phase 35 | Pending |
+| PROTO-01 | Phase 36 | Pending |
+| PROTO-02 | Phase 36 | Pending |
+| VIS-01 | Phase 37 | Pending |
+| VIS-02 | Phase 37 | Pending |
+| VIS-03 | Phase 37 | Pending |
+| VIS-04 | Phase 37 | Pending |
+| VIS-05 | Phase 37 | Pending |
+| VIS-06 | Phase 38 | Pending |
+| VIS-07 | Phase 38 | Pending |

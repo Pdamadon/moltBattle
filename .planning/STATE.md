@@ -2,19 +2,19 @@
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-02-20)
+See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Planning next milestone
+**Current focus:** Phase 35 — Server Simulation
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements for v5.0 Game Fidelity
-Last activity: 2026-02-22 — Milestone v5.0 started
+Phase: 35 of 38 (Server Simulation)
+Plan: — (ready to plan)
+Status: Ready to plan
+Last activity: 2026-02-22 — v5.0 roadmap created, Phases 35-38 defined
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====]
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [░░░░] 0%
 
 ## Performance Metrics
 
@@ -50,6 +50,12 @@ Key decisions carrying forward:
 - Three-layer Python client: WorldModel / ScreenRenderer / ActionTranslator
 - Adaptive cadence tiers: combat=0s, alert=0.5s, economy=1.5s
 
+v5.0 decisions to track:
+- Collision resolution must sort by UnitId before applying nudges (determinism)
+- Fog visualization uses DataTexture + CSM shader extension on terrain (research finding)
+- Tile-reservation model for A* occupancy (not fixed-point position comparison)
+- Viewer interpolation needs max-distance threshold for fog-filtered observations
+
 ### Pending Todos
 
 None.
@@ -59,14 +65,15 @@ None.
 - Pre-existing test failure: replay::snapshot::tests::test_unit_serialization
 - Pre-existing integration test failures: test_full_match_with_dummy_agents, test_two_agents_queue_and_match (lobby state handling)
 - Tech debt: observation.rs live-server VFX events use externally-tagged serde enum (building destruction/attack VFX muted in live play)
+- Risk: collision system touches core movement — must verify determinism is preserved after Phase 35
 
 ## Session Continuity
 
-Last session: 2026-02-20
-Stopped at: v4.0 milestone completed and archived
+Last session: 2026-02-22
+Stopped at: v5.0 roadmap created (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability updated)
 Resume file: None
-Next up: /gsd:new-milestone for v5.0
+Next up: /gsd:plan-phase 35
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-22 — v5.0 milestone started*
+*Last updated: 2026-02-22 — v5.0 roadmap created, Phase 35 ready to plan*

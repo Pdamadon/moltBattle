@@ -6,6 +6,7 @@
 - ✅ **v2.0 RTS Expansion** - Phases 8-18 (shipped 2026-02-16)
 - ✅ **v3.0 LLM Game Client** - Phases 19-26 (shipped 2026-02-19)
 - ✅ **v4.0 Viewer & Cleanup** - Phases 27-34.1 (shipped 2026-02-20)
+- 🚧 **v5.0 Game Fidelity** - Phases 35-38 (in progress)
 
 ## Phases
 
@@ -71,4 +72,72 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
 </details>
 
 ---
-*Last updated: 2026-02-20 -- Phase 34.1 complete, v4.0 milestone shipped*
+
+### 🚧 v5.0 Game Fidelity (In Progress)
+
+**Milestone Goal:** Units behave with real spatial awareness (no stacking, auto-attack holds), the viewer reflects actual movement direction and team vision, and fog-of-war is a rendered visual layer — making matches meaningful to watch and fair to play.
+
+- [ ] **Phase 35: Server Simulation** - Spatial separation, A* cost avoidance, and auto-attack for idle units
+- [ ] **Phase 36: Protocol Extensions** - Velocity and visibility grid added to observation messages
+- [ ] **Phase 37: Unit Visuals** - Facing rotation, selection circles, and death fade animation in the viewer
+- [ ] **Phase 38: Fog of War Visuals** - Terrain darkening and enemy filtering based on team visibility grid
+
+## Phase Details
+
+### Phase 35: Server Simulation
+**Goal**: Units occupy space realistically — they separate when overlapping, route around clusters, and automatically fire at enemies when idle
+**Depends on**: Phase 34.1 (v4.0 complete)
+**Requirements**: SIM-01, SIM-02, SIM-03, SIM-04
+**Success Criteria** (what must be TRUE):
+  1. Units that collide on the same tile are visibly nudged apart each tick and never permanently stack
+  2. Units pathing through a crowded area take a longer route around the cluster rather than funneling through it
+  3. A unit with no movement or attack command fires at the nearest visible enemy within its attack range without any agent instruction
+  4. An auto-attacking unit does not move to chase its target — it fires from its current position and stops attacking when the target leaves range
+**Plans**: TBD
+
+### Phase 36: Protocol Extensions
+**Goal**: Observation messages carry velocity and visibility data so the viewer can render facing direction and fog of war
+**Depends on**: Phase 35
+**Requirements**: PROTO-01, PROTO-02
+**Success Criteria** (what must be TRUE):
+  1. Each unit entry in the observation JSON includes vx and vy numeric fields on every tick
+  2. Each observation message includes a flat 9216-element array (96x96) representing the team's current visibility grid
+  3. Existing agent code that ignores the new fields continues to function without errors
+**Plans**: TBD
+
+### Phase 37: Unit Visuals
+**Goal**: Units in the 3D viewer face the direction they are moving or attacking, display team-colored ground circles, and fade out on death
+**Depends on**: Phase 36
+**Requirements**: VIS-01, VIS-02, VIS-03, VIS-04, VIS-05
+**Success Criteria** (what must be TRUE):
+  1. A moving unit's model rotates to face its travel direction, derived from vx/vy velocity fields
+  2. A stationary unit that is attacking rotates its model toward its target each tick
+  3. A colored circle (matching the unit's team color) is visible on the ground beneath every living unit
+  4. When a unit dies, its model shrinks and collapses over 0.5-1.0 seconds instead of disappearing instantly
+  5. The death particle burst fires and continues playing through the full fade-out duration
+**Plans**: TBD
+
+### Phase 38: Fog of War Visuals
+**Goal**: The viewer renders team vision as a visual layer — darkening unexplored terrain and hiding enemy units outside team vision
+**Depends on**: Phase 36
+**Requirements**: VIS-06, VIS-07
+**Success Criteria** (what must be TRUE):
+  1. When viewing from a team perspective, terrain tiles outside the team's visibility grid are visually darkened compared to visible tiles
+  2. Enemy units that are not in the viewing team's visibility grid do not appear in the 3D scene
+  3. When switching to the observer (no-team) perspective, all units and full terrain are visible with no fog
+**Plans**: TBD
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 35 → 36 → 37 → 38
+
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 35. Server Simulation | v5.0 | 0/TBD | Not started | - |
+| 36. Protocol Extensions | v5.0 | 0/TBD | Not started | - |
+| 37. Unit Visuals | v5.0 | 0/TBD | Not started | - |
+| 38. Fog of War Visuals | v5.0 | 0/TBD | Not started | - |
+
+---
+*Last updated: 2026-02-22 -- v5.0 roadmap created, Phases 35-38 defined*
