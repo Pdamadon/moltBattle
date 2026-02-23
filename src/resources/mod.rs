@@ -5,3 +5,4 @@ pub mod visibility;
 pub mod balance;
 pub mod economy;
 pub mod upgrades;
+pub mod occupancy;
