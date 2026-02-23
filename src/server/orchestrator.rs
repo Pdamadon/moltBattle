@@ -1,5 +1,5 @@
 use crate::cli::export::export_replay_to_json_file;
-use crate::components::unit::{Alive, MovementTarget, Unit, Health};
+use crate::components::unit::{Alive, HoldPosition, MovementTarget, Unit, Health};
 use crate::components::building::{Building, BuildingType, ConstructionState, ProductionQueue};
 use crate::components::economy::HarvestState;
 use crate::math::position::FixedPos;
@@ -540,6 +540,8 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                             path,
                             path_index: 1, // Skip start position
                         });
+                        // Remove HoldPosition if present (agent Move overrides auto-attack)
+                        world.entity_mut(entity).remove::<HoldPosition>();
                     }
                 }
             }
@@ -573,6 +575,8 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                     });
                     // Remove any existing MovementTarget — chase system will manage movement
                     world.entity_mut(attacker_entity).remove::<MovementTarget>();
+                    // Remove HoldPosition — agent Attack commands override auto-attack, enabling chase
+                    world.entity_mut(attacker_entity).remove::<HoldPosition>();
                 }
             }
         }
@@ -1314,6 +1318,8 @@ pub fn apply_single_action(world: &mut World, team: u8, action: &UnitAction) {
                     });
                     // Remove any existing MovementTarget — chase system will manage movement
                     world.entity_mut(unit_entity).remove::<MovementTarget>();
+                    // Remove HoldPosition — agent AttackBuilding commands override auto-attack
+                    world.entity_mut(unit_entity).remove::<HoldPosition>();
                 }
             }
         }
