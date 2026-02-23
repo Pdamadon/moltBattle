@@ -11,8 +11,8 @@
 
 ### Protocol
 
-- [ ] **PROTO-01**: UnitSnapshot includes velocity fields (vx, vy) so the viewer can derive unit facing direction
-- [ ] **PROTO-02**: ObserveMessage includes the team's visibility grid (96x96 flat array) so the viewer can render fog of war overlay
+- [x] **PROTO-01**: UnitSnapshot includes velocity fields (vx, vy) so the viewer can derive unit facing direction
+- [x] **PROTO-02**: ObserveMessage includes the team's visibility grid (96x96 flat array) so the viewer can render fog of war overlay
 
 ### Visual
 
@@ -48,8 +48,8 @@
 | SIM-02 | Phase 35 | Complete |
 | SIM-03 | Phase 35 | Complete |
 | SIM-04 | Phase 35 | Complete |
-| PROTO-01 | Phase 36 | Pending |
-| PROTO-02 | Phase 36 | Pending |
+| PROTO-01 | Phase 36 | Complete |
+| PROTO-02 | Phase 36 | Complete |
 | VIS-01 | Phase 37 | Pending |
 | VIS-02 | Phase 37 | Pending |
 | VIS-03 | Phase 37 | Pending |

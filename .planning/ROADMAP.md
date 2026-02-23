@@ -78,7 +78,7 @@ Full details: `.planning/milestones/v4.0-ROADMAP.md`
 **Milestone Goal:** Units behave with real spatial awareness (no stacking, auto-attack holds), the viewer reflects actual movement direction and team vision, and fog-of-war is a rendered visual layer — making matches meaningful to watch and fair to play.
 
 - [x] **Phase 35: Server Simulation** - Spatial separation, A* cost avoidance, and auto-attack for idle units
-- [ ] **Phase 36: Protocol Extensions** - Velocity and visibility grid added to observation messages
+- [x] **Phase 36: Protocol Extensions** - Velocity and visibility grid added to observation messages
 - [ ] **Phase 37: Unit Visuals** - Facing rotation, selection circles, and death fade animation in the viewer
 - [ ] **Phase 38: Fog of War Visuals** - Terrain darkening and enemy filtering based on team visibility grid
 
@@ -109,7 +109,7 @@ Plans:
   3. Existing agent code that ignores the new fields continues to function without errors
 **Plans:** 1 plan
 Plans:
-- [ ] 36-01-PLAN.md -- Velocity fields and visibility grid in observation protocol (PROTO-01, PROTO-02)
+- [x] 36-01-PLAN.md -- Velocity fields and visibility grid in observation protocol (PROTO-01, PROTO-02)
 
 ### Phase 37: Unit Visuals
 **Goal**: Units in the 3D viewer face the direction they are moving or attacking, display team-colored ground circles, and fade out on death
@@ -141,9 +141,9 @@ Phases execute in numeric order: 35 → 36 → 37 → 38
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 35. Server Simulation | v5.0 | 3/3 | Complete | 2026-02-22 |
-| 36. Protocol Extensions | v5.0 | 0/1 | Not started | - |
+| 36. Protocol Extensions | v5.0 | 1/1 | Complete | 2026-02-23 |
 | 37. Unit Visuals | v5.0 | 0/TBD | Not started | - |
 | 38. Fog of War Visuals | v5.0 | 0/TBD | Not started | - |
 
 ---
-*Last updated: 2026-02-22 -- Phase 35 complete (3/3 plans executed, verified)*
+*Last updated: 2026-02-23 -- Phase 36 complete (1/1 plans executed, verified)*
