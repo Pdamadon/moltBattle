@@ -10,6 +10,7 @@ import {
 } from '../types/protocol';
 import { useVFXStore, CombatVFXEvent } from './vfxStore';
 import { useEventFeedStore } from './eventFeedStore';
+import { deathDirectionCache } from '../systems/deathDirectionCache';
 
 interface GameState {
   // Connection state
@@ -134,6 +135,55 @@ export const useGameStore = create<GameState>((set, get) => ({
           team: unit.unit_id.team,
           entityType: unit.unit_type,
         });
+
+        // Compute topple direction (away from killer) for death animation
+        let toppleAngle: number | null = null;
+
+        // Search observation events for a unit_died event matching this unit
+        if (obs.events && obs.events.length > 0) {
+          for (const evt of obs.events) {
+            if (evt.event_type === 'unit_died') {
+              // Data is externally-tagged serde: { "UnitDied": { unit_id, killer_id } }
+              const evtData = evt.data as Record<string, unknown>;
+              const died = evtData?.['UnitDied'] as { unit_id?: { team: number; index: number }; killer_id?: { team: number; index: number } | null } | undefined;
+              if (
+                died &&
+                died.unit_id?.team === unit.unit_id.team &&
+                died.unit_id?.index === unit.unit_id.index &&
+                died.killer_id
+              ) {
+                // Look up killer's position from current observation units
+                const killerKey = `${died.killer_id.team}_${died.killer_id.index}`;
+                const killer = units[killerKey];
+                if (killer) {
+                  const dx = unit.x - killer.x;
+                  const dy = unit.y - killer.y;
+                  if (dx !== 0 || dy !== 0) {
+                    toppleAngle = Math.atan2(dx, dy);
+                  }
+                }
+                break;
+              }
+            }
+          }
+        }
+
+        // Fallback: topple opposite to unit's last velocity
+        if (toppleAngle === null) {
+          const vx = prev.vx ?? 0;
+          const vy = prev.vy ?? 0;
+          if (vx !== 0 || vy !== 0) {
+            toppleAngle = Math.atan2(-vx, -vy);
+          }
+        }
+
+        // Final fallback: deterministic angle from unit id
+        if (toppleAngle === null) {
+          const hash = ((unit.unit_id.team * 100 + unit.unit_id.index) * 2654435761) & 0xFFFFFFFF;
+          toppleAngle = (hash / 0xFFFFFFFF) * Math.PI * 2;
+        }
+
+        deathDirectionCache.set(key, toppleAngle);
       }
     }
 
