@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 35 of 38 (Server Simulation)
-Plan: — (ready to plan)
-Status: Ready to plan
-Last activity: 2026-02-22 — v5.0 roadmap created, Phases 35-38 defined
+Plan: 01 of 03 (Collision Separation)
+Status: In progress
+Last activity: 2026-02-22 — Completed 35-01-PLAN.md (OccupancyGrid + collision system)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [░░░░] 0%
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [█░░░] 8%
 
 ## Performance Metrics
 
@@ -51,7 +51,9 @@ Key decisions carrying forward:
 - Adaptive cadence tiers: combat=0s, alert=0.5s, economy=1.5s
 
 v5.0 decisions to track:
-- Collision resolution must sort by UnitId before applying nudges (determinism)
+- Collision resolution must sort by UnitId before applying nudges (determinism) -- IMPLEMENTED in 35-01
+- Separation radius 0.8 tiles, displacement cap 0.5 tiles/tick, exact-overlap tiebreak by UnitId
+- collision_separation_system builds own tile groups (OccupancyGrid reserved for pathfinding/auto-attack)
 - Fog visualization uses DataTexture + CSM shader extension on terrain (research finding)
 - Tile-reservation model for A* occupancy (not fixed-point position comparison)
 - Viewer interpolation needs max-distance threshold for fog-filtered observations
@@ -65,15 +67,16 @@ None.
 - Pre-existing test failure: replay::snapshot::tests::test_unit_serialization
 - Pre-existing integration test failures: test_full_match_with_dummy_agents, test_two_agents_queue_and_match (lobby state handling)
 - Tech debt: observation.rs live-server VFX events use externally-tagged serde enum (building destruction/attack VFX muted in live play)
-- Risk: collision system touches core movement — must verify determinism is preserved after Phase 35
+- Risk: collision system touches core movement — determinism verified via test_collision_deterministic (35-01)
+- Pre-existing test failure: systems::chase::tests::test_lost_target_emits_event_on_arrival
 
 ## Session Continuity
 
 Last session: 2026-02-22
-Stopped at: v5.0 roadmap created (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability updated)
+Stopped at: Completed 35-01-PLAN.md (OccupancyGrid + collision_separation_system)
 Resume file: None
-Next up: /gsd:plan-phase 35
+Next up: 35-02-PLAN.md (A* pathfinding with tile reservation)
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-22 — v5.0 roadmap created, Phase 35 ready to plan*
+*Last updated: 2026-02-22 — Completed 35-01-PLAN.md*
