@@ -1,84 +1,119 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-// CSM import reserved for Phase 38 fog shader integration
-// import CustomShaderMaterial from 'three-custom-shader-material'
+import CustomShaderMaterial from 'three-custom-shader-material'
 
 // --- Resource positions (static, from MineralPatches.tsx / setup.rs) ---
 
-// Resource positions -- reserved for Phase 38 CSM shader uniforms
-// const MINERAL_POSITIONS: [number, number][] = [
-//   [5,44],[5,46],[5,48],[5,50],[6,45],[6,49],
-//   [90,44],[90,46],[90,48],[90,50],[89,45],[89,49],
-//   [19,32],[19,34],[19,36],[19,38],[20,33],[20,37],
-//   [76,32],[76,34],[76,36],[76,38],[75,33],[75,37],
-//   [21,68],[21,70],[21,72],[21,74],[22,69],[22,73],
-//   [74,68],[74,70],[74,72],[74,74],[73,69],[73,73],
-// ]
-//
-// const GAS_POSITIONS: [number, number][] = [
-//   [11,46],[84,46],[25,35],[70,35],[27,71],[68,71],
-// ]
+const MINERAL_POSITIONS: [number, number][] = [
+  [5,44],[5,46],[5,48],[5,50],[6,45],[6,49],
+  [90,44],[90,46],[90,48],[90,50],[89,45],[89,49],
+  [19,32],[19,34],[19,36],[19,38],[20,33],[20,37],
+  [76,32],[76,34],[76,36],[76,38],[75,33],[75,37],
+  [21,68],[21,70],[21,72],[21,74],[22,69],[22,73],
+  [74,68],[74,70],[74,72],[74,74],[73,69],[73,73],
+]
+
+const GAS_POSITIONS: [number, number][] = [
+  [11,46],[84,46],[25,35],[70,35],[27,71],[68,71],
+]
 
 // --- GLSL shaders (module-level, never re-created) ---
 
-// --- GLSL shaders reserved for Phase 38 CSM fog integration ---
-// Commented out to avoid noUnusedLocals TS errors; will be re-enabled in Phase 38.
-//
-// const terrainVertexShader = /* glsl */ `
-//   varying vec2 vWorldPos;
-//   void main() {
-//     vec4 worldPos = modelMatrix * vec4(position, 1.0);
-//     vWorldPos = worldPos.xz;
-//   }
-// `
-//
-// const terrainFragmentShader = /* glsl */ `
-//   varying vec2 vWorldPos;
-//   uniform vec2 uMineralPositions[36];
-//   uniform vec2 uGasPositions[6];
-//   uniform int uMineralCount;
-//   uniform int uGasCount;
-//   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-//   float noise(vec2 p) {
-//     vec2 i = floor(p); vec2 f = fract(p);
-//     f = f * f * (3.0 - 2.0 * f);
-//     return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
-//   }
-//   void main() {
-//     float n = noise(vWorldPos * 0.5);
-//     float noiseOffset = (n - 0.5) * 0.08;
-//     csm_DiffuseColor.rgb += noiseOffset;
-//     vec2 distFromCenter = abs(vWorldPos - vec2(48.0, 48.0));
-//     float maxDist = max(distFromCenter.x, distFromCenter.y);
-//     float edgeFade = 1.0 - smoothstep(44.0, 48.0, maxDist);
-//     csm_DiffuseColor.a *= edgeFade;
-//     float mineralInfluence = 0.0;
-//     for (int i = 0; i < 36; i++) {
-//       if (i >= uMineralCount) break;
-//       float d = distance(vWorldPos, uMineralPositions[i]);
-//       mineralInfluence = max(mineralInfluence, 1.0 - smoothstep(0.0, 2.5, d));
-//     }
-//     csm_DiffuseColor.rgb = mix(csm_DiffuseColor.rgb, vec3(0.231, 0.510, 0.965), mineralInfluence * 0.10);
-//     float gasInfluence = 0.0;
-//     for (int i = 0; i < 6; i++) {
-//       if (i >= uGasCount) break;
-//       float d = distance(vWorldPos, uGasPositions[i]);
-//       gasInfluence = max(gasInfluence, 1.0 - smoothstep(0.0, 2.5, d));
-//     }
-//     csm_DiffuseColor.rgb = mix(csm_DiffuseColor.rgb, vec3(0.063, 0.725, 0.506), gasInfluence * 0.10);
-//   }
-// `
+const terrainVertexShader = /* glsl */ `
+  varying vec2 vWorldPos;
+
+  void main() {
+    // CSM provides csm_Position etc.
+    // Compute world position for noise and edge fade in fragment shader.
+    // The plane is rotated -PI/2 around X, so local XY maps to world XZ.
+    // We apply the model matrix to get true world coords.
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vWorldPos = worldPos.xz;
+  }
+`
+
+const terrainFragmentShader = /* glsl */ `
+  varying vec2 vWorldPos;
+
+  uniform vec2 uMineralPositions[36];
+  uniform vec2 uGasPositions[6];
+  uniform int uMineralCount;
+  uniform int uGasCount;
+
+  // Simple hash-based pseudo-noise
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f); // smoothstep interpolation
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  void main() {
+    // 1. Noise color variation -- subtle modulation of vertex color
+    float n = noise(vWorldPos * 0.5);
+    // Map noise from [0,1] to [-1,1] range, then scale to ~4% amplitude
+    float noiseOffset = (n - 0.5) * 0.08;
+    csm_DiffuseColor.rgb += noiseOffset;
+
+    // 2. Edge fade -- fade to transparent near map boundaries
+    // Map center is (48, 48), half-size is 48
+    // Start fading at 44 units from center (4-unit fade zone at each edge)
+    vec2 distFromCenter = abs(vWorldPos - vec2(48.0, 48.0));
+    float maxDist = max(distFromCenter.x, distFromCenter.y);
+    float edgeFade = 1.0 - smoothstep(44.0, 48.0, maxDist);
+    csm_DiffuseColor.a *= edgeFade;
+
+    // 3. Resource ground tints
+    // Mineral tint: faint blue (#3b82f6)
+    float mineralInfluence = 0.0;
+    for (int i = 0; i < 36; i++) {
+      if (i >= uMineralCount) break;
+      float d = distance(vWorldPos, uMineralPositions[i]);
+      mineralInfluence = max(mineralInfluence, 1.0 - smoothstep(0.0, 2.5, d));
+    }
+    csm_DiffuseColor.rgb = mix(
+      csm_DiffuseColor.rgb,
+      vec3(0.231, 0.510, 0.965), // #3b82f6
+      mineralInfluence * 0.10
+    );
+
+    // Gas tint: faint green (#10b981)
+    float gasInfluence = 0.0;
+    for (int i = 0; i < 6; i++) {
+      if (i >= uGasCount) break;
+      float d = distance(vWorldPos, uGasPositions[i]);
+      gasInfluence = max(gasInfluence, 1.0 - smoothstep(0.0, 2.5, d));
+    }
+    csm_DiffuseColor.rgb = mix(
+      csm_DiffuseColor.rgb,
+      vec3(0.063, 0.725, 0.506), // #10b981
+      gasInfluence * 0.10
+    );
+  }
+`
 
 export default function Terrain() {
   const meshRef = useRef<THREE.Mesh>(null)
 
-  // Uniforms for resource positions -- reserved for Phase 38 CSM shader
-  // const terrainUniforms = useMemo(() => ({
-  //   uMineralPositions: { value: MINERAL_POSITIONS.map(([x, y]) => new THREE.Vector2(x, y)) },
-  //   uGasPositions: { value: GAS_POSITIONS.map(([x, y]) => new THREE.Vector2(x, y)) },
-  //   uMineralCount: { value: MINERAL_POSITIONS.length },
-  //   uGasCount: { value: GAS_POSITIONS.length },
-  // }), [])
+  // Uniforms for resource positions (static, never changes)
+  const terrainUniforms = useMemo(() => ({
+    uMineralPositions: {
+      value: MINERAL_POSITIONS.map(([x, y]) => new THREE.Vector2(x, y)),
+    },
+    uGasPositions: {
+      value: GAS_POSITIONS.map(([x, y]) => new THREE.Vector2(x, y)),
+    },
+    uMineralCount: { value: MINERAL_POSITIONS.length },
+    uGasCount: { value: GAS_POSITIONS.length },
+  }), [])
 
   useEffect(() => {
     if (!meshRef.current) return
@@ -162,13 +197,13 @@ export default function Terrain() {
       }
     }
 
-    // Set vertex Z positions for elevation (local Z → world Y after -PI/2 X rotation)
-    // PlaneGeometry lies in XY plane; rotating -PI/2 around X maps local Z to world Y (height)
+    // Set vertex Z positions based on elevation (local Z → world Y after -PI/2 X rotation)
+    // PlaneGeometry lies in XY plane; modifying Z adds height without collapsing the plane
     for (let vy = 0; vy < 96; vy++) {
       for (let vx = 0; vx < 96; vx++) {
         const vertexIndex = vy * 96 + vx
         const elev = elevation[vy * 96 + vx]
-        position.setZ(vertexIndex, elev * 2.0)
+        position.setZ(vertexIndex, elev * 0.5)
       }
     }
 
@@ -208,12 +243,19 @@ export default function Terrain() {
   return (
     <mesh
       ref={meshRef}
-      position={[48, -0.1, 48]}
+      position={[48, 0, 48]}
       rotation={[-Math.PI / 2, 0, 0]}
       receiveShadow
     >
       <planeGeometry args={[96, 96, 95, 95]} />
-      <meshStandardMaterial vertexColors side={THREE.DoubleSide} />
+      <CustomShaderMaterial
+        baseMaterial={THREE.MeshStandardMaterial}
+        vertexShader={terrainVertexShader}
+        fragmentShader={terrainFragmentShader}
+        uniforms={terrainUniforms}
+        vertexColors
+        transparent
+      />
     </mesh>
   )
 }
