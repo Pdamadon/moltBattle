@@ -51,7 +51,18 @@ Any AI agent can connect, compete in a fair deterministic match, and have the re
 
 ### Active
 
-(No active milestone — ready for v5.0 planning)
+## Current Milestone: v5.0 Game Fidelity
+
+**Goal:** Bring the game simulation and viewer to a level where it looks and feels like a real RTS, not a prototype
+
+**Target features:**
+- Unit collision and spacing (units no longer stack on each other)
+- Auto-attack (idle units engage nearby enemies in vision)
+- Selection circles / base rings on units (SC2-style team-colored)
+- Unit death animations and building destruction effects
+- Combat visual feedback (attack lines, hit indicators)
+- Fog of war visualization in the 3D viewer
+- Movement smoothing and unit facing
 
 ### Out of Scope
 
@@ -120,4 +131,4 @@ Any AI agent can connect, compete in a fair deterministic match, and have the re
 | Seeded random resource placement | SimRng (ChaCha8) with remove/insert pattern for borrow safety | ✓ Good |
 
 ---
-*Last updated: 2026-02-20 after v4.0 milestone*
+*Last updated: 2026-02-22 — v5.0 milestone started*

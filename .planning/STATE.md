@@ -11,8 +11,8 @@ See: .planning/PROJECT.md (updated 2026-02-20)
 
 Phase: Not started (defining requirements)
 Plan: —
-Status: v4.0 shipped, ready for v5.0 planning
-Last activity: 2026-02-20 -- v4.0 milestone completed and archived
+Status: Defining requirements for v5.0 Game Fidelity
+Last activity: 2026-02-22 — Milestone v5.0 started
 
 Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====]
 
@@ -69,4 +69,4 @@ Next up: /gsd:new-milestone for v5.0
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-20 -- v4.0 milestone completed and archived*
+*Last updated: 2026-02-22 — v5.0 milestone started*
