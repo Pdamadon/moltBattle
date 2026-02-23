@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Any AI agent can connect, compete in a fair deterministic match, and have the result verifiable
-**Current focus:** Phase 37 complete -- Unit Visuals done. Next: Phase 38 (Fog of War Visuals)
+**Current focus:** Phase 38 in progress -- Fog of War Visuals (terrain fog complete, plan 02 remaining)
 
 ## Current Position
 
-Phase: 37 of 38 (Unit Visuals) -- COMPLETE
-Plan: 03 of 03 (Selection Circles)
-Status: Complete
-Last activity: 2026-02-23 — Phase 37 complete (all 3 plans executed + bug fixes)
+Phase: 38 of 38 (Fog of War Visuals)
+Plan: 01 of 02 (Terrain Fog Overlay)
+Status: In progress
+Last activity: 2026-02-23 -- Completed 38-01-PLAN.md (terrain fog overlay)
 
-Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [███████░] 75%
+Progress: v1.0 [====] | v2.0 [====] | v3.0 [====] | v4.0 [====] | v5.0 [████████░] 87%
 
 ## Performance Metrics
 
@@ -54,7 +54,7 @@ v5.0 decisions to track:
 - Collision resolution must sort by UnitId before applying nudges (determinism) -- IMPLEMENTED in 35-01
 - Separation radius 0.8 tiles, displacement cap 0.5 tiles/tick, exact-overlap tiebreak by UnitId
 - collision_separation_system builds own tile groups (OccupancyGrid reserved for pathfinding/auto-attack)
-- Fog visualization uses DataTexture + CSM shader extension on terrain (research finding)
+- Fog visualization uses DataTexture + CSM shader extension on terrain -- IMPLEMENTED in 38-01
 - Tile-reservation model for A* occupancy (not fixed-point position comparison) -- IMPLEMENTED in 35-02
 - Viewer interpolation needs max-distance threshold for fog-filtered observations
 - Occupancy cost formula: 1 + count * 5 per occupant (empty=1, one unit=6, two=11) -- IMPLEMENTED in 35-02
@@ -72,6 +72,10 @@ v5.0 decisions to track:
 - deathDirectionCache as module-level Map for killer angle propagation (not vfxStore) -- ESTABLISHED in 37-02
 - Death topple 0.75s with quadratic ease-in; spawn scale-up 0.3s with quadratic ease-out -- IMPLEMENTED in 37-02
 - Topple direction priority: killer position > opposite velocity > deterministic hash -- IMPLEMENTED in 37-02
+- RedFormat + UnsignedByteType for fog DataTexture (not deprecated LuminanceFormat) -- ESTABLISHED in 38-01
+- Module-scope fogData/fogTexture updated imperatively in useFrame via getState() -- ESTABLISHED in 38-01
+- NearestFilter for crisp fog tile boundaries (LinearFilter for soft edges is one-line change) -- ESTABLISHED in 38-01
+- Hidden terrain at 15% brightness (fog darkening factor 0.15) -- IMPLEMENTED in 38-01
 
 ### Pending Todos
 
@@ -88,10 +92,10 @@ v5.0 decisions to track:
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Phase 37 complete
+Stopped at: Completed 38-01-PLAN.md (terrain fog overlay)
 Resume file: None
-Next up: Phase 38 (Fog of War Visuals)
+Next up: 38-02-PLAN.md
 
 ---
 *State initialized: 2026-02-13*
-*Last updated: 2026-02-23 — Phase 37 complete (unit visuals)*
+*Last updated: 2026-02-23 -- Completed 38-01 (fog of war terrain darkening)*
